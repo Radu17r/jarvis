@@ -1,0 +1,158 @@
+// Pagina Agenți: Jarvis în mijloc, agenții în jur. Starea vie vine din aceleași evenimente ca discuția, deci e la fel pe orice ecran.
+// Desenat de mână (SVG pentru fire, butoane pentru noduri): fără nicio bibliotecă, merge și fără internet.
+const $ = (s) => document.querySelector(s), SVG = 'http://www.w3.org/2000/svg';
+const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.filter((x) => x != null)); return e; };
+const s = (tag, atribute = {}) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(atribute)) e.setAttribute(k, v); return e; };
+
+const POSTA = 'M3.5 6h17v12h-17zM3.5 7l8.5 6.5L20.5 7', TOPAZ = 'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.800L3 12l6.800-2.200z';
+const SEMNE = {
+  windows: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z', conectari: 'M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5',
+  watchtower: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z',
+  premiere: 'M4 5h16v14H4zM10 9.5v5l4.5-2.5z', lightroom: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1',
+  documente: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5', gmail: POSTA, gmail2: POSTA, yahoo: POSTA, aliasmail: POSTA,
+  siteuri: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18',
+  social: 'M6 3.5h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM10 9v6l5-3z',
+  clienti: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M18 8v6M15 11h6',
+  cumparaturi: 'M5 8h14l-1.2 12H6.2zM9 8V6.5a3 3 0 0 1 6 0V8', vreme: 'M7 18.5a4 4 0 0 1-.5-7.970A5.500 5.500 0 0 1 17 9.500a4.500 4.500 0 0 1 .5 8.970z',
+  topazvideo: TOPAZ, topazimage: TOPAZ, cyberfolks: 'M4 5h16v6H4zM4 13h16v6H4zM7.5 8h.01M7.5 16h.01',
+  instagram: 'M7 3.5h10A3.5 3.5 0 0 1 20.5 7v10a3.5 3.5 0 0 1-3.5 3.500H7A3.500 3.500 0 0 1 3.500 17V7A3.500 3.500 0 0 1 7 3.500zM12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM17 6.800h.01',
+};
+const SEMN_ORICE = 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z';
+const NUME_STARE = { liber: 'liber', lucreaza: 'lucrează', asteapta: 'așteaptă acord', eroare: 'eroare', oprit: 'oprit', urmeaza: 'neconectat' };
+const scurt = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
+const bani = (x) => (x >= 0.005 ? x.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $' : x > 0 ? 'sub 0,01 $' : '0 $');
+const cand = (la) => { const d = new Date(la), azi = new Date().toDateString() === d.toDateString(); return (azi ? 'azi, ' : d.toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' }) + ', ') + d.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }); };
+const unealta = (n) => String(n).replace(/^mcp__/, '').replaceAll('__', ' · ');
+
+/** `leg` e legătura cu calculatorul (aceeași pe PC și pe telefon), `scena` sfera, `anunta` mesajul scurt de sub antet. */
+export function creeazaGraf({ leg, scena, anunta, laDiscutie }) {
+  const sectiune = $('#graf'), plansa = $('#graf-plansa'), fire = $('#graf-fire'), noduri = $('#graf-noduri'), miez = $('#graf-miez'), detalii = $('#graf-detalii'), total = $('#graf-total'), cereAcord = $('#graf-acord');
+  cereAcord.onclick = () => laDiscutie?.(); // cererea de acord se citește și se aprobă în discuție
+  const vii = new Map(), greseli = new Map(), el = new Map(); // lucrări în curs, ultima eroare pe agent, elementele fiecărui nod
+  let date = null, deschis = false, ales = null, ceas = null, turaDetalii = 0;
+
+  /* ---------- Starea fiecărui nod, din evenimente ---------- */
+  const aleLui = (id) => [...vii.values()].filter((v) => v.agent === id);
+  function stare(a) {
+    if (a.val === 2) return 'urmeaza';
+    const l = a.id === '' ? [...vii.values()] : aleLui(a.id); // Jarvis lucrează cât lucrează oricare: el împarte și adună
+    if (l.some((v) => v.acorduri.size)) return 'asteapta';
+    if (l.length) return 'lucreaza';
+    return a.oprit ? 'oprit' : greseli.has(a.id) ? 'eroare' : 'liber';
+  }
+  function acum(a, st) {
+    if (st === 'urmeaza') return 'după conectarea contului';
+    if (st === 'oprit') return 'nu primește cereri';
+    if (st === 'eroare') return scurt(greseli.get(a.id), 70);
+    if (st === 'asteapta') return 'îți cere acordul';
+    if (st === 'lucreaza') {
+      if (a.id === '') { const altii = [...new Set([...vii.values()].map((v) => v.agent).filter(Boolean))].map((id) => date.agenti.find((x) => x.id === id)?.nume ?? id); if (altii.length) return 'a dat lucrul lui ' + altii.join(', '); }
+      const v = (a.id === '' ? [...vii.values()] : aleLui(a.id)).at(-1); return v.unealta ? 'lucrează cu ' + scurt(unealta(v.unealta), 40) : a.id === '' ? 'se gândește' : 'preia cererea';
+    }
+    return a.ultima ? `${cand(a.ultima.la)}: ${a.ultima.cerere}` : a.descriere || '';
+  }
+  const cost = (a) => (a.cereriAzi ? `azi ${bani(a.costAzi)} · ${a.cereriAzi} ${a.cereriAzi === 1 ? "cerere" : "cereri"}` : '');
+  const toti = () => (date ? [{ id: '', nume: 'Jarvis', val: 1, oprit: false, descriere: '', ...date.main }, ...date.agenti] : []);
+
+  /* ---------- Desenul ---------- */
+  function deseneaza() {
+    noduri.replaceChildren(); fire.replaceChildren(); el.clear();
+    for (const a of toti()) {
+      const semn = s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }); semn.append(s('path', { d: SEMNE[a.id] ?? SEMN_ORICE }));
+      const n = { fir: null, curge: null, nume: h('b', { textContent: a.nume }), stare: h('span', { className: 'st' }), acum: h('span', { className: 'acum' }), cost: h('span', { className: 'cost' }) };
+      n.buton = h('button', { type: 'button', className: 'nod' + (a.id === '' ? ' main' : ''), onclick: () => alege(a.id) }, a.id === '' ? null : h('i', {}, semn), n.nume, n.stare, n.acum, n.cost);
+      if (a.id !== '') { n.fir = s('line', { class: 'fir' }); n.curge = s('line', { class: 'curge' }); fire.append(n.fir, n.curge); }
+      noduri.append(n.buton); el.set(a.id, n);
+    }
+    asaza(); improspateaza();
+  }
+  function improspateaza() {
+    cereAcord.hidden = ![...vii.values()].some((v) => v.acorduri.size);
+    if (!date) return; let lucru = 0, platit = 0, cereri = 0;
+    for (const a of toti()) {
+      const n = el.get(a.id), st = stare(a); if (!n) continue;
+      n.buton.dataset.st = st; n.buton.setAttribute('aria-label', `${a.nume}: ${NUME_STARE[st]}`); n.buton.setAttribute('aria-pressed', ales === a.id);
+      n.stare.textContent = NUME_STARE[st]; n.acum.textContent = acum(a, st); n.cost.textContent = a.val === 2 ? '' : cost(a); n.cost.classList.toggle('are', a.cereriAzi > 0);
+      n.fir?.setAttribute('data-st', st); n.curge?.setAttribute('data-st', st);
+      if (a.id !== '' && (st === 'lucreaza' || st === 'asteapta')) lucru++;
+      platit += a.costAzi; cereri += a.cereriAzi;
+    }
+    total.textContent = `${lucru ? (lucru === 1 ? 'Un agent lucrează' : lucru + ' agenți lucrează') : vii.size ? 'Jarvis lucrează' : 'Toți sunt liberi'} · azi: ${cereri} ${cereri === 1 ? 'cerere' : 'cereri'}, ${bani(platit)} din cheia API`;
+  }
+  // Agenții activi pe un inel în jurul lui Jarvis. Cei încă neconectați stau mai departe: pe lateral când e loc pe lat, sus și jos când ecranul e înalt.
+  function asaza() {
+    const W = plansa.clientWidth, H = plansa.clientHeight; if (!W || !H || !date) return;
+    const inalt = W / H < 1, mic = W < 620, cx = W / 2, cy = H / 2 - (inalt ? 22 : 16), activi = date.agenti.filter((a) => a.val !== 2), viitori = date.agenti.filter((a) => a.val === 2);
+    plansa.dataset.marime = mic ? 'mic' : W >= 1500 && H >= 700 ? 'mare' : 'mediu';
+    const pune = (id, x, y) => { const n = el.get(id); if (!n) return; n.buton.style.left = x + 'px'; n.buton.style.top = y + 'px'; for (const l of [n.fir, n.curge]) if (l) { l.setAttribute('x1', cx); l.setAttribute('y1', cy); l.setAttribute('x2', x); l.setAttribute('y2', y); } };
+    miez.style.left = cx + 'px'; miez.style.top = cy + 'px'; pune('', cx, cy);
+    const rx = W * (inalt ? .36 : .31), ry = H * (inalt ? .285 : .33);
+    activi.forEach((a, i) => { const u = -Math.PI / 2 + i * 2 * Math.PI / activi.length; pune(a.id, cx + rx * Math.cos(u), cy + ry * Math.sin(u)); });
+    const RX = W * .455, RY = H * (inalt ? .41 : .40), pas = 23 * Math.PI / 180, unu = Math.ceil(viitori.length / 2);
+    viitori.forEach((a, i) => {
+      const primii = i < unu, k = primii ? i : i - unu, cati = primii ? unu : viitori.length - unu, u = (primii ? 0 : Math.PI) + (k - (cati - 1) / 2) * pas;
+      if (inalt) pune(a.id, W * (k + .5) / cati, cy + (primii ? RY : -RY)); else pune(a.id, cx + RX * Math.cos(u), cy + RY * Math.sin(u));
+    });
+  }
+  new ResizeObserver(asaza).observe(plansa);
+
+  /* ---------- Datele de pe calculator ---------- */
+  async function incarca() {
+    try {
+      const d = await leg.agenti(), semn = (x) => JSON.stringify(x.agenti.map((a) => [a.id, a.nume, a.val])), refac = !date || semn(d) !== semn(date);
+      date = d; if (refac) deseneaza(); else improspateaza(); anunta?.('');
+    } catch (e) { if (!date) total.textContent = e.message; }
+  }
+  const incarcaCurand = () => { clearTimeout(ceas); ceas = setTimeout(() => { if (deschis) incarca(); if (deschis && ales !== null) arataDetalii(ales, true); }, 600); };
+
+  /* ---------- Panoul unui agent ---------- */
+  function alege(id) { ales = ales === id ? null : id; improspateaza(); if (ales === null) inchideDetalii(); else arataDetalii(ales); }
+  function inchideDetalii() { ales = null; detalii.hidden = true; detalii.replaceChildren(); sectiune.classList.remove('cu-detalii'); improspateaza(); }
+  async function arataDetalii(id, pastreaza) {
+    const a = toti().find((x) => x.id === id), tura = ++turaDetalii; if (!a) return inchideDetalii();
+    const corp = h('div', { className: 'corp' }, h('p', { className: 'nota', textContent: 'Se încarcă…' }));
+    if (!pastreaza || detalii.hidden) {
+      detalii.replaceChildren(h('div', { className: 'cap' }, h('h2', { textContent: a.nume }), h('button', { type: 'button', className: 'buton', textContent: 'Închide', onclick: inchideDetalii })), corp);
+      detalii.hidden = false; sectiune.classList.add('cu-detalii'); detalii.scrollTop = 0;
+    }
+    let d; try { d = await leg.agent(id); } catch (e) { if (tura === turaDetalii && !pastreaza) corp.replaceChildren(h('p', { className: 'nota', textContent: e.message })); return; }
+    if (tura !== turaDetalii || ales !== id) return;
+    const st = stare(a), parti = [h('p', { className: 'acum-mare' }, h('span', { className: 'st', textContent: NUME_STARE[st] }), ' · ' + acum(a, st))];
+    parti[0].dataset.st = st;
+    if (id !== '' && d.val !== 2) {
+      const gresit = h('p', { className: 'alarma' }), nota = h('p', { className: 'nota', textContent: d.oprit ? 'Oprit: Jarvis nu îi mai dă cereri până îl pornești.' : 'Pornit: primește cererile din domeniul lui.' });
+      const buton = (text, pornit) => h('button', { type: 'button', textContent: text, ariaPressed: String(d.oprit !== pornit), onclick: async (e) => {
+        if (d.oprit !== pornit) return; grup.querySelectorAll('button').forEach((b) => (b.disabled = true)); gresit.textContent = '';
+        try { await leg.comutaAgent(id, pornit); aplicaComutare(id, !pornit); } catch (x) { gresit.textContent = x.message; grup.querySelectorAll('button').forEach((b) => (b.disabled = false)); }
+      } });
+      const grup = h('div', { className: 'grup', role: 'group', ariaLabel: 'Pornit sau oprit' }, buton('Pornit', true), buton('Oprit', false));
+      parti.push(grup, nota, gresit);
+    } else if (d.val === 2) parti.push(h('p', { className: 'nota', textContent: 'Încă nu e conectat. Apare aici ca să știi ce urmează.' }));
+    parti.push(h('h3', { textContent: 'Lucrări recente' }), d.lucrari.length ? h('ul', {}, ...d.lucrari.map((l) => h('li', { className: l.eroare ? 'gresita' : '' }, h('span', { className: 'nota', textContent: `${cand(l.la)}${l.model ? ' · ' + l.model : ''}${l.cost ? ' · ' + bani(l.cost) : ''}` }), h('b', { textContent: l.cerere }), h('p', { textContent: l.raspuns })))) : h('p', { className: 'nota', textContent: 'Nimic încă.' }));
+    if (d.memorie !== null && d.memorie !== undefined) parti.push(h('h3', { textContent: id === '' ? 'Ce a notat despre tine' : 'Ce a învățat' }), d.memorie.trim() ? h('pre', { className: 'memorie', textContent: d.memorie.trim(), tabIndex: 0 }) : h('p', { className: 'nota', textContent: 'Nimic notat încă.' }),
+      d.memorieLa ? h('p', { className: 'nota', textContent: 'Ultima schimbare: ' + cand(d.memorieLa) + '. Aici doar se citește.' }) : null);
+    const cap = detalii.querySelector('.corp') ?? corp; cap.replaceChildren(...parti.filter(Boolean));
+  }
+  function aplicaComutare(id, oprit) { const a = date?.agenti.find((x) => x.id === id); if (!a) return; a.oprit = oprit; improspateaza(); if (ales === id) arataDetalii(id, true); }
+
+  return {
+    get deschis() { return deschis; },
+    deschide() { deschis = true; sectiune.hidden = false; document.body.dataset.vedere = 'agenti'; scena.loc = miez; incarca(); },
+    inchide() { deschis = false; inchideDetalii(); sectiune.hidden = true; delete document.body.dataset.vedere; scena.loc = null; },
+    /** Ce știe calculatorul la deschidere sau după o pană de legătură. */
+    sesiune(x) { vii.clear(); for (const l of x.lucrari) vii.set(l.id, { agent: l.agent ?? '', unealta: l.unealta ?? null, acorduri: new Set(l.acorduri.map((q) => q.id)) }); improspateaza(); if (deschis) incarcaCurand(); },
+    /** Fiecare eveniment al conversației comune trece și pe aici. */
+    eveniment(e) {
+      if (e.tip === 'agent-comutat') return aplicaComutare(e.agent, e.oprit);
+      if (e.tip === 'cerere') vii.set(e.id, { agent: '', unealta: null, acorduri: new Set() });
+      const v = vii.get(e.id); if (!v) return;
+      if (e.tip === 'pas') { v.agent = e.agent ?? ''; v.unealta = null; greseli.delete(v.agent); }
+      else if (e.tip === 'unealta') { v.unealta = e.nume; if (e.agent) v.agent = e.agent; }
+      else if (e.tip === 'acord') v.acorduri.add(e.acord.id);
+      else if (e.tip === 'acord-inchis') v.acorduri.delete(e.acord);
+      else if (e.tip === 'gata' || e.tip === 'eroare') { if (e.tip === 'eroare') greseli.set(v.agent, e.mesaj ?? 'eroare'); else greseli.delete(v.agent); vii.delete(e.id); if (deschis) incarcaCurand(); }
+      else if (e.tip !== 'cerere') return;
+      improspateaza();
+    },
+  };
+}

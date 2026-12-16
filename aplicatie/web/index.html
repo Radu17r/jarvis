@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05080c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Jarvis</title>
+<link rel="icon" href="icoane/icon-192.png">
+<link rel="apple-touch-icon" href="icoane/icon-192.png">
+<link rel="stylesheet" href="stil.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body data-st="repaus">
+<canvas id="scena" aria-hidden="true"></canvas>
+<main>
+  <header>
+    <div id="titlu"><h1>Jarvis</h1> <span id="stare" role="status">în așteptare</span></div>
+    <button id="opreste" hidden>Oprește</button>
+    <p id="nota" role="status"></p>
+    <div id="butoane">
+      <button id="b-proiecte" hidden>Proiecte</button>
+      <button id="b-conversatii" hidden>Conversații</button>
+      <button id="b-agenti" aria-pressed="false">Agenți</button>
+      <button class="ingust" data-panou="decizie" aria-expanded="false">Model</button>
+      <button id="configurare" hidden>Configurare</button>
+    </div>
+  </header>
+  <p id="legatura" role="status"></p>
+  <button id="instaleaza" hidden>Pune Jarvis pe ecranul telefonului</button>
+
+  <aside id="agenti" aria-label="Agenți">
+    <h2>Agenți</h2><ul class="val1"></ul>
+    <div id="al2lea" hidden><h2>După conectarea conturilor</h2><ul class="val2"></ul></div>
+  </aside>
+
+  <div id="loc" aria-hidden="true"></div>
+  <section id="discutie" aria-label="Conversația" tabindex="0"><button id="mai-vechi" hidden>Arată mesajele mai vechi</button><div id="ture" aria-live="polite"></div></section>
+
+  <section id="graf" aria-label="Agenți" hidden>
+    <button type="button" id="graf-acord" class="buton plin" hidden>Îți cere acordul · Vezi</button>
+    <div id="graf-plansa"><svg id="graf-fire" aria-hidden="true"></svg><div id="graf-miez" aria-hidden="true"></div><div id="graf-noduri"></div><p id="graf-total" role="status"></p></div>
+    <div id="graf-detalii" role="complementary" aria-label="Detalii agent" hidden></div>
+  </section>
+
+  <aside id="decizie" aria-label="Alegerea modelului">
+    <h2>Model ales pentru ultima cerere</h2>
+    <div id="model">—</div>
+    <div id="efort"></div>
+    <div id="scara"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="capete"><span>gratuit</span><span>maxim</span></div>
+    <p id="motiv">Spune sau scrie ceva.</p>
+    <p id="lucru" role="status"></p>
+    <section id="plata"><h2>Din ce se plătește</h2><p id="portofel"></p><ul id="conturi"></ul></section>
+    <section id="permisiuni"><h2>Cât de liber lucrează</h2>
+      <div class="grup" role="group" aria-label="Permisiuni"><button data-liber="0" aria-pressed="true">Mă întreabă</button><button data-liber="1" aria-pressed="false">Autonom</button></div>
+      <p id="permisiuni-nota"></p>
+    </section>
+  </aside>
+
+  <footer>
+    <div id="continua" hidden><span></span><button type="button">Renunță</button></div>
+    <form id="intrare" autocomplete="off">
+      <textarea id="camp" rows="1" aria-label="Mesaj pentru Jarvis" placeholder="Scrie-i lui Jarvis"></textarea>
+      <button type="button" id="mic" aria-pressed="false" aria-label="Microfon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+      </button>
+      <button id="trimite" aria-label="Trimite" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+      </button>
+    </form>
+    <div class="grup" id="moduri" role="group" aria-label="Mod de lucru">
+      <button data-mod="conversatie" aria-pressed="false">Conversație</button>
+      <button data-mod="dictare" aria-pressed="false">Dictare</button>
+      <button data-mod="scris" aria-pressed="true">Scris</button>
+    </div>
+    <div class="grup" id="voci" role="group" aria-label="Vocea lui Jarvis">
+      <button data-voce="Emil" aria-pressed="true">Emil</button>
+      <button data-voce="Alina" aria-pressed="false">Alina</button>
+      <button data-voce="" aria-pressed="false">Mut</button>
+    </div>
+  </footer>
+</main>
+<dialog id="sertar" aria-labelledby="sertar-titlu"></dialog>
+<div id="panou" role="dialog" aria-modal="true" aria-labelledby="panou-titlu" hidden></div>
+</body>
+</html>

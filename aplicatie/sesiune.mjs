@@ -1,0 +1,110 @@
+// Conversația comună. Tot ce se întâmplă primește un număr de ordine și trece pe aici, ca PC-ul, telefonul și orice alt ecran să vadă același lucru.
+// Lucrările nu țin de ecranul care le-a cerut: telefonul se poate închide, iar lucrul continuă.
+import { randomUUID } from 'node:crypto';
+import { config, dinInterfata } from './config.mjs';
+import { ruleaza } from './creier.mjs';
+import { comutaAgent } from './graf.mjs';
+import { adauga, ultimele } from './istoric.mjs';
+
+const epoca = randomUUID().slice(0, 8), PASTREZ = 3000, LOT = 60_000, RASPUNS = 30_000;
+const flux = [], treziri = new Set(), lucrari = new Map(), terminate = new Set(), acorduri = new Map();
+let n = 0;
+
+function publica(id, e) {
+  flux.push({ n: ++n, id, ...e }); if (flux.length > PASTREZ) flux.splice(0, flux.length - PASTREZ);
+  for (const t of [...treziri]) t();
+}
+// Cererea de acord, pe înțelesul oricui: ce vrea să facă și exact cu ce.
+const VREAU = { Write: 'să scriu fișierul acesta', Edit: 'să modific fișierul acesta', NotebookEdit: 'să modific fișierul acesta', Bash: 'să rulez comanda aceasta', PowerShell: 'să rulez comanda aceasta', WebFetch: 'să deschid pagina aceasta', Read: 'să citesc fișierul acesta', mcp__jarvis__tine_minte: 'să țin minte asta' };
+const titluAcord = (u, o) => (VREAU[u] ? 'Îmi dai voie ' + VREAU[u] + '?' : 'Îmi dai voie? ' + (o.title ?? o.displayName ?? u.replace(/^mcp__/, '').replaceAll('__', ' · ')));
+const detaliiAcord = (i) => (i.file_path ? [i.file_path, i.content ?? (i.new_string !== undefined ? `Scot:\n${i.old_string}\n\nPun:\n${i.new_string}` : null)].filter((x) => x != null).join('\n\n') : String(i.command ?? i.url ?? i.text ?? JSON.stringify(i, null, 1))).slice(0, 20_000);
+const scurt = (t, max) => (t.length > max ? t.slice(0, max) + '\n[… restul e pe calculator, în istoricul lui Jarvis]' : t);
+
+/* ---------- Ce vede un ecran când se deschide ---------- */
+const pentruEcran = ({ nr, id, la, deLa, cerere, raspuns, eroare, model, effort, nivel, motiv, portofel, dece, agent }) => ({ nr, id, la, deLa, cerere: scurt(cerere, 4000), raspuns: scurt(raspuns, 6000), eroare, model, effort, nivel, motiv, portofel, dece, agent });
+// Cât încape într-un mesaj spre telefon: dacă schimburile sunt lungi, vin mai puține, iar restul la cerere.
+export function istoric(inainte, cate = 20) {
+  const l = ultimele(cate, inainte).map(pentruEcran); let loc = 110_000, i = l.length;
+  while (i && (loc -= Buffer.byteLength(JSON.stringify(l[i - 1]))) > 0) i--;
+  return l.slice(Math.min(i, l.length - 1));
+}
+export const sesiune = () => ({ tip: 'sesiune', epoca, n, autonom: config().autonom === true, istoric: istoric(), lucrari: [...lucrari.values()].map(({ id, text, deLa, la, decizie, agent, unealta, curent, intrebari }) => ({ id, text: scurt(text, 4000), deLa, la, decizie, agent, unealta, curent, acorduri: intrebari })) });
+
+/** Trimite tot ce s-a întâmplat după `de`, apoi ce urmează, în loturi. Se oprește la `durata` sau când ecranul pleacă. */
+export async function urmareste({ epoca: e, de }, emite, { semnal, durata = Infinity } = {}) {
+  de = Number(de); if (e !== epoca || !(de >= 0 && de <= n) || (flux.length && de < flux[0].n - 1)) return emite({ tip: 'lot', reincarca: true });
+  const pana = Date.now() + durata;
+  while (!semnal?.aborted && Date.now() < pana) {
+    const lista = []; let marime = 0;
+    for (let i = flux.length ? Math.max(0, de - flux[0].n + 1) : 0; i < flux.length && marime < LOT; i++) { lista.push(flux[i]); marime += JSON.stringify(flux[i]).length; }
+    if (lista.length) { de = lista.at(-1).n; emite({ tip: 'lot', lista }); continue; }
+    await new Promise((gata) => {
+      const sf = () => { clearTimeout(c); treziri.delete(sf); semnal?.removeEventListener('abort', sf); gata(); };
+      const c = setTimeout(sf, Math.min(pana - Date.now(), 60_000)); treziri.add(sf); semnal?.addEventListener('abort', sf);
+    });
+  }
+}
+
+/* ---------- Lucrările ---------- */
+/** Pornește o cerere și întoarce imediat id-ul ei. Aceeași cerere trimisă de două ori (rețea proastă) pornește o singură dată. */
+export function trimite({ id, text, autonom, conversatie }, deLa) {
+  if (typeof text !== 'string' || !text.trim() || text.length > 100_000) throw new Error('Nu am primit niciun text.');
+  if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id)) id = randomUUID();
+  if (lucrari.has(id) || terminate.has(id)) return { tip: 'primit', id };
+  const l = { id, text: text.trim(), deLa, la: new Date().toISOString(), decizie: null, agent: null, unealta: null, curent: '', tampon: '', ceas: null, intrebari: [], opreste: new AbortController() };
+  lucrari.set(id, l); publica(id, { tip: 'cerere', text: l.text, deLa, la: l.la });
+  executa(l, { autonom: typeof autonom === 'boolean' ? autonom : config().autonom === true, conversatie });
+  return { tip: 'primit', id };
+}
+
+async function executa(l, { autonom, conversatie }) {
+  const { id } = l; let gata = false;
+  // Textul vine literă cu literă; îl adunăm puțin, ca telefonul să nu primească sute de mesaje.
+  const goleste = () => { clearTimeout(l.ceas); l.ceas = null; if (!l.tampon) return; const bucata = l.tampon; l.tampon = ''; l.curent += bucata; publica(id, { tip: 'text', bucata }); };
+  const incheie = (raspuns, eroare, cost = 0) => {
+    if (gata) return; gata = true; goleste();
+    for (const q of [...l.intrebari]) acorduri.get(q.id)?.(false);
+    const { tip, pasi, sigur, aplicatie, actiune, intrebare, doarAbonament, treapta, ...d } = l.decizie ?? {};
+    try { adauga({ id, la: l.la, deLa: l.deLa, cerere: l.text, raspuns, ...(eroare ? { eroare: true } : {}), ...d, cost }); } catch (e) { console.error(e); }
+    lucrari.delete(id); terminate.add(id); if (terminate.size > 500) terminate.delete(terminate.values().next().value);
+    publica(id, eroare ? { tip: 'eroare', mesaj: raspuns } : { tip: 'gata', raspuns: scurt(raspuns, RASPUNS) });
+  };
+  const emite = (e) => {
+    if (gata) return;
+    if (e.tip === 'text') { l.tampon += e.bucata; l.ceas ??= setTimeout(goleste, 120); return; }
+    goleste();
+    if (e.tip === 'gata') return incheie(e.raspuns, false, e.cost);
+    if (e.tip === 'eroare') return incheie(e.mesaj, true);
+    if (e.tip === 'decizie') l.decizie = e; else if (e.tip === 'pas') l.agent = e.agent; else if (e.tip === 'unealta') { l.unealta = e.nume; l.curent = ''; if (e.agent) l.agent = e.agent; }
+    publica(id, e);
+  };
+  const cereAcord = (unealta, intrare, o) => new Promise((raspunde) => {
+    const q = { id: randomUUID(), titlu: titluAcord(unealta, o), detalii: detaliiAcord(intrare) };
+    const inchide = (da, motiv) => { if (!acorduri.delete(q.id)) return; clearTimeout(ceas); l.intrebari = l.intrebari.filter((x) => x !== q); publica(id, { tip: 'acord-inchis', acord: q.id }); raspunde(da ? { behavior: 'allow', updatedInput: intrare } : { behavior: 'deny', message: motiv }); };
+    const ceas = setTimeout(() => inchide(false, 'Utilizatorul nu a răspuns în 10 minute.'), 600_000);
+    acorduri.set(q.id, (da) => inchide(da, 'Utilizatorul a spus nu. Nu încerca pe altă cale.'));
+    o.signal.addEventListener('abort', () => inchide(false, 'Oprit.'));
+    goleste(); l.intrebari.push(q); publica(id, { tip: 'acord', acord: q });
+  });
+  try { await ruleaza(l.text, { autonom, conversatie, emite, cereAcord, opreste: l.opreste }); if (!gata) incheie('Nu am primit niciun răspuns.', true); }
+  catch (e) { const oprit = l.opreste.signal.reason === 'utilizator'; if (!oprit) console.error(e); incheie(oprit ? 'M-am oprit.' : 'A apărut o eroare: ' + String(e.message).slice(0, 300), true); }
+}
+
+/** Acordul se poate da de pe orice ecran; primul răspuns contează. */
+export const acord = (id, da) => { const f = acorduri.get(id); f?.(da === true); return !!f; };
+export const opresteTot = () => { for (const l of lucrari.values()) l.opreste.abort('utilizator'); return lucrari.size; };
+export function puneAutonom(v) { dinInterfata({ autonom: v === true }); publica(null, { tip: 'autonom', v: v === true }); }
+
+/** Agent pornit sau oprit de pe un ecran: îl află toate. */
+export function puneAgent(id, pornit) { const r = comutaAgent(String(id ?? ''), pornit === true); publica(null, { tip: 'agent-comutat', agent: r.id, oprit: r.oprit }); return { tip: 'agent-comutat', agent: r.id, oprit: r.oprit }; }
+
+/** Pagina de telefon dinainte de versiunea 1.1 cere răspunsul pe aceeași legătură. */
+export async function mesajVechi({ text, autonom }, emite, semnal) {
+  const de = n, sfarsit = new AbortController(); semnal?.addEventListener('abort', () => sfarsit.abort());
+  let id; try { ({ id } = trimite({ text, autonom }, 'telefon')); } catch (e) { return emite({ tip: 'eroare', mesaj: e.message }); }
+  await urmareste({ epoca, de }, ({ lista = [] }) => { for (const { n: _, id: x, ...e } of lista) {
+    if (x !== id || e.tip === 'cerere') continue;
+    emite(e.tip === 'acord' ? { tip: 'acord', ...e.acord } : e.tip === 'acord-inchis' ? { tip: 'acord-inchis', id: e.acord } : e);
+    if (e.tip === 'gata' || e.tip === 'eroare') sfarsit.abort();
+  } }, { semnal: sfarsit.signal });
+}

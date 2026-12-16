@@ -1,0 +1,121 @@
+// Routerul lui Jarvis: prima trecere, cu reguli locale (0 tokeni, sub 1 ms).
+// Când regulile nu sunt sigure, `sigur` e false: acolo decide un model mic. Lista de agenți vine din configurare.
+
+// Scara: de la gratuit la capacitatea maximă. Nimic nu e interzis, doar ales.
+export const TREPTE = [
+  { model: 'Local',      effort: null,     treapta: 0 },
+  { model: 'Haiku 5.5',  effort: 'low',    treapta: 1 },
+  { model: 'Sonnet 5.5', effort: 'medium', treapta: 2 },
+  { model: 'Opus 5.5',   effort: 'medium', treapta: 3 },
+  { model: 'Opus 5.5',   effort: 'xhigh',  treapta: 3 },
+  { model: 'Fable 5.2',  effort: 'high',   treapta: 4 },
+  { model: 'Fable 5.2',  effort: 'max',    treapta: 4 },
+];
+
+export const curata = (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+
+// Recunoașterea în română aude „Jarvis" în multe feluri: Djarvis, Jervis, Ciarvis, Jarviz, „jar vis".
+const distanta = (a, b) => {
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let stanga = d[0]; d[0] = i;
+    for (let j = 1; j <= b.length; j++) { const sus = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, stanga + (a[i - 1] === b[j - 1] ? 0 : 1)); stanga = sus; }
+  }
+  return d[b.length];
+};
+const eNumele = (c) => c.length >= 4 && c.length <= 8 && (c.startsWith('jarv') || distanta(c, 'jarvis') <= 1 || (/^[jgdch]/.test(c) && /rv|rw|vis/.test(c) && distanta(c, 'jarvis') <= 2));
+/** Dacă textul îl cheamă pe Jarvis, întoarce ce urmează după nume (poate fi gol); altfel null. */
+export function cheamaJarvis(text) {
+  const bucati = text.trim().split(/\s+/), simple = bucati.map((b) => curata(b).replace(/[^a-z]/g, ''));
+  for (let i = 0; i < bucati.length; i++) {
+    const lungime = eNumele(simple[i]) ? 1 : i + 1 < bucati.length && eNumele(simple[i] + simple[i + 1]) ? 2 : 0;
+    if (lungime) return bucati.slice(i + lungime).join(' ').replace(/^[\s,.!?;:-]+/, '').trim();
+  }
+  return null;
+}
+
+// Început de cuvânt, ca „site" să nu prindă „vizite", dar „secvent" să prindă „secvența".
+const are = (t, cheie) => new RegExp('(^|[^a-z0-9])' + cheie.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(t);
+const areUna = (t, lista) => lista.find((c) => are(t, c));
+
+const APLICATII = ['premiere', 'premier', 'lightroom', 'photoshop', 'word', 'topaz', 'blender', 'chrome', 'edge', 'spotify', 'excel', 'powerpoint', 'notepad', 'after effects', 'davinci', 'resolve', 'explorer'];
+
+const REGULI = [
+  { nivel: 5, motiv: 'lucrare lungă, cu mulți pași', chei: ['de la zero', 'montaj complet', 'tot montajul', 'videoclipul intreg', 'tot videoclipul', 'construieste', 'pipeline', 'tot proiectul', 'aplicatie noua', 'site nou', 'refa tot'] },
+  { nivel: 4, motiv: 'cere analiză și verificări', chei: ['analizeaza', 'strategie', 'de ce nu merge', 'nu merge', 'nu porneste', 'nu functioneaza', 'depaneaza', 'audit', 'planific', 'plan pentru', 'optimizeaza', 'compara toate', 'arhitectura', 'verifica tot'] },
+  { nivel: 3, motiv: 'lucru în aplicație, câțiva pași', chei: ['monteaza', 'taie', 'color', 'grade', 'sincron', 'subtitr', 'editeaza', 'contract', 'oferta', 'modifica', 'repara', 'configureaza', 'secvent', 'retuseaza', 'pune', 'schimba', 'seteaza'] },
+  { nivel: 2, motiv: 'redactare sau căutare obișnuită', chei: ['rezum', 'scrie', 'raspunde la', 'cauta', 'gaseste', 'compara', 'tradu', 'descriere', 'verifica', 'posteaza', 'sorteaza', 'organizeaza', 'instaleaza', 'conecteaza'] },
+  { nivel: 1, motiv: 'întrebare scurtă', chei: ['ce e ', 'ce inseamna', 'cat e', 'cat costa', 'cine', 'cand', 'unde', 'cum e', 'cum va fi', 'am mail', 'ce mai am', 'bate vantul', 'ploua', 'status', 'in ce stadiu', 'lista'] },
+];
+
+/** @param {string} text @param {{agenti?: object[], ore5?: number|null, creditApi?: number|null, zileRamase?: number|null}} [stare] */
+export function ruteaza(text, stare = {}) {
+  const AGENTI = stare.agenti ?? [];
+  const t = curata(text).replace(/^(hei |hey |ok |salut )?jarvis[ ,.!?]*/, '');
+  const cuvinte = t.split(' ').filter(Boolean).length;
+  let nivel = null, motiv = '', sigur = true;
+
+  // 1. Ce cere utilizatorul explicit bate orice regulă.
+  if (stare.nivelFix) { nivel = stare.nivelFix; motiv = 'a decis Haiku'; }
+  const cerut = t.match(/\b(fable|opus|sonnet|haiku)\b(?:[^a-z]+(?:pe |cu |la )?(?:efort )?(max|maxim|xhigh|mare|mediu|medium|mic|low))?/);
+  if (cerut) {
+    const mare = ['max', 'maxim', 'xhigh', 'mare'].includes(cerut[2]);
+    nivel = { fable: ['max', 'maxim'].includes(cerut[2]) ? 6 : 5, opus: mare ? 4 : 3, sonnet: 2, haiku: 1 }[cerut[1]];
+    motiv = 'ai cerut tu modelul';
+  } else if (areUna(t, ['capacitate maxima', 'cat de mult poti', 'gandeste la maxim'])) {
+    nivel = 6; motiv = 'ai cerut capacitatea maximă';
+  }
+
+  // 2. Agentul potrivit: cheia cea mai lungă câștigă.
+  let agent = null, lung = 0;
+  for (const a of AGENTI) for (const c of a.chei) if (c.length > lung && are(t, c)) { agent = a; lung = c.length; }
+
+  if (stare.agentFix) agent = AGENTI.find((a) => a.id === stare.agentFix) ?? agent;
+
+  // Întrebările despre ce s-a lucrat sau s-a vorbit țin de memorie, nu de agentul aplicației pomenite.
+  const amintire = areUna(t, ['unde am ramas', 'am ramas', 'am hotarat', 'am decis', 'am stabilit', 'ce prefer', 'ce am vorbit', 'am vorbit', 'ti-am spus', 'ce am facut', 'ce am lucrat', 'conversati', 'proiectele', 'proiect', 'taskuri', 'task-uri', 'ce am de facut', 'ce mai am de']) && !areUna(t, ['premiere', 'lightroom', 'prproj']);
+  if (amintire && !stare.agentFix) agent = null;
+
+  // 3. Comenzi care nu au nevoie de niciun model.
+  const deschide = /^(te rog )?(deschide|porneste|inchide)\b/.test(t) && cuvinte <= 6 && areUna(t, APLICATII);
+  if (nivel === null) {
+    if (/\b(cat e ceasul|ce ora|ce data|ce zi)\b/.test(t)) { nivel = 0; motiv = 'se răspunde local, fără model'; agent = null; }
+    else if (deschide) { nivel = 0; motiv = 'comandă directă pentru Windows'; agent = AGENTI.find((a) => a.id === 'windows') ?? null; }
+    else if (cuvinte <= 4 && /^(salut|buna|hei|multumesc|mersi|ok|bine|perfect|super|gata|da|nu)\b/.test(t)) { nivel = 1; motiv = 'replică scurtă'; agent = null; }
+  }
+
+  // 4. Dificultatea, de la greu la ușor.
+  if (nivel === null) {
+    const r = REGULI.find((x) => areUna(t, x.chei));
+    if (amintire && !(r?.nivel > 2)) { nivel = 2; motiv = 'caută în ce știe despre lucrul tău'; }
+    else if (r) { nivel = r.nivel; motiv = r.motiv; }
+    else if (agent && cuvinte <= 8) { nivel = 1; motiv = 'întrebare scurtă'; }
+    else { nivel = 2; motiv = 'neclar din reguli, decide Haiku'; sigur = false; }
+    // Cereri lungi sau înlănțuite urcă o treaptă, dar nu ajung singure la max.
+    if ((cuvinte > 45 || /\b(apoi|dupa aceea|si dupa|iar la final)\b/.test(t)) && nivel < 5) { nivel++; motiv += ', mai mulți pași'; }
+  }
+
+  // Unele domenii cer judecată chiar și la întrebări scurte (mailurile vin de la străini).
+  if (agent?.nivelMinim > nivel && nivel > 0 && !cerut) { nivel = agent.nivelMinim; motiv = 'domeniul cere atenție'; }
+
+  // 5. Cine lucrează și în ce ordine.
+  const pasi = [];
+  if (agent) {
+    if (agent.porneste) pasi.push({ agent: 'windows', ce: `pornește ${agent.nume}, dacă e închis` });
+    pasi.push({ agent: agent.id, ce: deschide ? 'execută comanda' : 'preia cererea' });
+  }
+
+  // 6. Din ce se plătește.
+  const doarAbonament = agent?.doarAbonament; // conectorii claude.ai cer contul, nu cheia API
+  let portofel = 'abonament', dece = '';
+  if (nivel === 0) { portofel = 'gratuit'; }
+  else if (doarAbonament) { dece = `${agent.nume} merge doar cu abonamentul`; }
+  else if (stare.creditApi === 0) { dece = stare.api ? 'creditul API s-a terminat' : ''; }
+  else if (nivel <= 2) { portofel = 'api'; dece = 'cereri mici și dese'; }
+  else if (nivel <= 4 && stare.ore5 >= 80) { portofel = 'api'; dece = 'limita de 5 ore e aproape plină'; }
+  else if (nivel <= 4 && stare.zileRamase <= 7 && stare.creditApi >= 30) { portofel = 'api'; dece = 'creditul ar expira nefolosit'; }
+  else { dece = 'lucrare mare, ar consuma repede creditul'; }
+
+  return { ...TREPTE[nivel], nivel, motiv, sigur, agent: agent?.id ?? null, pasi, portofel, dece, doarAbonament: !!doarAbonament,
+    aplicatie: nivel === 0 && deschide ? deschide : null, actiune: /^(te rog )?inchide/.test(t) ? 'inchide' : 'deschide', intrebare: /\b(ce data|ce zi)\b/.test(t) ? 'data' : 'ora' };
+}

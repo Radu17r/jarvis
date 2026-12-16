@@ -1,0 +1,34 @@
+# Releul Jarvis: aplicația de pe telefon + api.php. Totul doar prin HTTPS, nimic listat, nimic inline.
+Options -Indexes
+DirectoryIndex index.html
+AddType text/javascript .mjs
+AddType application/manifest+json .webmanifest
+AddDefaultCharset utf-8
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+# Verificarea certificatului (AutoSSL) trebuie să poată veni și pe HTTP.
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+# Config, date, jurnale și fișiere ascunse: inexistente pentru vizitator. Singurul PHP care răspunde e api.php.
+RewriteRule (^|/)\.(?!well-known/) - [F,L]
+RewriteRule (^|/)(config[^/]*\.php|date-[^/]*|error_log|[^/]*\.(log|json|bak|tmp|zip))(/|$) - [F,L,NC]
+RewriteCond %{REQUEST_URI} \.php$ [NC]
+RewriteRule !^api\.php$ - [F,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+Header always set Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+Header always set X-Content-Type-Options "nosniff"
+Header always set Referrer-Policy "no-referrer"
+Header always set Permissions-Policy "microphone=(self), camera=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+Header always set Strict-Transport-Security "max-age=31536000"
+Header always set X-Frame-Options "DENY"
+Header always set Cross-Origin-Opener-Policy "same-origin"
+# Pagina și sw.js se verifică la fiecare deschidere; restul fișierelor le ține sw.js, pe versiune.
+<FilesMatch "\.(html|js|mjs|css|webmanifest)$">
+Header set Cache-Control "no-cache"
+</FilesMatch>
+</IfModule>

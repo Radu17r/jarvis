@@ -1,0 +1,17 @@
+{
+  "name": "Jarvis",
+  "short_name": "Jarvis",
+  "lang": "ro",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#05080c",
+  "theme_color": "#05080c",
+  "icons": [
+    { "src": "icoane/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icoane/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icoane/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

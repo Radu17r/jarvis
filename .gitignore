@@ -1,0 +1,11 @@
+# Se publică doar ce e listat aici; restul folderului (notele, proiectele, versiunea veche) rămâne privat.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/aplicatie/
+!/construire/
+/construire/local.json
+/construire/config-personal.mjs
+node_modules/
+*.log

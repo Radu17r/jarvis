@@ -1,0 +1,81 @@
+// Configurarea și cheile. Totul stă în profilul utilizatorului, în afara aplicației: installerul nu conține nimic personal.
+import { execFile } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { isAbsolute, join, parse, resolve } from 'node:path';
+
+export const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis');
+mkdirSync(PRIVAT, { recursive: true });
+const FISIER = join(PRIVAT, 'config.json');
+
+/** Rulează PowerShell. Datele secrete intră doar prin `intrare` (stdin), ca să nu apară în lista de procese. */
+export const ps = (script, intrare, timeout = 30000) => new Promise((ok, nu) => {
+  const p = execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '[Console]::OutputEncoding = [Text.Encoding]::UTF8; ' + script], { windowsHide: true, timeout }, (e, out) => (e ? nu(e) : ok(out.trim())));
+  p.stdin.end(intrare ?? '');
+});
+
+/* ---------- Configurarea ---------- */
+// `personal` se scrie doar de mână, pe calculatorul propriu. Interfața nu îl poate seta.
+const IMPLICIT = { nume: '', motor: null, folder: '', siteuri: [], plafonLunar: 10, gata: false, autonom: false, agentiOpriti: [], personal: null };
+let curent = null;
+export function config() {
+  if (curent) return curent;
+  try { curent = { ...IMPLICIT, ...JSON.parse(readFileSync(FISIER, 'utf8')) }; }
+  catch { if (existsSync(FISIER)) copyFileSync(FISIER, join(PRIVAT, 'config.stricat.json')); curent = { ...IMPLICIT }; }
+  return curent;
+}
+function salveaza(schimbari) {
+  curent = { ...config(), ...schimbari };
+  writeFileSync(FISIER + '.nou', JSON.stringify(curent, null, 2)); renameSync(FISIER + '.nou', FISIER); return curent;
+}
+export async function pregateste() {
+  if (!config().folder) { const doc = await ps("[Environment]::GetFolderPath('MyDocuments')").catch(() => ''); salveaza({ folder: join(doc || join(homedir(), 'Documents'), 'Jarvis') }); }
+  if (config().gata) mkdirSync(config().folder, { recursive: true }); // înainte de configurare nu lăsăm foldere goale în urmă
+}
+
+/** Primește doar câmpurile cunoscute din interfață și le verifică. Aruncă o eroare cu mesaj pentru utilizator. */
+export function dinInterfata(o) {
+  const n = {};
+  if (o.nume !== undefined) n.nume = String(o.nume).replace(/[\r\n<>]/g, ' ').trim().slice(0, 40);
+  if (o.motor !== undefined) { if (!['claude', 'chatgpt'].includes(o.motor)) throw new Error('Alege Claude sau ChatGPT.'); n.motor = o.motor; }
+  if (o.folder !== undefined) {
+    const f = resolve(String(o.folder).trim()), jos = (f + '\\').toLowerCase();
+    if (!isAbsolute(String(o.folder).trim())) throw new Error('Scrie calea completă a folderului, de exemplu C:\\Users\\Nume\\Documents\\Jarvis.');
+    // În folderul ăsta are voie să scrie, deci nu poate fi tot discul, tot profilul sau Windows.
+    if (parse(f).root === f || (homedir() + '\\').toLowerCase().startsWith(jos) || jos.startsWith((PRIVAT + '\\').toLowerCase()) || [process.env.SystemRoot, process.env.ProgramFiles, process.env['ProgramFiles(x86)']].some((x) => x && jos.startsWith(x.toLowerCase() + '\\'))) throw new Error('Alege un folder obișnuit, nu tot discul sau un folder de sistem.');
+    try { mkdirSync(f, { recursive: true }); } catch { throw new Error('Nu pot crea folderul acesta. Alege altul.'); }
+    n.folder = f;
+  }
+  if (o.siteuri !== undefined) {
+    n.siteuri = [...new Set([].concat(o.siteuri).map((x) => String(x).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '')).filter(Boolean))].slice(0, 20);
+    const gresit = n.siteuri.find((x) => !/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(x)); if (gresit) throw new Error(`„${gresit}” nu arată ca o adresă de site.`);
+  }
+  if (o.plafonLunar !== undefined) { const p = Number(o.plafonLunar); if (!(p >= 1 && p <= 1000)) throw new Error('Plafonul lunar trebuie să fie între 1 și 1000 de dolari.'); n.plafonLunar = p; }
+  if (o.gata !== undefined) n.gata = o.gata === true;
+  if (o.autonom !== undefined) n.autonom = o.autonom === true;
+  return salveaza(n);
+}
+
+/** Agenții opriți din pagina Agenți. Lista vine deja verificată de cine o schimbă. */
+export const puneAgentiOpriti = (lista) => salveaza({ agentiOpriti: [...new Set(lista.map(String))].slice(0, 100) }).agentiOpriti;
+
+/* ---------- Cheile API, criptate de Windows pentru acest utilizator (DPAPI) ---------- */
+const CHEI = { claude: 'cheie-api.txt', chatgpt: 'cheie-openai.txt' }, citite = {};
+const cale = (m) => join(PRIVAT, CHEI[m]);
+export const areCheie = (m) => existsSync(cale(m));
+export async function cheia(m) {
+  if (citite[m] || !areCheie(m)) return citite[m] ?? null;
+  try { citite[m] = await ps(`$s = Get-Content -LiteralPath '${cale(m).replace(/'/g, "''")}' | ConvertTo-SecureString; [Net.NetworkCredential]::new('', $s).Password`); } catch { return null; }
+  return citite[m];
+}
+export async function puneCheia(m, valoare) {
+  valoare = String(valoare).trim();
+  if (!CHEI[m]) throw new Error('Motor necunoscut.');
+  if (!(m === 'claude' ? /^sk-ant-[\w-]{20,}$/ : /^sk-(?!ant-)[\w-]{20,}$/).test(valoare)) throw new Error(m === 'claude' ? 'Cheia Claude începe cu „sk-ant-”. Copiaz-o întreagă.' : 'Cheia OpenAI începe cu „sk-”. Copiaz-o întreagă.');
+  const r = await fetch(m === 'claude' ? 'https://api.anthropic.com/v1/models' : 'https://api.openai.com/v1/models', { signal: AbortSignal.timeout(15000),
+    headers: m === 'claude' ? { 'x-api-key': valoare, 'anthropic-version': '2023-06-01' } : { authorization: 'Bearer ' + valoare } }).catch(() => { throw new Error('Nu pot verifica cheia acum. Verifică internetul și încearcă din nou.'); });
+  if (r.status === 401) throw new Error('Cheia nu e bună sau a fost ștearsă. Creează alta și lipește-o aici.');
+  await ps(`$k = [Console]::In.ReadToEnd().Trim(); ConvertTo-SecureString $k -AsPlainText -Force | ConvertFrom-SecureString | Set-Content -LiteralPath '${cale(m).replace(/'/g, "''")}'`, valoare);
+  citite[m] = valoare;
+}
+export function stergeCheia(m) { if (!CHEI[m]) return; delete citite[m]; rmSync(cale(m), { force: true }); }
