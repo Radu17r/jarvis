@@ -76,8 +76,13 @@ export function ruteaza(text, stare = {}) {
   const amintire = areUna(t, ['unde am ramas', 'am ramas', 'am hotarat', 'am decis', 'am stabilit', 'ce prefer', 'ce am vorbit', 'am vorbit', 'ti-am spus', 'ce am facut', 'ce am lucrat', 'conversati', 'proiectele', 'proiect', 'taskuri', 'task-uri', 'ce am de facut', 'ce mai am de']) && !areUna(t, ['premiere', 'lightroom', 'prproj']);
   if (amintire && !stare.agentFix) agent = null;
 
+  // Lucrul pe telefon („deschide setările pe telefon”) îl face Jarvis însuși, cu unealta telefon: nu agentul Windows și nu o aplicație de pe calculator.
+  // Întrebările despre cât a fost folosit telefonul țin de raport, nu de asta.
+  const peTelefon = /\b(pe|de pe|din|in|la) telefon(ul)?\b|\btelefonul(ui)? meu\b/.test(t) && !/\b(cat am stat|cat timp|am folosit|folosesc|raport|rezumat)/.test(t);
+  if (peTelefon && !stare.agentFix) agent = null;
+
   // 3. Comenzi care nu au nevoie de niciun model.
-  const deschide = /^(te rog )?(deschide|porneste|inchide)\b/.test(t) && cuvinte <= 6 && areUna(t, APLICATII);
+  const deschide = !peTelefon && /^(te rog )?(deschide|porneste|inchide)\b/.test(t) && cuvinte <= 6 && areUna(t, APLICATII);
   if (nivel === null) {
     if (/\b(cat e ceasul|ce ora|ce data|ce zi)\b/.test(t)) { nivel = 0; motiv = 'se răspunde local, fără model'; agent = null; }
     else if (deschide) { nivel = 0; motiv = 'comandă directă pentru Windows'; agent = AGENTI.find((a) => a.id === 'windows') ?? null; }
@@ -94,6 +99,9 @@ export function ruteaza(text, stare = {}) {
     // Cereri lungi sau înlănțuite urcă o treaptă, dar nu ajung singure la max.
     if ((cuvinte > 45 || /\b(apoi|dupa aceea|si dupa|iar la final)\b/.test(t)) && nivel < 5) { nivel++; motiv += ', mai mulți pași'; }
   }
+
+  // Pe telefon se lucrează pas cu pas, cu ecrane scrise de alții: nu sub nivelul 3, dacă nu a cerut el alt model.
+  if (peTelefon && nivel > 0 && nivel < 3 && !cerut && !stare.nivelFix) { nivel = 3; motiv = 'lucru pe telefon, pas cu pas'; sigur = true; }
 
   // Unele domenii cer judecată chiar și la întrebări scurte (mailurile vin de la străini).
   if (agent?.nivelMinim > nivel && nivel > 0 && !cerut) { nivel = agent.nivelMinim; motiv = 'domeniul cere atenție'; }
@@ -116,6 +124,6 @@ export function ruteaza(text, stare = {}) {
   else if (nivel <= 4 && stare.zileRamase <= 7 && stare.creditApi >= 30) { portofel = 'api'; dece = 'creditul ar expira nefolosit'; }
   else { dece = 'lucrare mare, ar consuma repede creditul'; }
 
-  return { ...TREPTE[nivel], nivel, motiv, sigur, agent: agent?.id ?? null, pasi, portofel, dece, doarAbonament: !!doarAbonament,
+  return { ...TREPTE[nivel], nivel, motiv, sigur, agent: agent?.id ?? null, pasi, portofel, dece, doarAbonament: !!doarAbonament, ...(peTelefon ? { telefon: true } : {}),
     aplicatie: nivel === 0 && deschide ? deschide : null, actiune: /^(te rog )?inchide/.test(t) ? 'inchide' : 'deschide', intrebare: /\b(ce data|ce zi)\b/.test(t) ? 'data' : 'ora' };
 }

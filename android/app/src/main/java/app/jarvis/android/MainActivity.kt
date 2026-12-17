@@ -170,8 +170,9 @@ class MainActivity : Activity() {
     /** Pornește pagina de la linkul de conectare. Întoarce null dacă linkul e bun, altfel ce e greșit. */
     private fun conecteaza(link: String): String? {
         val u = try { Uri.parse(link) } catch (_: Exception) { null }
-        // Varianta de probă acceptă și pagina de test de pe calculator, văzută din emulator.
-        val deProba = BuildConfig.DEBUG && u?.scheme == "http" && u.host == "10.0.2.2"
+        // Varianta de probă acceptă și pagina de test de pe calculator: văzută din emulator (10.0.2.2) sau adusă cu „adb reverse” sub un nume
+        // care se termină în .localhost (doar acolo pagina are criptarea browserului: WebView o dă numai pe https și pe localhost).
+        val deProba = BuildConfig.DEBUG && u?.scheme == "http" && (u.host == "10.0.2.2" || u.host?.endsWith(".localhost") == true)
         if (u == null || (u.scheme != "https" && !deProba) || u.host.isNullOrBlank()) return "Linkul trebuie să înceapă cu https://. Copiază-l întreg de pe calculator."
         val adresa = u.buildUpon().fragment(null).clearQuery().build().toString().let { if (u.path.isNullOrEmpty()) "$it/" else it }
         Aplicatie.setari(this).edit().putString(K_ADRESA, adresa).apply()

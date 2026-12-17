@@ -98,7 +98,7 @@ let leg = {
 // Pagina Agenți vorbește cu calculatorul prin legătura de acum (pe telefon ea se schimbă după pornire).
 const graf = creeazaGraf({ leg: { agenti: () => leg.agenti(), agent: (id) => leg.agent(id), comutaAgent: (id, p) => leg.comutaAgent(id, p) }, scena, anunta: null, laDiscutie: () => arataVederea(null), laRaport: () => arataVederea('raport') });
 function punctRaport(v) { $('#raport-punct').hidden = !v; $('#b-raport').setAttribute('aria-label', v ? 'Raport, unul nou' : 'Raport'); }
-const raport = creeazaRaport({ leg: { raport: (id, v) => leg.raport(id, v), raportActiune: (r, id) => leg.raportActiune(r, id), raportAcum: () => leg.raportAcum(), raportSetari: (s) => leg.raportSetari(s), telefonRaport: (b) => leg.telefonRaport?.(b) }, pePC: PC, laDiscutie: () => arataVederea(null), laPunct: punctRaport, nativ: window.JarvisAndroid });
+const raport = creeazaRaport({ leg: { raport: (id, v) => leg.raport(id, v), raportActiune: (r, id) => leg.raportActiune(r, id), raportAcum: () => leg.raportAcum(), raportSetari: (s) => leg.raportSetari(s) }, pePC: PC, laDiscutie: () => arataVederea(null), laPunct: punctRaport, nativ: window.JarvisAndroid });
 let liber = false;
 function puneLiber(v) {
   liber = v; $$('[data-liber]').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.liber === '1') === v));
@@ -139,8 +139,13 @@ function arataOcupat() {
   const o = ocupat(); $('#opreste').hidden = !o;
   if (!o) { $('#lucru').textContent = ''; activ(null); if (st === 'gandesc') pune('repaus'); } else if (st === 'repaus') pune('gandesc');
 }
+let android = null; // legătura cu aplicația Jarvis pentru Android; rămâne null în orice browser obișnuit
 function aplica(e) {
   graf.eveniment(e); raport.eveniment(e);
+  if (android?.aplica(e)) return; // un pas cerut de Jarvis pe acest telefon: îl execută aplicația
+  // Pe celelalte ecrane, pasul de pe telefon se vede doar ca stare.
+  if (e.tip === 'telefon') { if (turele.get(e.lucrare)?.lucreaza) $('#lucru').textContent = 'Telefon: ' + (e.ce ?? 'lucrez'); return; }
+  if (e.tip === 'telefon-gata' || e.tip === 'telefon-stare' || e.tip === 'raport-telefon') return;
   if (e.tip === 'autonom') return puneLiber(e.v);
   if (e.tip === 'anunt') { if (!turele.has(e.id)) { anunt(e.id, e); puneZilele(); jos(); } return; }
   if (e.tip === 'agent-comutat') return void arataStarea();
@@ -197,7 +202,7 @@ async function traieste() {
     if (!PC && document.visibilityState === 'hidden') await new Promise((gata) => document.addEventListener('visibilitychange', gata, { once: true }));
     const inceput = Date.now();
     try {
-      if (!loc) { const s = await leg.sesiune(); refa(s); loc = { epoca: s.epoca, n: s.n }; if (rateu) arataStarea(); }
+      if (!loc) { const s = await leg.sesiune(); refa(s); loc = { epoca: s.epoca, n: s.n }; if (rateu) arataStarea(); android?.laConectare(); } // și după repornirea calculatorului, el află iar starea telefonului
       for await (const l of leg.urmareste(loc)) { rateu = 0; if (l.reincarca) { loc = null; break; } for (const e of l.lista) { loc.n = e.n; aplica(e); } }
       if (PC && loc) throw new Error(OPRIT); // pe PC fluxul se termină singur doar când se oprește serverul
       rateu = 0;
@@ -385,7 +390,12 @@ if (PC) {
   if (location.hash === '#agenti') arataGraful(true); // adresa cu #agenti deschide direct pagina Agenți
   if (location.hash === '#raport') arataVederea('raport');
 } else {
-  // La fiecare conectare, aplicația de pe telefon își trimite rezumatul săptămânii, dacă are unul netrimis.
-  const { porneste } = await import('./telefon.mjs'); leg = await porneste({ laConectare: () => { arataStarea(); raport.trimiteTelefonul(); } });
+  const { porneste } = await import('./telefon.mjs'); leg = await porneste({ laConectare: () => { arataStarea(); android?.laConectare(); } });
+  // În aplicația Jarvis pentru Android: pașii ceruți de Jarvis se execută pe telefon, iar la fiecare conectare pleacă starea telefonului și rezumatul săptămânii, dacă e unul netrimis.
+  // În orice alt browser leagaAndroid întoarce null și pagina rămâne cum era.
+  if (window.JarvisAndroid) {
+    try { const { leagaAndroid } = await import('./android.mjs'); android = leagaAndroid({ leg, trimite }); } catch (e) { console.warn('Legătura cu aplicația Android nu a pornit:', e.message); }
+    if (android) { android.laConectare(); setInterval(() => android.laConectare(), 4 * 60_000); } // calculatorul socotește telefonul conectat 10 minute de la ultimul semn
+  }
 }
 traieste();

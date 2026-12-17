@@ -1,16 +1,20 @@
 // Aceleași unelte, oferite prin protocolul MCP pe intrare/ieșire standard. Așa le poate folosi orice motor, fără pachete în plus.
 import { createInterface } from 'node:readline';
+import { readFileSync } from 'node:fs';
 import { unelte } from './unelte.mjs';
 
 const proprii = !!process.env.JARVIS_CONVERSATII; let cai = {}; try { cai = JSON.parse(process.env.JARVIS_REGISTRE || '{}'); } catch {}
-const lista = unelte(JSON.parse(process.env.JARVIS_SITEURI || '[]'), proprii ? await import('./conversatii.mjs') : null, proprii ? (await import('./rezumate.mjs')).unelteRezumate(cai) : [], (await import('./raport.mjs')).unelteRaport({ cuCuratare: !!process.env.JARVIS_CURATARE }));
+const lista = unelte(JSON.parse(process.env.JARVIS_SITEURI || '[]'), proprii ? await import('./conversatii.mjs') : null, proprii ? (await import('./rezumate.mjs')).unelteRezumate(cai) : [], (await import('./raport.mjs')).unelteRaport({ cuCuratare: !!process.env.JARVIS_CURATARE }), await telefon());
+// Unealta telefon există doar dacă serverul a spus unde să ducă pașii: portul lui, cheia acestei porniri și lucrarea din care vine cererea.
+async function telefon() { let t; try { t = JSON.parse(process.env.JARVIS_TELEFON || 'null'); } catch { t = null; } return t?.port && t.cheie && t.lucrare ? [(await import('./telefon-pc.mjs')).unealtaTelefon(t)] : []; }
+const VERSIUNE = (() => { try { return JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version; } catch { return '0'; } })();
 const scrie = (o) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\n');
 
 createInterface({ input: process.stdin }).on('line', async (l) => {
   let m; try { m = JSON.parse(l.replace(/^\uFEFF/, '')); } catch { return; }
   if (m.id === undefined) return; // notificările nu cer răspuns
   const { id, method, params } = m;
-  if (method === 'initialize') return scrie({ id, result: { protocolVersion: params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'jarvis', version: '1.3.0' } } });
+  if (method === 'initialize') return scrie({ id, result: { protocolVersion: params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'jarvis', version: VERSIUNE } } });
   if (method === 'ping') return scrie({ id, result: {} });
   if (method === 'tools/list') return scrie({ id, result: { tools: lista.map((u) => ({ name: u.nume, description: u.descriere, inputSchema: u.schema, annotations: { readOnlyHint: u.citeste, destructiveHint: u.nume === 'aplica_curatare', openWorldHint: false } })) } });
   if (method === 'tools/call') {

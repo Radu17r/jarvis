@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { creeazaReleu } from '../releu-pc.mjs';
+import { creeazaTelefon } from '../telefon-pc.mjs';
+import { leagaAndroid } from '../web/android.mjs';
 import * as C from '../web/cripto.mjs';
 import { configureaza, creeazaLegatura, esteImperecheat, imperecheaza, uita } from '../web/legatura-telefon.mjs';
 
@@ -382,6 +384,65 @@ test('coadă maximă, număr maxim de canale și TTL-ul mesajelor', async () => 
   await pauza(php ? 2400 : 1300);
   const r = await w.brut({ a: 'schimb', canal: s.canal, rol: 'pc', confirm: pc.idPrimit }, pc.tok); assert.equal(r.cod, 200); assert.deepEqual(r.r.mesaje, [], 'mesajele expirate nu se mai livrează');
   w.pornestePc(); await assert.rejects(w.pc.imperechere(), /plin/);
+});
+
+/* ---------- Aplicația Jarvis pentru Android: pașii ceruți de calculator, starea și rezumatul (android/INTEGRARE_PC.md §4.4) ---------- */
+// Calculatorul e cel adevărat (telefon-pc.mjs), pagina e cea adevărată (android.mjs peste legatura-telefon.mjs); doar aplicația de pe telefon e un dublu.
+async function cuAndroid({ asteptare = 8000, A } = {}) {
+  const w = await pereche(), publicate = []; let emiteUrm = null, gataUrm = null;
+  w.rezolvate = [];
+  w.tel = creeazaTelefon({ publica: (l, e) => { publicate.push(e); emiteUrm?.({ tip: 'lot', lista: [{ n: publicate.length, ...e }] }); }, asteptare });
+  w.gest = (c, emite) => {
+    if (c.tip === 'urmareste') return new Promise((g) => { emiteUrm = emite; gataUrm = g; });
+    if (c.tip === 'telefon-rezultat') { w.rezolvate.push(w.tel.primesteRezultat(c.id, c.date)); return emite({ tip: 'primit' }); }
+    if (c.tip === 'telefon-stare') { w.tel.primesteStare(c.info); return emite({ tip: 'primit' }); }
+    return emite({ tip: 'primit' });
+  };
+  w.facute = [];
+  w.A = A ?? { cere: async (tip, date) => { if (tip === 'actiune') { w.facute.push(date); return { ok: true, ecran: { pachet: 'com.android.settings', aplicatie: 'Setări', elemente: [{ i: 0, t: 'Setări' }, { i: 1, t: 'Rețea și internet', apasa: true }] } }; } return tip === 'info' ? { versiune: '1.0.0', telefon: { model: 'Telefon de probă', baterie: 64 }, acces: { ecran: true, notificari: true, utilizare: false }, offline: false } : { raport: null, trimis: false }; } };
+  w.android = leagaAndroid({ leg: w.leg, trimite() {}, A: w.A });
+  w.urmarire = (async () => { for await (const l of w.leg.urmareste({ epoca: 'e', n: 0 })) for (const e of l.lista) w.android.aplica(e); })().catch(() => {});
+  await pana(() => emiteUrm, 5000, 'pornirea urmăririi');
+  w.lucrare = { id: 'L1', autonom: true, telefon: { permis: false }, semnal: new AbortController().signal, cereAcord: async () => ({ behavior: 'allow' }) };
+  w.publicate = publicate; w.gataUrmarire = () => gataUrm?.();
+  w.brutTel = async (n, cerere) => { const s = w.telStare(); return w.brut({ a: 'schimb', canal: s.canal, rol: 'tel', trimite: [await C.sigileaza(await C.cheie(s.kTP), s.canal, 'tp', Date.now() + 500 + n, { c: 'a' + n, cerere })] }, s.tok); };
+  return w;
+}
+test('aplicația Android: pasul cerut de Jarvis se execută pe telefon o singură dată și rezultatul se întoarce prin releu', async () => {
+  const w = await cuAndroid();
+  assert.equal((await w.tel.pas(w.lucrare, { actiune: 'ecran.citeste' })).cod, 'fara-telefon', 'până nu dă semn aplicația, niciun pas nu pleacă'); assert.equal(w.publicate.length, 0);
+  await w.android.laConectare(); assert.equal(w.tel.eViu(), true); assert.deepEqual({ ...w.tel.stare(), la: 0 }, { versiune: '1.0.0', model: 'Telefon de probă', android: '', baterie: 64, laIncarcat: false, offline: false, acces: { ecran: true, notificari: true, utilizare: false }, la: 0, viu: true });
+  assert.equal(w.apeluri.at(-1).tip, 'telefon-stare'); assert.deepEqual(Object.keys(w.apeluri.at(-1)), ['tip', 'info']);
+  const t0 = Date.now(), r = await w.tel.pas(w.lucrare, { actiune: 'setare.deschide', care: 'setari', strecurat: 'x' });
+  assert.equal(r.ok, true); assert.equal(r.ecran.elemente[0].t, 'Setări'); assert.deepEqual(w.facute, [{ actiune: 'setare.deschide', care: 'setari' }], 'pe telefon ajung doar parametrii cunoscuți');
+  const cerere = w.publicate.find((e) => e.tip === 'telefon'), rez = w.apeluri.find((c) => c.tip === 'telefon-rezultat');
+  assert.deepEqual(Object.keys(rez), ['tip', 'id', 'date']); assert.equal(rez.id, cerere.id); assert.deepEqual(w.rezolvate, [true]); assert.deepEqual(w.publicate.at(-1), { tip: 'telefon-gata', id: cerere.id, lucrare: 'L1', ok: true });
+  // Același rezultat a doua oară, un id necunoscut și câmpuri de alt fel: fără efect.
+  await w.leg.telefonRezultat(cerere.id, '{"ok":false}'); await w.leg.telefonRezultat('necunoscut', '{"ok":true}'); assert.deepEqual(w.rezolvate, [true, false, false]);
+  const inainte = w.apeluri.length; await w.brutTel(1, { tip: 'telefon-rezultat', id: 7, date: { ok: true }, lucrare: 'L1', cale: 'C:\\\\' }); await w.brutTel(2, { tip: 'telefon-stare', info: { versiune: '9' }, viu: true }); await w.brutTel(3, { tip: 'telefon-cere', cerere: { actiune: 'apel' } });
+  await pana(() => w.apeluri.length >= inainte + 2, 5000, 'cererile brute'); await pauza(600);
+  assert.deepEqual(w.apeluri.slice(inainte), [{ tip: 'telefon-rezultat' }, { tip: 'telefon-stare' }], 'lista albă aruncă id-ul număr, datele obiect și orice câmp în plus; comanda necunoscută nu trece'); assert.equal(w.rezolvate.at(-1), false, 'fără id valid nu se rezolvă nimic');
+  assert.equal(w.tel.stare().versiune, '1.0.0', 'o stare fără text nu schimbă nimic'); w.nota = `pas dus-întors în ${Date.now() - t0} ms`; w.gataUrmarire();
+});
+test('aplicația Android: cererea expirată spune că telefonul nu a răspuns, iar rezultatul venit după aceea e ignorat', async () => {
+  let porneste; const blocat = new Promise((g) => (porneste = g));
+  const w = await cuAndroid({ asteptare: 1500, A: { cere: async (tip) => { if (tip === 'actiune') { await blocat; return { ok: true, tarziu: true }; } return tip === 'info' ? { versiune: '1.0.0' } : { raport: null }; } } });
+  await w.android.laConectare();
+  const r = await w.tel.pas(w.lucrare, { actiune: 'ecran.acasa' });
+  assert.deepEqual(r, { ok: false, cod: 'fara-raspuns', mesaj: 'Telefonul nu a răspuns. Aplicația Jarvis trebuie să fie deschisă pe telefon.' }); assert.equal(w.publicate.at(-1).tip, 'telefon-gata'); assert.equal(w.publicate.at(-1).ok, false);
+  porneste(); await pana(() => w.rezolvate.length === 1, 8000, 'rezultatul întârziat'); assert.deepEqual(w.rezolvate, [false]);
+  // O cerere deja expirată la sosire nu se mai execută deloc pe telefon.
+  let executate = 0; const a2 = leagaAndroid({ leg: w.leg, trimite() {}, A: { cere: async () => { executate++; return { ok: true }; } } });
+  assert.equal(a2.aplica({ tip: 'telefon', id: 'veche', cerere: { actiune: 'apel', numar: '0700 000 000' }, expira: Date.now() - 1 }), true); await pauza(100); assert.equal(executate, 0); w.gataUrmarire();
+});
+test('aplicația Android: un telefon scos de pe calculator nu mai poate trimite rezultat, stare sau rezumat', async () => {
+  const w = await cuAndroid(); await w.android.laConectare(); const inainte = w.apeluri.length, s = w.telStare();
+  await w.pc.sterge(w.imp.id); await pana(() => w.stari.at(-1) === 'revocat', 8000, 'revocarea');
+  await assert.rejects(w.leg.telefonRezultat('x', '{"ok":true}')); await assert.rejects(w.leg.telefonStare('{"versiune":"1"}')); await assert.rejects(w.leg.telefonRaport({ id: 'g', parte: 0, din: 1, date: '{}' }));
+  // Nici cu cheile vechi, direct la releu.
+  for (const [i, cerere] of [{ tip: 'telefon-rezultat', id: 'x', date: '{}' }, { tip: 'telefon-stare', info: '{}' }, { tip: 'telefon-raport', id: 'g', parte: 0, din: 1, date: '{}' }].entries())
+    assert.equal((await w.brut({ a: 'schimb', canal: s.canal, rol: 'tel', trimite: [await C.sigileaza(await C.cheie(s.kTP), s.canal, 'tp', Date.now() + 900 + i, { c: 'r' + i, cerere })] }, s.tok)).cod, 403);
+  await pauza(500); assert.equal(w.apeluri.filter((c, i) => i >= inainte && c.tip.startsWith('telefon-')).length, 0);
 });
 
 /* ---------- Rularea ---------- */

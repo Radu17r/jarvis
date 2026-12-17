@@ -1,11 +1,13 @@
 // Conversația comună. Tot ce se întâmplă primește un număr de ordine și trece pe aici, ca PC-ul, telefonul și orice alt ecran să vadă același lucru.
 // Lucrările nu țin de ecranul care le-a cerut: telefonul se poate închide, iar lucrul continuă.
 import { randomUUID } from 'node:crypto';
-import { config, dinInterfata } from './config.mjs';
+import { join } from 'node:path';
+import { PRIVAT, config, dinInterfata } from './config.mjs';
 import { ruleaza } from './creier.mjs';
 import { comutaAgent } from './graf.mjs';
 import { adauga, ultimele } from './istoric.mjs';
 import { aplica, daAcord, descriereActiune } from './raport.mjs';
+import { creeazaTelefon } from './telefon-pc.mjs';
 
 const epoca = randomUUID().slice(0, 8), PASTREZ = 3000, LOT = 60_000, RASPUNS = 30_000;
 const flux = [], treziri = new Set(), lucrari = new Map(), terminate = new Set(), acorduri = new Map();
@@ -15,6 +17,8 @@ function publica(id, e) {
   flux.push({ n: ++n, id, ...e }); if (flux.length > PASTREZ) flux.splice(0, flux.length - PASTREZ);
   for (const t of [...treziri]) t();
 }
+/** Un semn pentru toate ecranele, fără legătură cu o lucrare anume (de exemplu: a sosit rezumatul telefonului). */
+export const semnaleaza = (e) => publica(null, e);
 // Cererea de acord, pe înțelesul oricui: ce vrea să facă și exact cu ce.
 const VREAU = { Write: 'să scriu fișierul acesta', Edit: 'să modific fișierul acesta', NotebookEdit: 'să modific fișierul acesta', Bash: 'să rulez comanda aceasta', PowerShell: 'să rulez comanda aceasta', WebFetch: 'să deschid pagina aceasta', Read: 'să citesc fișierul acesta', mcp__jarvis__tine_minte: 'să țin minte asta' };
 const titluAcord = (u, o) => (o.intrebare ? o.intrebare : VREAU[u] ? 'Îmi dai voie ' + VREAU[u] + '?' : 'Îmi dai voie? ' + (o.title ?? o.displayName ?? u.replace(/^mcp__/, '').replaceAll('__', ' · ')));
@@ -80,7 +84,7 @@ export function actiuneRaport({ raport, id: propunere }, deLa) {
 }
 
 async function executa(l, { autonom, conversatie, lucru }) {
-  const { id } = l; let gata = false;
+  const { id } = l; let gata = false; l.autonom = autonom === true; l.telefon = { permis: false };
   // Textul vine literă cu literă; îl adunăm puțin, ca telefonul să nu primească sute de mesaje.
   const goleste = () => { clearTimeout(l.ceas); l.ceas = null; if (!l.tampon) return; const bucata = l.tampon; l.tampon = ''; l.curent += bucata; publica(id, { tip: 'text', bucata }); };
   const incheie = (raspuns, eroare, cost = 0) => {
@@ -110,9 +114,21 @@ async function executa(l, { autonom, conversatie, lucru }) {
     o.signal.addEventListener('abort', () => inchide(false, 'Oprit.'));
     goleste(); l.intrebari.push(q); publica(id, { tip: 'acord', acord: q });
   });
-  try { await (lucru ? lucru({ emite, cereAcord }) : ruleaza(l.text, { autonom, conversatie, emite, cereAcord, opreste: l.opreste })); if (!gata) incheie('Nu am primit niciun răspuns.', true); }
+  l.cereAcord = cereAcord;
+  try { await (lucru ? lucru({ emite, cereAcord }) : ruleaza(l.text, { autonom, conversatie, emite, cereAcord, opreste: l.opreste, lucrare: id })); if (!gata) incheie('Nu am primit niciun răspuns.', true); }
   catch (e) { const oprit = l.opreste.signal.reason === 'utilizator'; if (!oprit) console.error(e); incheie(oprit ? 'M-am oprit.' : 'A apărut o eroare: ' + String(e.message).slice(0, 300), true); }
 }
+
+/* ---------- Telefonul cu aplicația Jarvis pentru Android ---------- */
+export const telefon = creeazaTelefon({ publica, fisier: join(PRIVAT, 'telefon-stare.json') });
+/** Un pas pe telefon, cerut de unealta `telefon` a unei lucrări în curs. Acordul, unde trebuie, apare în lucrarea aceea. */
+export async function pasTelefon(idLucrare, cerere) {
+  const l = lucrari.get(String(idLucrare ?? ''));
+  if (!l?.cereAcord) return { ok: false, cod: 'eroare', mesaj: 'Cererea din care venea pasul acesta s-a încheiat.' };
+  return telefon.pas({ id: l.id, autonom: l.autonom, cereAcord: l.cereAcord, semnal: l.opreste.signal, telefon: l.telefon }, cerere);
+}
+/** telefon-stare: aplicația de pe telefon spune ce poate. Ecranele află doar dacă s-a schimbat ceva de arătat. */
+export function stareTelefon(info) { if (telefon.primesteStare(info)) publica(null, { tip: 'telefon-stare' }); }
 
 /** Acordul se poate da de pe orice ecran; primul răspuns contează. */
 export const acord = (id, da) => { const f = acorduri.get(id); f?.(da === true); return !!f; };

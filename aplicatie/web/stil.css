@@ -253,6 +253,10 @@ body[data-vedere="agenti"] :is(#discutie, #loc, #moduri, #voci, #continua, #agen
 .nod:is([data-st="oprit"], [data-st="urmeaza"]):is(:hover, [aria-pressed="true"]) { opacity: .9; }
 .nod[data-st="urmeaza"] .cost { display: none; }
 /* Jarvis: butonul acoperă sfera, iar textul stă sub ea. */
+/* Telefonul: starea lui se vede la orice mărime; conectat are culoarea ta. */
+.nod.telefon[data-tel="conectat"] i { border-color: var(--tu); color: var(--tu); }
+#graf-plansa .nod.telefon .st { display: block !important; }
+#graf-plansa[data-marime="mediu"] .nod.telefon .acum { display: block !important; }
 .nod.main { width: max(var(--miez), 170px); padding-top: calc(var(--miez) + 2px); transform: translate(-50%, calc(var(--miez) / -2)); }
 .nod.main b { font-size: 17px; color: var(--jarvis); }
 #graf-plansa[data-marime="mare"] .nod b { font-size: 17px; }

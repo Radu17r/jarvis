@@ -196,8 +196,10 @@ export function creeazaLegatura({ laStare } = {}) {
     async comutaAgent(id, pornit) { return cerut(await scurt({ tip: 'comutaAgent', id: String(id), pornit: pornit === true }, 'agent-comutat')); },
     async raport(id, vazut) { return cerut(await scurt({ tip: 'raport', ...(id ? { id: String(id) } : {}), vazut: vazut === true }, 'raport')); },
     async raportActiune(raport, id) { return cerut(await scurt({ tip: 'raportActiune', raport: String(raport), id: String(id) }, 'primit')); },
-    /** Rezumatul săptămânal strâns de aplicația de pe telefon, ca text JSON. */
+    // Aplicația Android (android.mjs): rezultatul unui pas cerut de Jarvis, rezumatul săptămânii în bucăți și starea telefonului, toate ca text JSON.
+    async telefonRezultat(id, date) { return cerut(await scurt({ tip: 'telefon-rezultat', id, date }, 'primit')); },
     async telefonRaport({ id, parte, din, date }) { return cerut(await scurt({ tip: 'telefon-raport', id, parte, din, date }, 'primit')); },
+    async telefonStare(info) { return cerut(await scurt({ tip: 'telefon-stare', info }, 'primit')); },
     mesaj({ text, autonom }) { return asculta({ tip: 'mesaj', text: String(text ?? ''), autonom: autonom === true }); },
     async acord(id, da) { await scurt({ tip: 'acord', id, da: da === true }); },
     async opreste() { await scurt({ tip: 'stop' }); },

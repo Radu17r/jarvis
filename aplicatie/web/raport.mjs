@@ -15,8 +15,6 @@ const perioada = (deLa, panaLa) => (deLa.slice(0, 7) === panaLa.slice(0, 7) ? `$
 const procent = (x) => Math.round(x * 100) + '%';
 const ZILE = ['duminică', 'luni', 'marți', 'miercuri', 'joi', 'vineri', 'sâmbătă'];
 
-/** Rezumatul telefonului pleacă în bucăți, ca în android/INTEGRARE_PC.md: în caractere, sub plicul releului și la 3 octeți pe caracter. */
-const PARTE = 50_000;
 
 /* ---------- Graficele ---------- */
 /** Minutele pe fiecare zi, ca bare. Linia punctată e media zilelor cu activitate. Lățimile sunt în procente, ca textul să rămână la mărimea lui pe orice ecran. */
@@ -142,7 +140,7 @@ function propuneri(nume, lista, { fel, raportId, laActiune, gol, cls = '', nativ
 /** `leg` e legătura cu calculatorul, `pePC` spune dacă pagina e chiar pe el, `laDiscutie` întoarce la conversație (acolo apare cererea de acord). */
 export function creeazaRaport({ leg, pePC, laDiscutie, laPunct, nativ }) {
   const $ = (q) => document.querySelector(q), sectiune = $('#raport'), corp = $('#raport-corp');
-  let date = null, deschis = false, fel = 'pc', tura = 0, ceas = null, trimit = false;
+  let date = null, deschis = false, fel = 'pc', tura = 0, ceas = null;
 
   async function incarca(id, vazut = true) {
     const a = ++tura;
@@ -150,17 +148,6 @@ export function creeazaRaport({ leg, pePC, laDiscutie, laPunct, nativ }) {
     catch (e) { if (a === tura && !date) corp.replaceChildren(nota(e.message)); }
     // Cât se face un raport nou, pagina mai întreabă din când în când.
     clearTimeout(ceas); if (deschis && date?.inLucru) ceas = setTimeout(() => incarca(undefined, true), 8000);
-  }
-  /** Pe telefonul cu aplicația Jarvis: rezumatul strâns de ea pleacă spre calculator, o singură dată. */
-  async function trimiteTelefonul() {
-    if (!nativ?.cere || !leg.telefonRaport) return;
-    if (trimit) return; trimit = true;
-    try {
-      const r = await nativ.cere('raport'); if (!r?.raport || r.trimis) return;
-      const text = JSON.stringify(r.raport), id = String(r.raport.generat ?? Date.now()), din = Math.ceil(text.length / PARTE);
-      for (let i = 0; i < din; i++) await leg.telefonRaport({ id, parte: i, din, date: text.slice(i * PARTE, (i + 1) * PARTE) });
-      await nativ.cere('raport-trimis'); if (deschis) incarca(date?.raport?.id);
-    } catch {} finally { trimit = false; }
   }
   const laActiune = async (raport, id) => { await leg.raportActiune(raport, id); laDiscutie?.(); };
 
@@ -201,10 +188,12 @@ export function creeazaRaport({ leg, pePC, laDiscutie, laPunct, nativ }) {
 
   return {
     get deschis() { return deschis; },
-    deschide() { deschis = true; sectiune.hidden = false; document.body.dataset.vedere = 'raport'; if (!date) corp.replaceChildren(nota('Se încarcă…')); sectiune.scrollTop = 0; incarca(date?.raport?.id); trimiteTelefonul(); },
+    deschide() { deschis = true; sectiune.hidden = false; document.body.dataset.vedere = 'raport'; if (!date) corp.replaceChildren(nota('Se încarcă…')); sectiune.scrollTop = 0; incarca(date?.raport?.id); },
     inchide() { deschis = false; clearTimeout(ceas); sectiune.hidden = true; if (document.body.dataset.vedere === 'raport') delete document.body.dataset.vedere; },
-    trimiteTelefonul,
     /** Evenimentele conversației: un raport nou aprinde punctul sau, dacă pagina e deschisă, o reîncarcă. */
-    eveniment(e) { if (e.tip !== 'anunt' || !e.raport) return; if (deschis) incarca(e.raport); else laPunct?.(true); },
+    eveniment(e) {
+      if (e.tip === 'raport-telefon') { if (deschis) incarca(date?.raport?.id); return; } // a sosit rezumatul telefonului (îl trimite android.mjs)
+      if (e.tip !== 'anunt' || !e.raport) return; if (deschis) incarca(e.raport); else laPunct?.(true);
+    },
   };
 }
