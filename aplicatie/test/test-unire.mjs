@@ -7,10 +7,11 @@ import { fileURLToPath } from 'node:url';
 const AICI = join(dirname(fileURLToPath(import.meta.url)), '..'), citeste = (...f) => readFileSync(join(AICI, ...f), 'utf8');
 const teste = [], test = (n, f) => teste.push([n, f]);
 const construire = citeste('..', 'construire', 'construieste.mjs'), server = citeste('server.mjs'), sw = citeste('web', 'sw.js'), releu = citeste('releu-pc.mjs');
-const PACHET = construire.match(/const FISIERE = [\s\S]*?\];/)[0], PAGINA = construire.match(/const PAGINA = .*/)[0], WEB = server.match(/const WEB = new Set\(\[[\s\S]*?\]\)/)[0], SW = sw.match(/const FISIERE = .*/)[0];
+const PACHET = construire.match(/const FISIERE = [\s\S]*?\];/)[0], PAGINA = construire.match(/const PAGINA = .*/)[0], WEB = server.match(/const WEB = new Set\(\[[\s\S]*?\]\)/)[0] + citeste('interfata-server.mjs').match(/export const WEB_INTERFATA = .*/)[0], SW = sw.match(/const FISIERE = .*/)[0];
 const are = (lista, f) => lista.includes(`'${f}'`);
 // Doar pe calculator: pașii de configurare (cu codul QR) și cuvântul de trezire. Restul paginii e aceeași pe telefon.
-const DOAR_PC = ['configurare.mjs', 'qr.mjs', 'trezire.mjs', 'trezire-nucleu.mjs', 'trezire-lucrator.mjs', 'trezire-sunet.mjs'];
+const DOAR_PC = ['configurare.mjs', 'qr.mjs', 'trezire.mjs', 'trezire-nucleu.mjs', 'trezire-lucrator.mjs', 'trezire-sunet.mjs',
+  'hud.html', 'hud.mjs', 'hud-nucleu.mjs', 'paleta.html', 'paleta.mjs', 'paleta-nucleu.mjs', 'legatura-mica.mjs', 'interfata.css', 'interfata-butoane.mjs']; // și modul HUD cu paleta de comenzi
 
 test('fiecare modul al serverului ajunge în pachet', () => {
   for (const f of readdirSync(AICI).filter((x) => x.endsWith('.mjs'))) assert.ok(are(PACHET, f), f + ' lipsește din lista de construire');

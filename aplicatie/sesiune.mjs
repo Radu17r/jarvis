@@ -11,6 +11,7 @@ import { aplica, daAcord, descriereActiune } from './raport.mjs';
 import { puneSetari } from './setari.mjs';
 import { creeazaTelefon } from './telefon-pc.mjs';
 import { pornestePC } from './pc-legatura.mjs';
+import { CITIRE } from './pc-control.mjs';
 import { citesteVoce, vorbire } from './vorbire.mjs';
 
 const epoca = randomUUID().slice(0, 8), PASTREZ = 3000, LOT = 60_000, RASPUNS = 30_000;
@@ -146,6 +147,8 @@ export const pc = pornestePC({ publica, laOprire: () => { for (const l of lucrar
 export async function pasPC(idLucrare, cerere) {
   const l = lucrari.get(String(idLucrare ?? ''));
   if (!l?.cereAcord) return { ok: false, cod: 'eroare', mesaj: 'Cererea din care venea pasul acesta s-a încheiat.' };
+  // „Ce e pe ecran”: cererea doar privește, deci orice pas care ar schimba ceva e refuzat aici, oricât ar insista modelul.
+  if (l.doarPrivit && !CITIRE.has(cerere?.actiune)) return { ok: false, cod: 'doar-privit', mesaj: 'În cererea asta doar te uiți la ecran. Nu apăsa, nu scrie și nu schimba nimic; răspunde din ce vezi.' };
   return pc.pas({ id: l.id, cereAcord: l.cereAcord, semnal: l.opreste.signal, pc: (l.pc ??= {}) }, cerere);
 }
 // „Continuă”, spus sau scris cât lucrul pe ecran e în pauză: reia lucrarea aceea, nu pornește alta.
@@ -154,6 +157,20 @@ function reiaPC(id, text, deLa) {
   const l = { id, text, deLa, la: new Date().toISOString(), decizie: null, agent: null, unealta: null, curent: '', tampon: '', ceas: null, intrebari: [], opreste: new AbortController() };
   lucrari.set(id, l); publica(id, { tip: 'cerere', text, deLa, la: l.la });
   executa(l, { lucru: async ({ emite }) => { emite({ tip: 'decizie', model: 'Fără model', effort: null, nivel: 0, motiv: 'reia lucrul de pe ecran', portofel: 'gratuit', dece: '' }); emite({ tip: 'gata', raspuns: pc.continua() ? 'Continui.' : 'Nu mai era nimic în pauză.' }); } });
+  return { tip: 'primit', id };
+}
+
+/**
+ * O cerere al cărei lucru îl dă altă parte a aplicației (de exemplu „Ce e pe ecran”, interfata.mjs), nu routerul. Apare în conversație ca oricare alta.
+ * `lucru({ emite, cereAcord, lucrare })` primește și lucrarea, ca să poată chema pasPC și creierul pe numele ei. `doarPrivit`: pașii care schimbă ceva pe ecran sunt refuzați.
+ */
+export function lucrareProprie({ id, text, deLa = 'calculator', lucru, doarPrivit = false }) {
+  if (typeof text !== 'string' || !text.trim() || typeof lucru !== 'function') throw new Error('Nu am primit niciun text.');
+  if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id)) id = randomUUID();
+  if (lucrari.has(id) || terminate.has(id)) return { tip: 'primit', id };
+  const l = { id, text: text.trim().slice(0, 4000), deLa, la: new Date().toISOString(), decizie: null, agent: null, unealta: null, curent: '', tampon: '', ceas: null, intrebari: [], opreste: new AbortController(), doarPrivit: doarPrivit === true };
+  lucrari.set(id, l); publica(id, { tip: 'cerere', text: l.text, deLa, la: l.la });
+  executa(l, { autonom: false, lucru: (o) => lucru({ ...o, lucrare: l }) });
   return { tip: 'primit', id };
 }
 

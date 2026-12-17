@@ -571,5 +571,6 @@ if (PC) {
     if (android) { android.laConectare(); setInterval(() => android.laConectare(), 4 * 60_000); } // calculatorul socotește telefonul conectat 10 minute de la ultimul semn
   }
 }
+if (PC) import('./interfata-butoane.mjs').then((m) => m.porneste({ local, camp, anunta })).catch((e) => console.warn(e.message)); // butoanele HUD și „Ce e pe ecran”
 mici.porneste({ scena, setari: () => S, pePC: PC, leg: () => leg, local, laFisiere: () => potriveste(), redeseneaza: () => setari.redeseneaza(), puneSetari: (x) => leg.setari(x).then((r) => aplicaSetari(r.setari), (e) => anunta(e.message)) });
 traieste();

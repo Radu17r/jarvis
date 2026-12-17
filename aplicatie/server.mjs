@@ -21,6 +21,7 @@ import { coada, iaCoada, online, scoateDinCoada, urmaresteNet, verificaNet } fro
 import { setari } from './setari.mjs';
 import { leagaPC, oprestePC } from './pc-legatura.mjs';
 import { COMENZI_MICI, dePeTelefon, pornesteMici } from './mici-server.mjs';
+import { CITIRI_INTERFATA, COMENZI_INTERFATA, WEB_INTERFATA, laSetariNoi, pornesteInterfata } from './interfata-server.mjs';
 import { MEMORIE } from './unelte.mjs';
 import { voce } from './voce.mjs';
 import { vorbire } from './vorbire.mjs';
@@ -31,6 +32,7 @@ const AICI = dirname(fileURLToPath(import.meta.url)), PACHET = JSON.parse(readFi
 const TIPURI = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
 const WEB = new Set(['index.html', 'app.mjs', 'android.mjs', 'raport.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'voce-jarvis.mjs', 'intrerupere.mjs', 'acorduri-telefon.mjs', 'setari-voce.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs', 'noaptea.mjs',
   // Funcțiile mici (inelul, sunetele, costurile, „nu deranja”, copia de siguranță, fișierele trase în chat).
+  ...WEB_INTERFATA, // modul HUD și paleta de comenzi
   'mici.mjs', 'inel.mjs', 'mici.css', 'panou-costuri.mjs', 'sunete.mjs', 'texte-mici.mjs', 'setari-mici.mjs', 'nu-deranja.mjs', 'copie-ui.mjs', 'fisiere-chat.mjs',
   // Cuvântul de trezire: detectorul, rularea lui și modelele, toate de pe acest calculator.
   'trezire.mjs', 'trezire-nucleu.mjs', 'trezire-lucrator.mjs', 'trezire-sunet.mjs', ...['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm', 'melspectrogram.onnx', 'embedding_model.onnx', 'hey_jarvis_v0.1.onnx'].map((f) => 'trezire/' + f)]);
@@ -71,6 +73,7 @@ const stareCompleta = async () => ({ versiune: VERSIUNE, proprii: { proiecte: !!
 /* ---------- Setările, internetul și coada ---------- */
 leagaAnunturile((t) => anunta(t));
 pornesteMici({ semnaleaza }); // „nu deranja” după program și calendar
+pornesteInterfata({ stare, online, graf: () => grafCuTelefon(), versiune: VERSIUNE, port: () => port }); // HUD, paletă, „Ce e pe ecran”, tabla de lucrări
 // Ce arată ecranul Setări. Telefonul primește aceleași date, fără căile de pe calculator.
 const paginaSetari = async (dePe = 'calculator') => {
   const c = config(), s = setari(), st = await stare(), t = telefon.stare();
@@ -105,6 +108,7 @@ function setariNoi(o, dePe) {
   const inainte = setari(), s = schimbaSetari(o, dePe); uitaStareaLocala(); voce.uita();
   if (s.local.pornesteVoce && s.local.pornesteVoce !== inainte.local.pornesteVoce && !process.env.JARVIS_FARA_CEASURI) pornesteVocea().catch((e) => console.error(e));
   if (s.mod !== inainte.mod) ruleazaCoada();
+  laSetariNoi();
   return s;
 }
 
@@ -233,6 +237,7 @@ const server = createServer(async (req, res) => {
       if (cale === '/api/agenti') return json(res, 200, grafCuTelefon());
       if (cale === '/api/config') return json(res, 200, await configPublica());
       if (cale === '/api/setari') return json(res, 200, await paginaSetari());
+      if (Object.hasOwn(CITIRI_INTERFATA, cale)) return json(res, 200, await CITIRI_INTERFATA[cale]());
     }
     if (req.method === 'POST' && req.headers['x-jarvis'] === '1' && cale === '/api/voce/stt') {
       const bucati = []; let marime = 0; for await (const b of req) { marime += b.length; if (marime > 12 * 1048576) throw new Error('Înregistrarea e prea lungă.'); bucati.push(b); }
@@ -240,6 +245,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === 'POST' && req.headers['x-jarvis'] === '1' && Object.hasOwn(COMENZI, cale)) return await COMENZI[cale](await corp(req), res, req);
     if (req.method === 'POST' && req.headers['x-jarvis'] === '1' && Object.hasOwn(COMENZI_MICI, cale)) return await COMENZI_MICI[cale](cale.startsWith('/api/fisier/') ? null : await corp(req), res, json, req); // funcțiile mici
+    if (req.method === 'POST' && req.headers['x-jarvis'] === '1' && Object.hasOwn(COMENZI_INTERFATA, cale)) return await COMENZI_INTERFATA[cale](await corp(req), res, json);
     res.writeHead(404).end();
   } catch (e) { if (!res.headersSent) json(res, 400, { mesaj: String(e.message).slice(0, 300) }); else res.end(); }
 });

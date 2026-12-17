@@ -1,4 +1,4 @@
-// Contrastul celor două teme, măsurat pe foile de stil adevărate (stil.css, mici.css), după WCAG 2.x AA:
+// Contrastul celor două teme, măsurat pe foile de stil adevărate (stil.css, mici.css, interfata.css), după WCAG 2.x AA:
 // textul 4,5:1 (3:1 de la 24 px în sus), contururile componentelor și semnele grafice 3:1. Culorile cu transparență se așază întâi peste fondul lor adevărat.
 // Fiecare regulă care pune o culoare e măsurată; ce nu se măsoară (umbre, piste goale, stări inactive) e scris mai jos pe nume, cu motivul.
 import assert from 'node:assert/strict';
@@ -26,7 +26,7 @@ function parseaza(css, foaie) {
   })(css, '');
   return reguli;
 }
-const REGULI = [...parseaza(sursa('stil.css'), 'stil.css'), ...parseaza(sursa('mici.css'), 'mici.css')];
+const REGULI = [...parseaza(sursa('stil.css'), 'stil.css'), ...parseaza(sursa('mici.css'), 'mici.css'), ...parseaza(sursa('interfata.css'), 'interfata.css')]; // și HUD-ul cu paleta
 const variabile = (tema) => Object.assign({}, ...REGULI.filter((r) => r.sel === ':root' && !r.media && (!r.tema || r.tema === tema)).map((r) => Object.fromEntries(Object.entries(r.decl).filter(([k]) => k.startsWith('--')))));
 const VAR = { intunecat: variabile('intunecat'), luminos: variabile('luminos') };
 
@@ -85,6 +85,7 @@ const HARTA = [
   ['nu deranja', /^#liniste|^#b-liniste|^\.nd-ora|^#retea/, ['pagina']],
   ['copia de siguranță', /^\.copie-/, ['pagina']],
   ['configurarea', /^\.alegeri /, ['foaie', 'cutie']], ['configurarea', /^#panou|^\.foaie|^\.pas|^\.alegeri|^\.(cod|telefoane|rand|subsol)(?![\w-])/, ['foaie']],
+  ['HUD și paletă', /^\.pal-raspuns \.acord|^\.hud-acorduri \.acord/, ['cutie']], ['HUD și paletă', /^\.hud-|^\.pal-|^\.i-ochi|^#loc\.hud|^body\[data-inel/, ['pagina']],
   ['componente comune', /^\.buton|^\.grup|^\.legatura|^\.insigna|^progress|^:focus-visible|^::placeholder|^button|^\*|^\[hidden\]/, TOATE],
   ['panourile laterale', /^aside|^#agenti|^#decizie|^#model|^#efort|^#scara|^\.capete|^#motiv|^#lucru|^#conturi/, ['pagina', 'foaie']],
   ['conversația', /^\.tura|^\.zi(?![\w-])|^#mai-vechi|^\.cod-text|^#discutie|^#ture/, ['pagina']],
