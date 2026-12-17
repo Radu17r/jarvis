@@ -191,6 +191,21 @@ test('conversația: anunțul rămâne în istoric, butonul din raport cere acord
   assert.deepEqual(toate.filter((e) => e.tip === 'anunt').map((e) => [e.text.slice(0, 30), e.raport]), [['Raportul săptămânii e gata: a;', SF]]);
   const ist = S.sesiune().istoric; assert.ok(ist.some((x) => x.anunt && x.raport === SF && x.cerere === ''));
 });
+test('acordul prin notificarea telefonului: cardul adevărat devine notificare, „Nu” de acolo îl închide pe toate ecranele', async () => {
+  const { creeazaAcorduriTelefon } = await import('../web/acorduri-telefon.mjs');
+  const ev = [], c = new AbortController(), { epoca, n } = S.sesiune(), ascult = new Set(), notificari = new Map();
+  // Aplicația Android de probă: arată notificarea și dă înapoi apăsarea. Telefonul răspunde pe același drum ca un card apăsat: S.acord.
+  const A = { versiune: 2, laEveniment: (f) => { ascult.add(f); return () => ascult.delete(f); }, cere: async (ce, o) => { if (ce === 'acord-arata') { notificari.set(o.id, o); return { arata: true }; } if (ce === 'acord-inchide') notificari.delete(o.id); return {}; } };
+  const tel = creeazaAcorduriTelefon({ leg: { acord: async (id, da) => S.acord(id, da) }, A });
+  S.urmareste({ epoca, de: n }, (x) => { for (const e of x.lista ?? []) { ev.push(e); tel.aplica(e); } }, { semnal: c.signal });
+  S.actiuneRaport({ raport: SF, id: 's2' }, 'calculator');
+  const t0 = Date.now(); while (!notificari.size && Date.now() - t0 < 5000) await pauza(25);
+  const [nota] = notificari.values(); assert.ok(nota, 'notificarea'); assert.match(nota.titlu, /Coșul de reciclare/); assert.match(nota.detalii, /vechi-setup\.exe/); assert.equal(S.sesiune().lucrari.flatMap((l) => l.acorduri).length, 1);
+  for (const f of ascult) f({ ev: 'acord-raspuns', id: nota.id, da: false });
+  while (!ev.some((e) => e.tip === 'gata') && Date.now() - t0 < 8000) await pauza(25); c.abort(); tel.opreste();
+  assert.ok(ev.some((e) => e.tip === 'acord-inchis' && e.acord === nota.id)); assert.equal(ev.find((e) => e.tip === 'gata').raspuns, 'Bine, nu am atins nimic.'); assert.ok(existsSync(join(DESC, 'vechi-setup.exe')));
+  assert.equal(notificari.size, 0); assert.equal(S.sesiune().lucrari.length, 0); assert.equal(S.acord(nota.id, true), false, 'un al doilea răspuns nu mai are ce deschide');
+});
 test('setarea raportului: ziua și ora sunt verificate', async () => {
   assert.throws(() => K.dinInterfata({ raport: { zi: 7, ora: 20 } }), /zi a săptămânii/); assert.throws(() => K.dinInterfata({ raport: { zi: 1, ora: 24 } }), /zi a săptămânii/); assert.throws(() => K.dinInterfata({ raport: { zi: '1; rm', ora: 2 } }), /zi a săptămânii/);
   K.dinInterfata({ raport: { zi: 5, ora: 18, pornit: false } }); assert.deepEqual(JSON.parse(readFileSync(join(D, 'config.json'), 'utf8')).raport, { zi: 5, ora: 18, pornit: false });

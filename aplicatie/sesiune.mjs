@@ -9,6 +9,7 @@ import { adauga, ultimele } from './istoric.mjs';
 import { aplica, daAcord, descriereActiune } from './raport.mjs';
 import { puneSetari } from './setari.mjs';
 import { creeazaTelefon } from './telefon-pc.mjs';
+import { citesteVoce, vorbire } from './vorbire.mjs';
 
 const epoca = randomUUID().slice(0, 8), PASTREZ = 3000, LOT = 60_000, RASPUNS = 30_000;
 const flux = [], treziri = new Set(), lucrari = new Map(), terminate = new Set(), acorduri = new Map();
@@ -27,14 +28,14 @@ const detaliiAcord = (i) => (i.file_path ? [i.file_path, i.content ?? (i.new_str
 const scurt = (t, max) => (t.length > max ? t.slice(0, max) + '\n[… restul e pe calculator, în istoricul lui Jarvis]' : t);
 
 /* ---------- Ce vede un ecran când se deschide ---------- */
-const pentruEcran = ({ nr, id, la, deLa, cerere, raspuns, eroare, model, effort, nivel, motiv, portofel, dece, agent, anunt, raport }) => ({ nr, id, la, deLa, cerere: scurt(cerere, 4000), raspuns: scurt(raspuns, 6000), eroare, model, effort, nivel, motiv, portofel, dece, agent, ...(anunt ? { anunt: true, raport } : {}) });
+const pentruEcran = ({ nr, id, la, deLa, cerere, original, raspuns, eroare, model, effort, nivel, motiv, portofel, dece, agent, anunt, raport }) => ({ nr, id, la, deLa, cerere: scurt(cerere, 4000), ...(original ? { original: scurt(original, 4000) } : {}), raspuns: scurt(raspuns, 6000), eroare, model, effort, nivel, motiv, portofel, dece, agent, ...(anunt ? { anunt: true, raport } : {}) });
 // Cât încape într-un mesaj spre telefon: dacă schimburile sunt lungi, vin mai puține, iar restul la cerere.
 export function istoric(inainte, cate = 20) {
   const l = ultimele(cate, inainte).map(pentruEcran); let loc = 110_000, i = l.length;
   while (i && (loc -= Buffer.byteLength(JSON.stringify(l[i - 1]))) > 0) i--;
   return l.slice(Math.min(i, l.length - 1));
 }
-export const sesiune = () => ({ tip: 'sesiune', epoca, n, autonom: config().autonom === true, istoric: istoric(), lucrari: [...lucrari.values()].map(({ id, text, deLa, la, decizie, agent, unealta, curent, intrebari }) => ({ id, text: scurt(text, 4000), deLa, la, decizie, agent, unealta, curent, acorduri: intrebari })) });
+export const sesiune = () => ({ tip: 'sesiune', epoca, n, autonom: config().autonom === true, istoric: istoric(), lucrari: [...lucrari.values()].map(({ id, text, original, deLa, la, decizie, agent, unealta, curent, intrebari }) => ({ id, text: scurt(text, 4000), ...(original ? { original: scurt(original, 4000) } : {}), deLa, la, decizie, agent, unealta, curent, acorduri: intrebari })) });
 
 /** Trimite tot ce s-a întâmplat după `de`, apoi ce urmează, în loturi. Se oprește la `durata` sau când ecranul pleacă. */
 export async function urmareste({ epoca: e, de }, emite, { semnal, durata = Infinity } = {}) {
@@ -53,12 +54,14 @@ export async function urmareste({ epoca: e, de }, emite, { semnal, durata = Infi
 
 /* ---------- Lucrările ---------- */
 /** Pornește o cerere și întoarce imediat id-ul ei. Aceeași cerere trimisă de două ori (rețea proastă) pornește o singură dată. */
-export function trimite({ id, text, autonom, conversatie }, deLa) {
+export function trimite({ id, text, autonom, conversatie, voce }, deLa) {
   if (typeof text !== 'string' || !text.trim() || text.length > 100_000) throw new Error('Nu am primit niciun text.');
   if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id)) id = randomUUID();
   if (lucrari.has(id) || terminate.has(id)) return { tip: 'primit', id };
-  const l = { id, text: text.trim(), deLa, la: new Date().toISOString(), decizie: null, agent: null, unealta: null, curent: '', tampon: '', ceas: null, intrebari: [], opreste: new AbortController() };
-  lucrari.set(id, l); publica(id, { tip: 'cerere', text: l.text, deLa, la: l.la });
+  // Ce a fost rostit trece întâi prin ce s-a învățat despre vorbirea omului (vorbire.mjs); ce a fost scris doar îl învață pe Jarvis.
+  const v = vorbire.laCerere({ text: text.trim(), voce: citesteVoce(voce) });
+  const l = { id, text: v.text, ...(v.original ? { original: v.original } : {}), deLa, la: new Date().toISOString(), decizie: null, agent: null, unealta: null, curent: '', tampon: '', ceas: null, intrebari: [], opreste: new AbortController() };
+  lucrari.set(id, l); publica(id, { tip: 'cerere', text: l.text, ...(l.original ? { original: l.original } : {}), deLa, la: l.la });
   executa(l, { autonom: typeof autonom === 'boolean' ? autonom : config().autonom === true, conversatie });
   return { tip: 'primit', id };
 }
@@ -92,7 +95,7 @@ async function executa(l, { autonom, conversatie, lucru }) {
     if (gata) return; gata = true; goleste();
     for (const q of [...l.intrebari]) acorduri.get(q.id)?.(false);
     const { tip, pasi, sigur, aplicatie, actiune, intrebare, doarAbonament, treapta, ...d } = l.decizie ?? {};
-    try { adauga({ id, la: l.la, deLa: l.deLa, cerere: l.text, raspuns, ...(eroare ? { eroare: true } : {}), ...d, cost }); } catch (e) { console.error(e); }
+    try { adauga({ id, la: l.la, deLa: l.deLa, cerere: l.text, ...(l.original ? { original: l.original } : {}), raspuns, ...(eroare ? { eroare: true } : {}), ...d, cost }); } catch (e) { console.error(e); }
     lucrari.delete(id); terminate.add(id); if (terminate.size > 500) terminate.delete(terminate.values().next().value);
     publica(id, eroare ? { tip: 'eroare', mesaj: raspuns } : { tip: 'gata', raspuns: scurt(raspuns, RASPUNS) });
   };

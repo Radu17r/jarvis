@@ -186,11 +186,20 @@ export function creeazaLegatura({ laStare } = {}) {
     async sesiune() { return cerut(await scurt({ tip: 'sesiune' }, 'sesiune')); },
     /** Dă loturi de evenimente cât ține o tură (~1 minut). Apelantul o reia de unde a rămas. */
     async *urmareste({ epoca, n }) { for await (const e of asculta({ tip: 'urmareste', epoca, de: n })) { if (e.tip === 'eroare') throw new Error(e.mesaj); if (e.tip === 'lot') yield e; } },
-    async trimite({ id, text, autonom, conversatie }) { return cerut(await scurt({ tip: 'trimite', id, text, ...(autonom === undefined ? {} : { autonom }), ...(conversatie ? { conversatie } : {}) }, 'primit')); },
+    async trimite({ id, text, autonom, conversatie, voce }) { return cerut(await scurt({ tip: 'trimite', id, text, ...(autonom === undefined ? {} : { autonom }), ...(conversatie ? { conversatie } : {}), ...(voce ? { voce } : {}) }, 'primit')); },
     async istoric(inainte) { return cerut(await scurt({ tip: 'istoric', inainte }, 'istoric')).lista; },
     async autonom(v) { await scurt({ tip: 'autonom', v }); },
     // Setările: fără argument le citește; cu `pune` schimbă ce are voie telefonul să schimbe.
-    async setari(pune) { return cerut(await scurt({ tip: 'setari', ...(pune ? { pune } : {}) }, 'setari-pagina')); },
+    async setari(pune) { return cerut(await scurt({ tip: 'setari', ...(pune ? { pune: JSON.stringify(pune) } : {}) }, 'setari-pagina')); },
+    // Vocea lui Jarvis: sunetul unei fraze, adus în bucăți (base64) și lipit aici. Ce a învățat despre vorbire: citire, ștergere, adăugare.
+    async voce({ text, limba, nume }) {
+      const parti = []; let cap = null;
+      for await (const e of asculta({ tip: 'voce', text: String(text ?? ''), ...(limba ? { limba } : {}), ...(nume ? { nume } : {}) })) { if (e.tip === 'eroare') throw new Error(e.mesaj); if (e.tip === 'voce') { cap ??= e; parti[e.parte] = e.date; if (parti.filter(Boolean).length === e.din) break; } }
+      if (!cap) throw new Error('Calculatorul nu a trimis vocea.');
+      const b = parti.map((p) => atob(p)).join(''), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); // fiecare bucată e un base64 întreg
+      return { audio: o, tip: cap.sunet, voce: cap.voce, motor: cap.motor, limba: cap.limba, ms: cap.ms, cache: cap.cache === true };
+    },
+    async vorbire(o = {}) { return cerut(await scurt({ tip: 'vorbire', ...(o.sterge ? { sterge: JSON.stringify(o.sterge) } : {}), ...(o.adauga ? { adauga: JSON.stringify(o.adauga) } : {}) }, 'vorbire')); },
     async memorie() { return cerut(await scurt({ tip: 'memorie' }, 'memorie')); },
     async proiecte() { return cerut(await scurt({ tip: 'proiecte' }, 'proiecte')); },
     async conversatii(cautare) { return cerut(await scurt({ tip: 'conversatii', cautare: cautare ?? '' }, 'conversatii')); },

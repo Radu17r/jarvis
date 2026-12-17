@@ -250,6 +250,21 @@ test('pagina Raport: comenzile trec doar cu câmpurile lor; rezumatul telefonulu
   await pana(() => w.apeluri.length >= 5, 5000, 'cererile brute'); await pauza(600);
   assert.deepEqual(w.apeluri.slice(3), [{ tip: 'raportActiune', raport: '2026-12-13', id: 'temp' }, { tip: 'telefon-raport', din: 1 }]);
 });
+test('vocea și setările de pe telefon: trec doar cu câmpurile lor, sunetul vine în bucăți și se lipește la loc', async () => {
+  const sunet = Buffer.from(Array.from({ length: 5000 }, (_, i) => i % 251)), w = await pereche();
+  w.gest = async (c, emite) => {
+    if (c.tip === 'voce') { for (let i = 0; i < 3; i++) emite({ tip: 'voce', parte: i, din: 3, sunet: 'audio/mpeg', voce: 'en-GB-RyanNeural', motor: 'edge', limba: 'en', ms: 420, cache: false, date: sunet.subarray(i * 2000, (i + 1) * 2000).toString('base64') }); return; }
+    emite(c.tip === 'setari' ? { tip: 'setari-pagina', setari: {} } : c.tip === 'vorbire' ? { tip: 'vorbire', corectii: [] } : c.tip === 'memorie' ? { tip: 'memorie', linii: [] } : { tip: 'primit', id: c.id });
+  };
+  const r = await w.leg.voce({ text: 'Good evening, sir.', limba: 'en', nume: 'en-GB-RyanNeural', cale: 'C:\\x' }); assert.deepEqual(Buffer.from(r.audio), sunet); assert.equal(r.tip, 'audio/mpeg'); assert.equal(r.voce, 'en-GB-RyanNeural'); assert.equal(r.ms, 420); assert.equal(r.cache, false);
+  assert.deepEqual(w.apeluri.at(-1), { tip: 'voce', text: 'Good evening, sir.', limba: 'en', nume: 'en-GB-RyanNeural' });
+  await w.leg.trimite({ id: 'id-rostit-1', text: 'salut', voce: '{"ms":900,"pauze":[]}' }); assert.deepEqual(w.apeluri.at(-1), { tip: 'trimite', id: 'id-rostit-1', text: 'salut', voce: '{"ms":900,"pauze":[]}' });
+  await w.leg.setari({ voce: { en: 'bm_george' } }); assert.deepEqual(w.apeluri.at(-1), { tip: 'setari', pune: '{"voce":{"en":"bm_george"}}' }); await w.leg.setari(); assert.deepEqual(w.apeluri.at(-1), { tip: 'setari' });
+  await w.leg.vorbire({ sterge: { corectie: 'figmar' } }); assert.deepEqual(w.apeluri.at(-1), { tip: 'vorbire', sterge: '{"corectie":"figmar"}' }); await w.leg.vorbire(); assert.deepEqual(w.apeluri.at(-1), { tip: 'vorbire' });
+  // Un telefon împerecheat nu poate strecura obiecte sau alte câmpuri: setările vin doar ca text, verificat apoi pe calculator.
+  const s = w.telStare(), inainte = w.apeluri.length; await w.brut({ a: 'schimb', canal: s.canal, rol: 'tel', trimite: [await C.sigileaza(await C.cheie(s.kTP), s.canal, 'tp', Date.now() + 300, { c: 'zv1', cerere: { tip: 'setari', pune: { local: { tts: 'http://rau' } }, cale: 'C:\\' } })] }, s.tok);
+  await pana(() => w.apeluri.length > inainte, 5000, 'cererea brută'); assert.deepEqual(w.apeluri.at(-1), { tip: 'setari' });
+});
 test('urmărire: liniștea nu ține releul ocupat, iar un eveniment nou ajunge repede', async () => {
   const w = await pereche({ limite: { asteptare: 20 } }); let emit, gata;
   w.gest = (c, emite) => (c.tip === 'urmareste' ? new Promise((g) => { emit = emite; gata = g; }) : emite({ tip: 'stare', bun: 1 }));
