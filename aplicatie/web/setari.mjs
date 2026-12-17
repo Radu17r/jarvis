@@ -3,6 +3,7 @@
 import { dinServer, t, limba } from './i18n.mjs';
 import { parteVoci, parteVorbire } from './setari-voce.mjs';
 import { PARTI_MICI } from './setari-mici.mjs';
+import { PARTI_INTERFATA } from './setari-interfata.mjs';
 
 const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (v == null) continue; if (k.startsWith('aria-') || k === 'role' || k === 'for') e.setAttribute(k, v); else e[k] = v; } e.append(...copii.flat().filter((x) => x != null)); return e; };
 const GRUPURI = ['general', 'voce', 'model', 'acces', 'memorie', 'dispozitive', 'raport', 'notificari', 'confidentialitate', 'despre'];
@@ -51,6 +52,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
       rand(t('s.tema'), null, alegere(s.tema, [['intunecat', t('s.tema.intunecat')], ['luminos', t('s.tema.luminos')], ['sistem', t('s.tema.sistem')]], (v) => pune({ tema: v }), t('s.tema'))),
       rand(t('s.text'), null, alegere(s.text, [['mic', t('s.text.mic')], ['normal', t('s.text.normal')], ['mare', t('s.text.mare')]], (v) => pune({ text: v }), t('s.text'))),
       doarPC(configureaza ? rand(t('s.configurare'), t('s.configurare.nota'), buton(t('s.deschide'), () => configureaza(0))) : null),
+      ...(pePC ? PARTI_INTERFATA.general(s, u) : []),
     ],
     voce: (s) => {
       const v = voci(), nume = [...new Set(['Emil', 'Alina', ...v, s.voce.nume].filter(Boolean))], loc = d.local, piese = { h, rand, lista, comutator, buton, pune, stare };

@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { config, scrieSetari } from './config.mjs';
 import { DE_PE_TELEFON_MICI, IMPLICITE_MICI, verificaMici } from './setari-mici.mjs';
+import { IMPLICITE_INTERFATA, verificaInterfata } from './interfata.mjs';
 
 export const IMPLICITE = {
   limba: 'ro', tema: 'intunecat', text: 'normal',
@@ -18,6 +19,7 @@ export const IMPLICITE = {
   memorie: { rezumate: true, importAuto: true },
   notificari: { retea: true, raport: true, plafon: true, sistem: false, acorduri: true },
   ...IMPLICITE_MICI, // sunetele și „nu deranja”
+  ...IMPLICITE_INTERFATA, // HUD-ul, paleta de comenzi și „Ce e pe ecran” (interfata.mjs)
 };
 export const TASTE_PC = ['Ctrl+Alt+Esc', 'Ctrl+Alt+Pause', 'Ctrl+Alt+F12', 'Ctrl+Shift+F12', 'Ctrl+Alt+Q', ''];
 const ALEGERI = { limba: ['ro', 'en'], tema: ['intunecat', 'luminos', 'sistem'], text: ['mic', 'normal', 'mare'], mod: ['automat', 'internet', 'local'], plata: ['automat', 'api', 'abonament'] };
@@ -84,6 +86,7 @@ export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {})
       if (v.nivel !== undefined) { if (!['intreaba', 'autonom'].includes(v.nivel)) throw new Error('Nivelul poate fi „Mă întreabă” sau „Autonom”.'); n.pc.nivel = v.nivel; }
       if (v.tasta !== undefined) { if (!TASTE_PC.includes(v.tasta)) throw new Error('Tasta de oprire aleasă nu poate fi folosită.'); n.pc.tasta = v.tasta; }
     } else if (verificaMici(k, v, n)) { /* sunetele și „nu deranja” */
+    } else if (verificaInterfata(k, v, n)) { /* HUD-ul, paleta și tastele lor */
     } else if (k === 'memorie' || k === 'notificari') {
       if (!eObiect(v)) throw new Error('Setarea nu e bună.');
       for (const [c, x] of Object.entries(v)) { if (!(c in IMPLICITE[k])) throw new Error('Setare necunoscută.'); n[k][c] = bool(x, c); }

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ro" data-tema="intunecat" data-text="normal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#05080c">
+<title>Jarvis · Paletă</title>
+<link rel="icon" href="icoane/icon-192.png">
+<link rel="stylesheet" href="stil.css">
+<link rel="stylesheet" href="interfata.css">
+<script type="module" src="paleta.mjs"></script>
+</head>
+<body data-st="repaus">
+<div class="pal-cadru">
+  <form id="intrare" autocomplete="off">
+    <textarea id="camp" rows="1" aria-label="Cerere pentru Jarvis" data-i18n-aria="i.pal.eticheta" placeholder="Scrie-i lui Jarvis sau ține apăsat Space și vorbește" data-i18n-ph="i.pal.camp"></textarea>
+    <button type="button" id="pal-ecran" class="pal-ochi" aria-label="Ce e pe ecran: Jarvis se uită, fără să atingă nimic" data-i18n-aria="i.ecran.buton" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
+    </button>
+    <button type="button" id="mic" aria-pressed="false" aria-label="Ține apăsat și vorbește" data-i18n-aria="i.pal.mic">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+    </button>
+    <button id="trimite" aria-label="Trimite" data-i18n-aria="b.trimite" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+    </button>
+  </form>
+  <div class="pal-raspuns" id="pal-raspuns" aria-live="polite"></div>
+  <div class="pal-jos"><span data-i18n="i.pal.esc">Esc închide</span><button type="button" class="legatura" id="pal-deschide" data-i18n="i.pal.deschide">Deschide Jarvis</button></div>
+</div>
+</body>
+</html>

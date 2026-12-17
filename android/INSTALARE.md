@@ -59,6 +59,12 @@ Cu notificările permise, cererile de acord din conversație (când Jarvis vrea 
 
 Ca Jarvis să nu fie oprit când lucrează în alte aplicații: Setări, Aplicații, Jarvis, **Baterie**, alege **Nerestricționat**.
 
+### Widgetul de pe ecranul principal
+
+În aplicație, la **Telefonul**, apasă **Pune widgetul pe ecranul principal** și confirmă. Sau ține apăsat pe ecranul principal, alege **Widgeturi**, apoi **Jarvis**. Widgetul are butonul **Vorbește** (deschide Jarvis și începe să asculte), ultimul răspuns, lucrările în curs și cererile de acord, cu **Da** și **Nu**. „Da” merge doar cu telefonul deblocat.
+
+Dacă ai un Galaxy Watch legat de telefon, cererile de acord ajung și pe ceas, cu aceleași două butoane. Nu e nimic de instalat pe ceas.
+
 ## 5. Spune-i ce să facă în locul tău
 
 Cu Accesibilitatea pornită, Jarvis poate lucra în orice aplicație: citește ecranul, apasă, scrie, derulează și verifică după fiecare pas ce s-a întâmplat. Tu îi scrii sau îi spui ce vrei, iar el face pașii.

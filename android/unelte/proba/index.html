@@ -7,7 +7,7 @@
 const scrie = (t) => (document.querySelector('#jurnal').textContent = t + '\n' + document.querySelector('#jurnal').textContent.slice(0, 1500));
 const post = (cale, o) => fetch(cale, { method: 'POST', body: typeof o === 'string' ? o : JSON.stringify(o) });
 scrie('JarvisAndroid: ' + (window.JarvisAndroid ? 'da, v' + JarvisAndroid.versiune : 'NU') + ' | voce: ' + (typeof speechSynthesis) + ' | asr: ' + (typeof webkitSpeechRecognition) + ' | hash: ' + location.hash);
-window.JarvisAndroid?.laEveniment((m) => { if (m.ev === 'acord-raspuns') { scrie('eveniment: ' + JSON.stringify(m)); post('/ev', m); } });
+window.JarvisAndroid?.laEveniment((m) => { if (m.ev === 'acord-raspuns' || m.ev === 'vorbeste') { scrie('eveniment: ' + JSON.stringify(m)); post('/ev', m); } });
 window.JarvisPagina = { trimite: (text) => post('/trimis', text) };
 setInterval(() => fetch('/api.php', { method: 'POST', body: JSON.stringify({ a: 'schimb' }) }).catch(() => {}), 2000);
 setInterval(async () => {

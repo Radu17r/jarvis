@@ -7,6 +7,7 @@ import { pornesteLiniste, puneCalendar, stareLiniste } from './liniste.mjs';
 import { stareMotoare } from './motoare.mjs';
 import { setari } from './setari.mjs';
 import { COMENZI_STUDIO, costuriCuBugete, dePeTelefonStudio, pornesteStudio } from './studio-server.mjs';
+import { lucrari } from './lucrari.mjs';
 
 let anunta = () => {}; // semnul pentru toate ecranele, primit de la server în pornesteMici
 
@@ -43,6 +44,7 @@ export const COMENZI_MICI = {
 /** Cererile venite de pe telefon. Întoarce true dacă a răspuns. De aici se poate doar citi și atașa fișiere la o cerere. */
 export async function dePeTelefon(c, emite) {
   if (c.tip === 'costuri') { emite(costuriCuBugete()); return true; }
+  if (c.tip === 'lucrari') { emite({ tip: 'lucrari', lista: lucrari.lista() }); return true; } // tabla de lucrări, pentru widgetul de pe telefon
   if (c.tip === 'liniste') { emite({ tip: 'liniste', liniste: stareLiniste() }); return true; }
   if (c.tip === 'fisier') { emite({ tip: 'fisier', ...primesteBucata(c) }); return true; } // o bucată dintr-un fișier atașat de pe telefon
   return dePeTelefonStudio(c, emite); // clienții, bugetele și gustul

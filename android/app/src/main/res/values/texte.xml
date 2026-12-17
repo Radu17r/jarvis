@@ -5,4 +5,10 @@
     <string name="verificare">Verificarea telefonului</string>
     <string name="accesibilitate_pe_scurt">Jarvis poate citi ecranul și apăsa pentru tine.</string>
     <string name="accesibilitate_descriere">Cu acest acces, Jarvis deschide aplicații, citește ce e pe ecran, apasă, scrie și derulează, doar când îi ceri. Înainte să trimită, să șteargă, să plătească sau să schimbe o setare de securitate îți cere acordul. În aplicațiile de bancă, plăți, crypto și parole nu citește și nu face nimic. Nu scrie parole, PIN-uri, numere de card sau coduri.</string>
+    <string name="widget_descriere">Vorbești cu Jarvis, vezi ultimul răspuns și lucrările în curs și răspunzi cu Da sau Nu la cererile de acord.</string>
+    <string name="widget_vorbeste">Vorbește</string>
+    <string name="widget_vorbeste_descriere">Deschide Jarvis și începe să asculte</string>
+    <string name="widget_da">Da</string>
+    <string name="widget_nu">Nu</string>
+    <string name="widget_gol">Deschide Jarvis ca să vezi aici ultimul răspuns, lucrările în curs și cererile de acord.</string>
 </resources>

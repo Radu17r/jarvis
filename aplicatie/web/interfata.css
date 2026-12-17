@@ -1,0 +1,119 @@
+/* Modul HUD (hud.html), paleta de comenzi (paleta.html) și butoanele lor din pagina principală. Culorile vin doar din temă (stil.css). */
+
+/* ---------- HUD: pe tot ecranul, de citit de la distanță ---------- */
+.hud-cadru { position: relative; height: 100dvh; display: grid; padding: clamp(22px, 4.4vh, 56px) clamp(26px, 3.6vw, 72px); column-gap: clamp(20px, 3vw, 60px); row-gap: clamp(12px, 2.4vh, 30px);
+  grid-template: "ceas mijloc plan" auto "lucrari mijloc dreapta" minmax(0, 1fr) "jos jos jos" auto / minmax(260px, 27vw) minmax(0, 1fr) minmax(260px, 27vw); }
+/* Colțurile de vizor: patru unghiuri subțiri, fără niciun text în ele. */
+.hud-colt { position: fixed; width: clamp(18px, 2.2vw, 34px); height: clamp(18px, 2.2vw, 34px); color: var(--jarvis); pointer-events: none; }
+.hud-colt.c1 { left: 14px; top: 14px; border-left: 2px solid currentColor; border-top: 2px solid currentColor; }
+.hud-colt.c2 { right: 14px; top: 14px; border-right: 2px solid currentColor; border-top: 2px solid currentColor; }
+.hud-colt.c3 { left: 14px; bottom: 14px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; }
+.hud-colt.c4 { right: 14px; bottom: 14px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; }
+.hud-eticheta { color: var(--jarvis); font-size: clamp(12px, 1.25vh, 15px); font-weight: 600; letter-spacing: .24em; text-transform: uppercase; padding-left: 12px; border-left: 2px solid currentColor; margin-bottom: clamp(8px, 1.4vh, 16px); line-height: 1.2; }
+.hud-bloc { min-width: 0; min-height: 0; overflow: hidden; }
+
+.hud-ceas { grid-area: ceas; }
+.hud-ora { font-size: clamp(60px, 12.5vh, 168px); font-weight: 300; line-height: .95; letter-spacing: .01em; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud-ora span { font-size: .32em; color: var(--jarvis); margin-left: .22em; letter-spacing: .04em; }
+.hud-data { font-size: clamp(16px, 2.2vh, 28px); color: var(--text2); margin-top: .5em; }
+.hud-data::first-letter { text-transform: uppercase; }
+.hud-vreme { font-size: clamp(14px, 1.75vh, 21px); color: var(--stins); margin-top: .5em; line-height: 1.4; }
+
+.hud-plan { grid-area: plan; text-align: right; }
+.hud-plan .hud-eticheta { padding-left: 0; padding-right: 12px; border-left: 0; border-right: 2px solid currentColor; }
+.hud-plan p { font-size: clamp(15px, 1.9vh, 23px); color: var(--text2); line-height: 1.45; overflow-wrap: anywhere; }
+.hud-plan p.alarma { color: var(--alarma); }
+.hud-masura { position: relative; margin: 10px 0 0 auto; width: min(100%, 320px); border-top: 2px solid var(--linie); }
+.hud-masura i { position: absolute; left: 0; top: -2px; border-top: 2px solid var(--jarvis); }
+
+.hud-mijloc { grid-area: mijloc; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; min-height: 0; }
+#loc.hud-loc { grid-area: auto; width: 100%; min-height: 0; }
+.hud-stare { color: var(--jarvis); font-size: clamp(16px, 2.3vh, 30px); letter-spacing: .2em; text-transform: uppercase; text-align: center; padding-bottom: 4px; }
+body[data-inel="eroare"] .hud-stare { color: var(--alarma); }
+body[data-inel="offline"] .hud-stare { color: var(--stins); }
+
+.hud-lucrari { grid-area: lucrari; align-self: center; max-height: 100%; }
+.hud-lista { list-style: none; padding: 0; display: grid; gap: clamp(10px, 1.7vh, 20px); }
+.hud-rand { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; }
+.hud-fel { font-size: clamp(11px, 1.2vh, 14px); letter-spacing: .16em; text-transform: uppercase; color: var(--stins); }
+.hud-rand[data-stare="ruleaza"] .hud-fel { color: var(--jarvis); }
+.hud-rand[data-stare="asteapta"] .hud-fel { color: var(--tu); }
+.hud-rand[data-stare="eroare"] .hud-fel { color: var(--alarma); }
+.hud-cat { font-size: clamp(11px, 1.2vh, 14px); color: var(--stins); white-space: nowrap; }
+.hud-titlu { grid-column: 1 / -1; font-size: clamp(16px, 2vh, 24px); color: var(--text); line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.hud-detalii { grid-column: 1 / -1; font-size: clamp(13px, 1.5vh, 18px); color: var(--stins); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-linie { position: relative; grid-column: 1 / -1; margin-top: 6px; border-top: 2px solid var(--linie); }
+.hud-linie i { position: absolute; left: 0; top: -2px; width: 0; border-top: 2px solid var(--jarvis); transition: width .6s ease; }
+.hud-linie.curge i { width: 30%; animation: hud-curge 2.2s ease-in-out infinite alternate; }
+.hud-gol { color: var(--stins); font-size: clamp(15px, 1.8vh, 21px); }
+.hud-nota { color: var(--stins); font-size: clamp(13px, 1.5vh, 18px); margin-top: clamp(8px, 1.4vh, 16px); line-height: 1.4; }
+
+.hud-dreapta { grid-area: dreapta; align-self: center; display: grid; gap: clamp(14px, 2.4vh, 32px); max-height: 100%; }
+.hud-notificari li:nth-child(n+4) { display: none; }
+.hud-graf { position: relative; width: 100%; aspect-ratio: 100 / 50; max-height: 24vh; }
+.hud-fir { position: absolute; height: 0; border-top: 1px solid var(--linie); transform-origin: 0 0; }
+.hud-fir[data-st="lucreaza"] { border-top: 2px solid var(--jarvis); animation: hud-puls 1.4s ease-in-out infinite; }
+.hud-nod { position: absolute; width: 0; height: 0; color: var(--stins); }
+.hud-nod i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; }
+.hud-nod span { position: absolute; top: 12px; left: 0; transform: translateX(-50%); font-size: clamp(11px, 1.25vh, 15px); white-space: nowrap; max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.hud-nod[data-st="gata"] { color: var(--text2); }
+.hud-nod[data-st="lucreaza"] { color: var(--jarvis); }
+.hud-nod[data-st="lucreaza"] i { box-shadow: inset 0 0 0 7px currentColor, 0 0 22px currentColor; }
+.hud-nod[data-st="oprit"] i { border-style: dashed; }
+.hud-nod.miez { color: var(--jarvis); }
+.hud-nod.miez i { left: -11px; top: -11px; width: 22px; height: 22px; box-shadow: inset 0 0 0 4px var(--fond), inset 0 0 0 11px currentColor; }
+.hud-notificari li { font-size: clamp(14px, 1.65vh, 20px); color: var(--text2); line-height: 1.4; padding-left: 12px; border-left: 1px solid var(--linie); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.hud-notificari li time { color: var(--stins); margin-right: .6em; font-variant-numeric: tabular-nums; }
+
+.hud-jos { grid-area: jos; display: grid; gap: 12px; justify-items: center; min-height: clamp(46px, 7vh, 90px); align-content: end; }
+.hud-ultim { max-width: min(1100px, 76vw); text-align: center; font-size: clamp(16px, 2.1vh, 26px); color: var(--text2); line-height: 1.4; }
+.hud-ultim b { display: block; font-weight: 600; font-size: clamp(11px, 1.2vh, 14px); letter-spacing: .22em; text-transform: uppercase; color: var(--stins); margin-bottom: 4px; }
+.hud-ultim.alarma { color: var(--alarma); }
+.hud-acorduri { display: grid; gap: 10px; width: min(900px, 80vw); }
+.hud-acorduri .acord { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 6px; font-size: clamp(16px, 2vh, 24px); box-shadow: 0 0 34px -8px var(--jarvis); }
+.hud-acorduri .acord pre { grid-column: 1 / -1; grid-row: 2; max-height: 9vh; margin-bottom: 0; }
+.hud-inchide { position: fixed; right: 26px; bottom: 18px; color: var(--stins); font-size: 13px; letter-spacing: .08em; min-height: 32px; padding: 4px 10px; }
+.hud-inchide:hover { color: var(--text); }
+
+@keyframes hud-curge { 0% { left: 0; } 100% { left: 70%; } }
+@keyframes hud-puls { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+/* Mișcare redusă (din sistem): nimic nu mai pulsează și nu mai curge; starea se citește din text și din culoare. */
+@media (prefers-reduced-motion: reduce) {
+  .hud-linie.curge i { animation: none; width: 100%; border-top-style: dashed; }
+  .hud-fir[data-st="lucreaza"] { animation: none; }
+  .hud-linie i { transition: none; }
+}
+/* Monitor scund: doar ultima notificare, ca niciun rând să nu fie tăiat la jumătate. */
+@media (max-height: 800px) { .hud-notificari li:nth-child(n+2) { display: none; } }
+/* Monitor îngust sau pus pe verticală: blocurile se așază unul sub altul, cu sfera sus. */
+@media (max-width: 900px), (orientation: portrait) {
+  .hud-cadru { display: flex; flex-direction: column; overflow: auto; scrollbar-width: none; }
+  .hud-cadru > * { flex: none; }
+  .hud-bloc { overflow: visible; }
+  .hud-ceas { order: 1; } .hud-mijloc { order: 2; height: 26vh; } .hud-plan { order: 3; text-align: left; } .hud-lucrari { order: 4; } .hud-dreapta { order: 5; } .hud-jos { order: 6; }
+  .hud-lucrari, .hud-dreapta { max-height: none; align-self: stretch; }
+  .hud-jos { position: sticky; bottom: 0; }
+  .hud-graf { max-height: 15vh; }
+  .hud-plan .hud-eticheta { padding-left: 12px; padding-right: 0; border-right: 0; border-left: 2px solid currentColor; }
+  .hud-masura { margin-left: 0; }
+}
+
+/* ---------- Paleta: o fereastră mică, deasupra celorlalte ---------- */
+.pal-cadru { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 14px 16px 10px; }
+.pal-cadru #intrare { grid-column: auto; }
+.pal-ochi { color: var(--stins); }
+.pal-ochi:hover { color: var(--text); background: var(--adanc); }
+.pal-raspuns { min-height: 0; overflow: auto; padding: 0 8px; scrollbar-width: thin; scrollbar-color: var(--bara) transparent; display: grid; gap: 10px; align-content: start; }
+.pal-stare { color: var(--jarvis); font-size: 15px; }
+.pal-stare.alarma { color: var(--alarma); }
+.pal-text { color: var(--text); font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pal-text.viu { color: var(--text2); }
+.pal-text.alarma { color: var(--alarma); }
+.pal-sursa { color: var(--stins); font-size: 13px; }
+.pal-jos { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--stins); font-size: 13px; padding: 0 8px; }
+.pal-jos .legatura { min-height: 28px; padding: 2px 0; font-size: 13px; }
+.pal-raspuns .acord pre { max-height: 84px; }
+
+/* ---------- Butoanele din pagina principală ---------- */
+.i-ochi { color: var(--stins); }
+.i-ochi:hover { color: var(--text); background: var(--adanc); }

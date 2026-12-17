@@ -15,6 +15,7 @@ import app.jarvis.android.control.Intentii
 import app.jarvis.android.control.ServiciuAccesibilitate
 import app.jarvis.android.control.ServiciuLucru
 import app.jarvis.android.control.ServiciuNotificari
+import app.jarvis.android.control.WidgetJarvis
 import app.jarvis.android.model.ModelLocal
 import app.jarvis.android.verificare.Colector
 import app.jarvis.android.verificare.EcranVerificare
@@ -30,6 +31,9 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
     private val principal = Handler(Looper.getMainLooper())
     private var raspuns: JavaScriptReplyProxy? = null
     private var seIncarca = false
+    /** Pagina a spus „gata” și poate primi evenimente (de exemplu „vorbeste”, de la widget). */
+    @Volatile var paginaGata = false
+        private set
     private val ctx = act.applicationContext
     val voce = Voce(act) { eveniment(it) }
 
@@ -65,7 +69,8 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
         val id = m.optInt("id", 0)
         val d = m.optJSONObject("date") ?: JSONObject()
         when (m.optString("tip")) {
-            "gata" -> { voce.anuntaVoci(); if (ServiciuLucru.activ) treaz(true) }
+            "gata" -> { voce.anuntaVoci(); if (ServiciuLucru.activ) treaz(true); paginaGata = true; principal.post { act.trimiteVorbit() } }
+            "widget" -> raspunde(id, WidgetJarvis.primeste(ctx, d))
             "stare-pagina" -> act.starePagina(d.optString("stare"))
             "tts-spune" -> voce.spune(d.optInt("id"), d.optString("text"), d.optDouble("viteza", 1.0).toFloat())
             "tts-taci" -> voce.taci()
@@ -104,7 +109,7 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
     }
 
     /** O pagină nouă începe să se încarce: până spune „gata”, evenimentele nu au cui să fie trimise. */
-    fun paginaIncepe() { seIncarca = true }
+    fun paginaIncepe() { seIncarca = true; paginaGata = false }
 
     private fun acordArata(id: Int, d: JSONObject) {
         val arata = { AcordNotificare.arata(ctx, d.optString("id"), d.optString("titlu"), d.optString("detalii")) }
@@ -124,6 +129,7 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
         .put("model", ModelLocal.stareJson(act))
         .put("offline", act.eOffline())
         .put("acorduri", AcordNotificare.permise(ctx))
+        .put("widget", WidgetJarvis.ePus(ctx))
 
     fun inchide() { (web as? PaginaWeb)?.tineTreaza(false); voce.inchide(); ServiciuLucru.laOprire = null; AcordNotificare.catrePagina = null; raspuns = null }
 }

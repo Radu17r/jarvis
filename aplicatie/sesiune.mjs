@@ -11,6 +11,7 @@ import { aplica, daAcord, descriereActiune } from './raport.mjs';
 import { puneSetari } from './setari.mjs';
 import { creeazaTelefon } from './telefon-pc.mjs';
 import { pornestePC } from './pc-legatura.mjs';
+import { CITIRE } from './pc-control.mjs';
 import { citesteVoce, vorbire } from './vorbire.mjs';
 
 const epoca = randomUUID().slice(0, 8), PASTREZ = 3000, LOT = 60_000, RASPUNS = 30_000;
@@ -77,12 +78,18 @@ export function trimite({ id, text, autonom, conversatie, voce, fisiere }, deLa)
 let legat = {};
 /** `prinde(text)` întoarce lucrarea de făcut pentru un text sau null; `laAcord({ lucrare, titlu, da })` află fiecare răspuns la un card de acord. */
 export function leagaFluxul(o) { legat = o ?? {}; }
-const cuLucru = (l, lucru, autonom) => ({ autonom, lucru: (x) => lucru({ ...x, opreste: l.opreste, id: l.id, autonom: autonom === true, deLa: l.deLa }) });
-/** O lucrare pornită dintr-un buton: apare în conversație ca orice cerere, cu acordurile și oprirea ei. `lucru({ emite, cereAcord, opreste, id, autonom, deLa })` o face. */
-export function lucrareProprie({ text, deLa = 'calculator', autonom }, lucru) {
-  const id = randomUUID(), l = { id, text: String(text).slice(0, 8000), deLa, la: new Date().toISOString(), decizie: null, agent: null, unealta: null, curent: '', tampon: '', ceas: null, intrebari: [], opreste: new AbortController() };
+const cuLucru = (l, lucru, autonom) => ({ autonom, lucru: (x) => lucru({ ...x, opreste: l.opreste, id: l.id, autonom: autonom === true, deLa: l.deLa, lucrare: l }) });
+/**
+ * O lucrare al cărei lucru îl dă altă parte a aplicației (un buton din Rețete sau Claude Code, „Ce e pe ecran”), nu routerul: apare în conversație ca orice cerere, cu acordurile și oprirea ei.
+ * `lucru({ emite, cereAcord, opreste, id, autonom, deLa, lucrare })` o face; poate veni și ca al doilea argument. `doarPrivit`: pașii care ar schimba ceva pe ecran sunt refuzați (pasPC).
+ */
+export function lucrareProprie({ id, text, deLa = 'calculator', autonom, lucru: dat, doarPrivit = false }, lucru = dat) {
+  if (typeof text !== 'string' || !text.trim() || typeof lucru !== 'function') throw new Error('Nu am primit niciun text.');
+  if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id)) id = randomUUID();
+  if (lucrari.has(id) || terminate.has(id)) return { tip: 'primit', id };
+  const l = { id, text: text.trim().slice(0, 8000), deLa, la: new Date().toISOString(), decizie: null, agent: null, unealta: null, curent: '', tampon: '', ceas: null, intrebari: [], opreste: new AbortController(), doarPrivit: doarPrivit === true };
   lucrari.set(id, l); publica(id, { tip: 'cerere', text: l.text, deLa, la: l.la });
-  executa(l, cuLucru(l, lucru, typeof autonom === 'boolean' ? autonom : config().autonom === true));
+  executa(l, cuLucru(l, lucru, l.doarPrivit ? false : typeof autonom === 'boolean' ? autonom : config().autonom === true));
   return { tip: 'primit', id };
 }
 /** Oprește o singură lucrare; celelalte merg mai departe. */
@@ -177,6 +184,8 @@ export const pc = pornestePC({ publica, laOprire: () => { for (const l of lucrar
 export async function pasPC(idLucrare, cerere) {
   const l = lucrari.get(String(idLucrare ?? ''));
   if (!l?.cereAcord) return { ok: false, cod: 'eroare', mesaj: 'Cererea din care venea pasul acesta s-a încheiat.' };
+  // „Ce e pe ecran”: cererea doar privește, deci orice pas care ar schimba ceva e refuzat aici, oricât ar insista modelul.
+  if (l.doarPrivit && !CITIRE.has(cerere?.actiune)) return { ok: false, cod: 'doar-privit', mesaj: 'În cererea asta doar te uiți la ecran. Nu apăsa, nu scrie și nu schimba nimic; răspunde din ce vezi.' };
   return pc.pas({ id: l.id, cereAcord: l.cereAcord, semnal: l.opreste.signal, pc: (l.pc ??= {}) }, cerere);
 }
 // „Continuă”, spus sau scris cât lucrul pe ecran e în pauză: reia lucrarea aceea, nu pornește alta.
@@ -187,7 +196,6 @@ function reiaPC(id, text, deLa) {
   executa(l, { lucru: async ({ emite }) => { emite({ tip: 'decizie', model: 'Fără model', effort: null, nivel: 0, motiv: 'reia lucrul de pe ecran', portofel: 'gratuit', dece: '' }); emite({ tip: 'gata', raspuns: pc.continua() ? 'Continui.' : 'Nu mai era nimic în pauză.' }); } });
   return { tip: 'primit', id };
 }
-
 /** Acordul se poate da de pe orice ecran; primul răspuns contează. */
 export const acord = (id, da) => { const f = acorduri.get(id); f?.(da === true); return !!f; };
 export const opresteTot = () => { for (const l of lucrari.values()) l.opreste.abort('utilizator'); return lucrari.size; };

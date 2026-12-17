@@ -41,6 +41,15 @@ object AcordNotificare {
         nm(c).areNotificationsEnabled() && nm(c).getNotificationChannel(Aplicatie.CANAL_ACORD)?.importance != NotificationManager.IMPORTANCE_NONE
     } catch (_: Exception) { false }
 
+    /** Cererile care își așteaptă răspunsul acum (pentru widget). */
+    fun active(c: Context): List<String> = reg(c).active()
+
+    /** Widgetul arată o cerere: intră în registru fără notificare, ca butoanele lui să aibă la ce răspunde. */
+    fun tineMinteCererea(c: Context, id: String): Boolean {
+        if (!AcorduriPc.idBun(id) || reg(c).arata(id) <= 0) return false
+        tineMinte(c); return true
+    }
+
     /** E vreo cerere de acord de pe calculator care își așteaptă răspunsul? Cât e, Jarvis nu atinge ecranul. */
     fun inAsteptare(): Boolean = reg(Aplicatie.instanta).areActive()
 
@@ -59,6 +68,7 @@ object AcordNotificare {
         if (!AcorduriPc.idBun(id)) return
         reg(c).inchide(id); tineMinte(c)
         try { nm(c).cancel(id, NOTIFICARE) } catch (_: Exception) {}
+        WidgetJarvis.actualizeaza(c)
     }
 
     fun inchideTot(c: Context) {
@@ -73,7 +83,8 @@ object AcordNotificare {
     /** Apăsarea pe un buton al notificării. */
     fun raspuns(c: Context, id: String, da: Boolean) {
         val blocat = da && try { c.getSystemService(KeyguardManager::class.java).isDeviceLocked } catch (_: Exception) { true }
-        when (reg(c).raspunde(id, da, blocat)) {
+        val primire = reg(c).raspunde(id, da, blocat)
+        when (primire) {
             AcorduriPc.Primire.TELEFON_BLOCAT -> return   // notificarea rămâne; „Da” se dă cu telefonul deblocat
             AcorduriPc.Primire.NECUNOSCUT -> {}
             AcorduriPc.Primire.PRIMIT -> {
@@ -83,6 +94,8 @@ object AcordNotificare {
         }
         try { nm(c).cancel(id, NOTIFICARE) } catch (_: Exception) {}
         livreaza(c)
+        // Widgetul scoate cererea și spune dacă răspunsul a plecat sau așteaptă deschiderea aplicației.
+        if (primire == AcorduriPc.Primire.PRIMIT) WidgetJarvis.laRaspuns(c, id, da, livrat = !reg(c).areDeLivrat()) else WidgetJarvis.actualizeaza(c)
     }
 
     /** Trimite paginii răspunsurile strânse. De chemat și când pagina spune că s-a încărcat. */
@@ -106,6 +119,8 @@ object AcordNotificare {
         val da = Notification.Action.Builder(null, "Da", buton(true))
         // „Da” cere telefonul deblocat. Pe Android mai vechi, cu ecranul blocat apare doar varianta fără conținut, iar un „Da” dat acolo e refuzat la primire.
         if (Build.VERSION.SDK_INT >= 31) da.setAuthenticationRequired(true)
+        val daGata = da.build()
+        val nuGata = Notification.Action.Builder(null, "Nu", buton(false)).build()
         val peBlocat = Notification.Builder(c, Aplicatie.CANAL_ACORD).setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle("Jarvis îți cere acordul").setContentText("Deblochează telefonul ca să vezi cererea.").build()
         return Notification.Builder(c, Aplicatie.CANAL_ACORD)
@@ -114,8 +129,11 @@ object AcordNotificare {
             .setContentIntent(deschide).setAutoCancel(false).setOngoing(false).setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_MESSAGE).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(peBlocat)
             .setShowWhen(true).setWhen(System.currentTimeMillis() - (AcorduriPc.VALABIL - ramas)).setTimeoutAfter(ramas)
-            .addAction(da.build())
-            .addAction(Notification.Action.Builder(null, "Nu", buton(false)).build())
+            .addAction(daGata)
+            .addAction(nuGata)
+            // Pe ceas (Wear OS) notificarea vine de pe telefon cu aceleași două butoane, puse aici ca acțiuni de ceas: se văd primele, fără derulare.
+            .extend(Notification.WearableExtender().addAction(daGata).addAction(nuGata).setBridgeTag("jarvis-acord").setContentIntentAvailableOffline(false))
+            .setLocalOnly(false)
             .build()
     }
 }

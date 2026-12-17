@@ -211,9 +211,10 @@ function arataOcupat() {
   if (!o) { $('#lucru').textContent = ''; activ(null); if (st === 'gandesc') pune('repaus'); } else if (st === 'repaus') pune('gandesc');
 }
 let acorduriTel = null; // cardurile de acord ca notificări, doar pe telefon
+let widgetTel = null, ultimaSesiune = null; // widgetul aplicației Android
 let android = null; // legătura cu aplicația Jarvis pentru Android; rămâne null în orice browser obișnuit
 function aplica(e) {
-  graf.eveniment(e); raport.eveniment(e); setari.eveniment(e); acorduriTel?.aplica(e); mici.eveniment(e); foaieFlux?.eveniment(e); media.eveniment(e);
+  graf.eveniment(e); raport.eveniment(e); setari.eveniment(e); acorduriTel?.aplica(e); widgetTel?.aplica(e); mici.eveniment(e); foaieFlux?.eveniment(e); media.eveniment(e);
   if (e.tip === 'setari') return aplicaSetari(e.setari);
   if (e.tip === 'retea') { if (stareJ) stareJ.online = e.online; puneRetea(); arataStarea(); if (e.online) recCazut = false; return; }
   if (android?.aplica(e)) return; // un pas cerut de Jarvis pe acest telefon: îl execută aplicația
@@ -264,7 +265,7 @@ function refa(s) {
   for (const l of s.lucrari) { const t = turaNoua(l.id, l); incepe(t); t.curent = l.curent; scrieViu(t); if (l.decizie) { t.decizie = l.decizie; arata(l.decizie); } if (l.agent) activ(l.agent); for (const q of l.acorduri) cardAcord(t, q); }
   for (const t of ramase) if (!turele.has(t.id)) { turele.set(t.id, t); $('#ture').append(t.el); }
   if (!s.lucrari.length && s.istoric.length) arata(s.istoric.at(-1));
-  celMaiVechi = s.istoric[0]?.nr ?? 0; $('#mai-vechi').hidden = !celMaiVechi; puneLiber(s.autonom); puneZilele(); jos(true); arataOcupat(); acorduriTel?.sesiune(s);
+  celMaiVechi = s.istoric[0]?.nr ?? 0; $('#mai-vechi').hidden = !celMaiVechi; puneLiber(s.autonom); puneZilele(); jos(true); arataOcupat(); acorduriTel?.sesiune(s); ultimaSesiune = s; widgetTel?.sesiune(s);
   // Un răspuns venit cât legătura era căzută se spune acum, ca discuția cu voce să nu rămână suspendată.
   for (const [id, a] of mele) { const x = s.istoric.find((y) => y.id === id); if (x) { mele.delete(id); if (a === tura) spune(x.raspuns, a); } }
 }
@@ -580,8 +581,11 @@ if (PC) {
   if (window.JarvisAndroid) {
     try { const { leagaAndroid } = await import('./android.mjs'); android = leagaAndroid({ leg, trimite }); } catch (e) { console.warn('Legătura cu aplicația Android nu a pornit:', e.message); }
     if (android) { android.laConectare(); setInterval(() => android.laConectare(), 4 * 60_000); } // calculatorul socotește telefonul conectat 10 minute de la ultimul semn
+    // Widgetul de pe ecranul principal: primește starea de arătat, iar butonul lui „Vorbește” pornește ascultarea aici.
+    try { const { creeazaWidgetTelefon } = await import('./widget-telefon.mjs'); widgetTel = creeazaWidgetTelefon({ vorbeste: () => { if ($('#mic').getAttribute('aria-pressed') !== 'true') $('#mic').click(); }, cereLucrari: () => leg.mici('lucrari') }); if (ultimaSesiune) widgetTel?.sesiune(ultimaSesiune); } catch (e) { console.warn(e.message); }
   }
 }
 media.porneste({ pePC: PC, leg: () => leg, local });
+if (PC) import('./interfata-butoane.mjs').then((m) => m.porneste({ local, camp, anunta })).catch((e) => console.warn(e.message)); // butoanele HUD și „Ce e pe ecran”
 mici.porneste({ scena, setari: () => S, pePC: PC, leg: () => leg, local, inchide: () => inchidePanourile(), laFisiere: () => potriveste(), redeseneaza: () => setari.redeseneaza(), puneSetari: (x) => leg.setari(x).then((r) => aplicaSetari(r.setari), (e) => anunta(e.message)) });
 traieste();

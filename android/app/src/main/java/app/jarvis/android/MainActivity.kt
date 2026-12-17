@@ -115,12 +115,24 @@ class MainActivity : Activity() {
         // Un link primit de la altă aplicație nu conectează nimic singur: pagina aceea ar primi acces la telefon.
         primit?.let { intreabaConectarea(it) }
         aplicaModul()
+        cereVorbit(intent)
     }
 
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
         if (i.getBooleanExtra("reporneste", false)) { arataConectarea(null); return }
         linkDinIntent(i)?.let { intreabaConectarea(it) }
+        cereVorbit(i)
+    }
+
+    // Butonul „Vorbește” al widgetului: pagina începe să asculte de îndată ce e încărcată.
+    private var vorbitCerut = false
+    private fun cereVorbit(i: Intent?) { if (i?.action == app.jarvis.android.control.WidgetJarvis.VORBESTE) { i.action = null; vorbitCerut = true; trimiteVorbit() } }
+    fun trimiteVorbit() {
+        val p = punte ?: return
+        if (!vorbitCerut || !p.paginaGata) return
+        vorbitCerut = false
+        p.eveniment(JSONObject().put("ev", "vorbeste"))
     }
 
     private fun intreabaConectarea(link: String) {
