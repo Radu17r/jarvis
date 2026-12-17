@@ -52,7 +52,7 @@ export async function cereIdei({ intreaba, proiecte = [], noapte = [], laTine = 
  *   idei: [{ idee, proiect, dece }]   laTine: ['…']   acorduri: ['…']   vreme: { text, filmare }   credit: ['…']   mailuri: text sau null
  * Întoarce { zi, text, scurt, fisiere }.
  */
-export function compune({ zi, noapte = [], idei = [], laTine = [], acorduri = [], vreme = null, credit = [], mailuri = null, turaPornita = true } = {}) {
+export function compune({ zi, noapte = [], idei = [], laTine = [], acorduri = [], vreme = null, credit = [], mailuri = null, turaPornita = true, sectiuni = [] } = {}) {
   const gata = noapte.filter((t) => t.stare === 'gata'), rele = noapte.filter((t) => t.stare === 'esuat'), amanate = noapte.filter((t) => t.stare === 'amanat'), nerulate = noapte.filter((t) => t.stare === 'asteapta' && t.ales !== false);
   const dimineata = [...gata.flatMap((t) => (t.dimineata ?? []).map((d) => ({ d, din: t.ce }))), ...amanate.map((t) => ({ d: t.ce, din: t.motiv ?? t.risc ?? 'nu se face noaptea' }))];
   const data = new Date(zi + 'T12:00:00').toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' }), p = [`# Briefing, ${data}`];
@@ -71,6 +71,7 @@ export function compune({ zi, noapte = [], idei = [], laTine = [], acorduri = []
     for (const x of dimineata.slice(0, 10)) p.push(`- Propunere din tura de noapte: ${curat(x.d, 260)}${x.din ? ` (${curat(x.din, 120)})` : ''}`);
     for (const t of laTine.slice(0, 10)) p.push(`- ${curat(t, 220)}`);
   }
+  for (const x of sectiuni) if (x?.linii?.length) p.push('\n## ' + x.titlu, ...x.linii); // clienții, bugetele (studio-server.mjs)
   if (vreme) p.push('\n## Vremea', vreme.text, vreme.filmare);
   if (credit.length) p.push('\n## Credit și plan', ...credit);
   if (mailuri) p.push('\n## Mailuri', String(mailuri).trim().slice(0, 1500));
@@ -79,6 +80,7 @@ export function compune({ zi, noapte = [], idei = [], laTine = [], acorduri = []
   if (gata[0]) s.push(`${gata.length > 1 ? 'Prima' : 'Lucrarea'}: ${curat(gata[0].ce, 90)}.`);
   const asteapta = acorduri.length + dimineata.length + laTine.length; if (asteapta) s.push(`Te ${asteapta === 1 ? 'așteaptă un lucru' : `așteaptă ${asteapta} lucruri`} azi${acorduri.length ? `, dintre care ${cate(acorduri.length, 'un acord', 'acorduri')} în Jarvis` : ''}.`);
   if (idei.length) s.push(`Am ${cate(idei.length, 'o idee nouă', 'idei noi')}.`);
+  for (const x of sectiuni) if (x?.linii?.length && x.scurt) s.push(x.scurt);
   if (vreme) s.push(vreme.filmare);
   return { zi, text: p.join('\n') + '\n', scurt: curat(s.join(' '), 600), fisiere: gata.map((t) => t.fisier).filter(Boolean) };
 }
@@ -104,7 +106,7 @@ export function faBrief(deps = {}, { acum = Date.now() } = {}) {
       s.brief.mailuri && deps.mailuri ? incearca(() => deps.mailuri(), null) : null,
       incearca(() => deps.stare?.(), {}),
     ]);
-    const b = compune({ zi, noapte, idei: idei.idei, laTine, acorduri: await incearca(() => deps.acorduri?.(), []), vreme: vremePeScurt(vremeBrut), credit: creditPeScurt(st), mailuri, turaPornita: s.pornit });
+    const b = compune({ zi, noapte, idei: idei.idei, laTine, acorduri: await incearca(() => deps.acorduri?.(), []), vreme: vremePeScurt(vremeBrut), credit: creditPeScurt(st), mailuri, turaPornita: s.pornit, sectiuni: await incearca(() => deps.sectiuni?.(), []) });
     const dosar = join(dosarIesire(s), zi), cale = join(dosar, 'briefing.md');
     let scris = cale; try { mkdirSync(dosar, { recursive: true }); writeFileSync(cale, b.text); } catch { scris = null; }
     const o = { v: 1, zi, la: new Date(acum).toISOString(), cale: scris, scurt: b.scurt, text: b.text, cost: Math.round((idei.cost || 0) * 1e4) / 1e4 };

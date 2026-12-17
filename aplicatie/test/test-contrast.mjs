@@ -26,7 +26,7 @@ function parseaza(css, foaie) {
   })(css, '');
   return reguli;
 }
-const REGULI = [...parseaza(sursa('stil.css'), 'stil.css'), ...parseaza(sursa('mici.css'), 'mici.css')];
+const REGULI = [...parseaza(sursa('stil.css'), 'stil.css'), ...parseaza(sursa('mici.css'), 'mici.css'), ...parseaza(sursa('studio.css'), 'studio.css')];
 const variabile = (tema) => Object.assign({}, ...REGULI.filter((r) => r.sel === ':root' && !r.media && (!r.tema || r.tema === tema)).map((r) => Object.fromEntries(Object.entries(r.decl).filter(([k]) => k.startsWith('--')))));
 const VAR = { intunecat: variabile('intunecat'), luminos: variabile('luminos') };
 
@@ -72,6 +72,7 @@ const textulPaginii = (tema) => culorile(declarat('body', 'color', tema), tema)[
 /* ---------- Unde stă fiecare regulă: ecranul și fondul de sub ea (prima potrivire) ---------- */
 const TOATE = ['pagina', 'foaie', 'card', 'cutie'];
 const HARTA = [
+  ['clienți, bugete, gust', /^#sertar .*\.st-/, ['foaie']],
   ['fișierele din chat', /^body\[data-trag\]/, ['pagina']],
   ['fișierele din chat', /^\.fisier\S* /, ['cutie']], ['fișierele din chat', /^\.fisier|^#fisiere/, ['pagina']], ['fișierele din chat', /^#b-fisier/, ['camp']],
   ['cardurile de acord', /^\.acord /, ['cutie']], ['cardurile de acord', /^\.acord$/, ['pagina']],

@@ -7,6 +7,7 @@ import { LIMITE, pentruEcran, primesteBucata, primesteCale, primesteFlux } from 
 import { pornesteLiniste, puneCalendar, stareLiniste } from './liniste.mjs';
 import { stareMotoare } from './motoare.mjs';
 import { setari } from './setari.mjs';
+import { COMENZI_STUDIO, dePeTelefonStudio, pornesteStudio } from './studio-server.mjs';
 
 let anunta = () => {}; // semnul pentru toate ecranele, primit de la server în pornesteMici
 
@@ -19,6 +20,7 @@ async function dupaRestaurare() {
 
 /** Comenzile POST ale paginii de pe calculator: (corp, res, json, req) → răspuns. */
 export const COMENZI_MICI = {
+  ...COMENZI_STUDIO, // clienții, bugetele și gustul (studio-server.mjs)
   '/api/costuri': async (b, res, json) => json(res, 200, costuri()),
   // Fără nimic: starea „nu deranja”. Cu `calendar` sau `cuvinte`: schimbă sursa filmărilor (doar de aici, de pe calculator).
   '/api/liniste': async (b, res, json) => json(res, 200, { tip: 'liniste', liniste: b.calendar !== undefined || b.cuvinte !== undefined ? await puneCalendar(b) : stareLiniste({ pc: true }) }),
@@ -44,12 +46,12 @@ export async function dePeTelefon(c, emite) {
   if (c.tip === 'costuri') { emite(costuri()); return true; }
   if (c.tip === 'liniste') { emite({ tip: 'liniste', liniste: stareLiniste() }); return true; }
   if (c.tip === 'fisier') { emite({ tip: 'fisier', ...primesteBucata(c) }); return true; } // o bucată dintr-un fișier atașat de pe telefon
-  return false;
+  return dePeTelefonStudio(c, emite); // clienții, bugetele și gustul
 }
 
 /** Ceasurile funcțiilor mici. Nu pornesc în teste (JARVIS_FARA_CEASURI). */
-export function pornesteMici({ semnaleaza }) {
-  anunta = semnaleaza;
+export function pornesteMici({ semnaleaza, anunta: spune }) {
+  anunta = semnaleaza; pornesteStudio({ anunta: spune, semnaleaza });
   if (process.env.JARVIS_FARA_CEASURI) return;
   pornesteLiniste(semnaleaza); pornesteCopie();
 }

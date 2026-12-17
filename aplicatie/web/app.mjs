@@ -251,6 +251,7 @@ function anunt(id, e, inainteDe = null) {
   const t = turaNoua(id, { text: '', la: e.la, anunt: true }, inainteDe); incheie(t, e.text);
   if (e.raport) { const b = h('button', 'legatura', T('raport.deschide')); b.type = 'button'; b.onclick = () => arataVederea('raport'); t.el.append(b); }
   if (e.panou === 'noapte' || e.panou === 'brief') { const b = h('button', 'legatura', e.panou === 'brief' ? T('n.deschide.brief') : T('n.deschide')); b.type = 'button'; b.onclick = () => deschideNoaptea(e.panou); t.el.append(b); }
+  else { const b = mici.butonAnunt(e.panou); if (b) t.el.append(b); } // clienții și bugetele (studio.mjs)
 }
 function refa(s) {
   const ramase = [...turele.values()].filter((t) => t.netrimisa); turele.clear(); $('#ture').replaceChildren(); auzit = null; graf.sesiune(s);
@@ -571,5 +572,5 @@ if (PC) {
     if (android) { android.laConectare(); setInterval(() => android.laConectare(), 4 * 60_000); } // calculatorul socotește telefonul conectat 10 minute de la ultimul semn
   }
 }
-mici.porneste({ scena, setari: () => S, pePC: PC, leg: () => leg, local, laFisiere: () => potriveste(), redeseneaza: () => setari.redeseneaza(), puneSetari: (x) => leg.setari(x).then((r) => aplicaSetari(r.setari), (e) => anunta(e.message)) });
+mici.porneste({ scena, setari: () => S, pePC: PC, leg: () => leg, local, inchide: () => inchidePanourile(), laFisiere: () => potriveste(), redeseneaza: () => setari.redeseneaza(), puneSetari: (x) => leg.setari(x).then((r) => aplicaSetari(r.setari), (e) => anunta(e.message)) });
 traieste();

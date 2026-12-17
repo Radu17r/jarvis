@@ -6,6 +6,7 @@ import { t } from './i18n.mjs';
 import { pornesteInel } from './inel.mjs';
 import * as nd from './nu-deranja.mjs';
 import { deschideCosturi } from './panou-costuri.mjs';
+import { butonAnunt, evenimentStudio, laLimbaStudio, pornesteStudio } from './studio.mjs';
 import { suna } from './sunete.mjs';
 import './texte-mici.mjs';
 
@@ -33,14 +34,16 @@ export function porneste(optiuni) {
   const b = Object.assign(document.createElement('button'), { type: 'button', id: 'b-costuri', className: 'buton mic', textContent: t('m.cost.buton'), onclick: costuri });
   document.querySelector('#plata')?.append(b);
   liniste = nd.pornesteLiniste({ ia: () => cere('liniste', '/api/liniste'), setari: o.setari, laSchimbare: () => o.redeseneaza?.(), puneManual: (v) => o.puneSetari?.({ nuDeranja: { manual: v } }) });
+  pornesteStudio({ pePC: o.pePC, cere, local: o.local, inchide: o.inchide }); // foile Clienți și Gust
   fisiere = pornesteFisiere({ pePC: o.pePC, local: o.local, leg: o.leg, laSchimbare: () => o.laFisiere?.() });
 }
 
 /** Limba s-a schimbat: textele puse de funcțiile mici se rescriu. */
-export function laLimba() { const b = document.querySelector('#b-costuri'); if (b) b.textContent = t('m.cost.buton'); liniste?.deseneaza(); fisiere?.deseneaza(); }
+export function laLimba() { const b = document.querySelector('#b-costuri'); if (b) b.textContent = t('m.cost.buton'); liniste?.deseneaza(); fisiere?.deseneaza(); laLimbaStudio(); }
 
 /** Un eveniment din conversația comună. Sunetul de final și cel de eroare se aud doar pe ecranul de pe care s-a cerut. */
 export function eveniment(e) {
+  evenimentStudio(e);
   const alMeu = (id) => (cereri.get(id)?.deLa === 'telefon') === !o.pePC;
   if (e.tip === 'cerere') { cereri.set(e.id, { deLa: e.deLa, la: Date.now() }); if (cereri.size > 200) cereri.delete(cereri.keys().next().value); }
   else if (e.tip === 'acord') {
@@ -53,6 +56,8 @@ export function eveniment(e) {
   else if (e.tip === 'setari') { liniste?.deseneaza(); liniste?.reia(); }
 }
 
+/** Butonul care deschide foaia de care ține un anunț (clienți, bugete); null dacă anunțul nu e al lor. */
+export { butonAnunt };
 /** „Hey Jarvis” a fost auzit. */
 export const trezit = () => sunet('trezire');
 /** Vocea lui Jarvis: tace cât e „nu deranja”, în afară de acordurile urgente. */
