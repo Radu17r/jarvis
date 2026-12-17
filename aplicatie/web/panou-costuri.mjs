@@ -36,7 +36,7 @@ function lista(randuri, numeRand) {
 }
 
 /** Conținutul panoului, din datele calculatorului. Exportat pentru teste. */
-export function continut(d) {
+export function continut(d, bugete = []) {
   const nota = (x) => h('p', { className: 'nota', textContent: x });
   const cifra = (eticheta, valoare, sub) => h('div', { className: 'c-cifra-mare' }, h('span', { textContent: eticheta }), h('b', { textContent: valoare }), sub ? h('small', { textContent: sub }) : null);
   return [
@@ -51,14 +51,16 @@ export function continut(d) {
     h('h3', { textContent: t('m.cost.peagent') }), d.peAgent.length ? lista(d.peAgent, (r) => dinServer(r.nume)) : nota(t('m.cost.gol')),
     h('h3', { textContent: t('m.cost.pemodel') }), d.peModel.length ? lista(d.peModel, (r) => r.cheie) : nota(t('m.cost.gol')),
     h('h3', { textContent: t('m.cost.peproiect') }), d.peProiect.length ? lista(d.peProiect, (r) => (r.client ? `${r.cheie} (${r.client})` : '#' + r.cheie)) : null, nota(t('m.cost.proiect.nota')),
+    ...bugete, // bugetele pe proiect și pe client (bugete.mjs)
     nota(t('m.cost.subsol')),
   ];
 }
 
 /** Deschide panoul în foaia din dreapta și îl umple când vin datele. */
-export async function deschideCosturi(ia) {
+export async function deschideCosturi(ia, bugete = null) {
   const foaie = document.querySelector('#sertar'), corp = h('div', { className: 'costuri' }, h('p', { className: 'nota', textContent: t('s.incarca') }));
   foaie.replaceChildren(h('div', { className: 'cap' }, h('h2', { id: 'sertar-titlu', textContent: t('m.cost.titlu') }), h('button', { type: 'button', className: 'buton', textContent: t('s.inchide'), onclick: () => foaie.close() })), corp);
   if (!foaie.open) foaie.showModal(); foaie.scrollTop = 0;
-  try { corp.replaceChildren(...continut(await ia()).filter(Boolean)); } catch (e) { corp.replaceChildren(h('p', { className: 'nota', textContent: e.message })); }
+  const umple = (d) => { const loc = foaie.scrollTop; corp.replaceChildren(...continut(d, bugete?.(d, umple) ?? []).filter(Boolean)); foaie.scrollTop = loc; };
+  try { umple(await ia()); } catch (e) { corp.replaceChildren(h('p', { className: 'nota', textContent: e.message })); }
 }

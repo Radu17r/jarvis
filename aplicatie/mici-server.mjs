@@ -2,11 +2,11 @@
 // server.mjs le leagă cu câte o linie; logica stă în fișierele fiecărei funcții.
 import { cheia, dinInterfata, ps, reciteste, scrieCheia } from './config.mjs';
 import { exporta, pornesteCopie, puneCopie, restaureaza, stareCopie } from './copie.mjs';
-import { costuri } from './costuri.mjs';
 import { LIMITE, pentruEcran, primesteBucata, primesteCale, primesteFlux } from './fisiere.mjs';
 import { pornesteLiniste, puneCalendar, stareLiniste } from './liniste.mjs';
 import { stareMotoare } from './motoare.mjs';
 import { setari } from './setari.mjs';
+import { COMENZI_STUDIO, costuriCuBugete, dePeTelefonStudio, pornesteStudio } from './studio-server.mjs';
 
 let anunta = () => {}; // semnul pentru toate ecranele, primit de la server în pornesteMici
 
@@ -19,7 +19,8 @@ async function dupaRestaurare() {
 
 /** Comenzile POST ale paginii de pe calculator: (corp, res, json, req) → răspuns. */
 export const COMENZI_MICI = {
-  '/api/costuri': async (b, res, json) => json(res, 200, costuri()),
+  ...COMENZI_STUDIO, // clienții, bugetele și gustul (studio-server.mjs)
+  '/api/costuri': async (b, res, json) => json(res, 200, costuriCuBugete()),
   // Fără nimic: starea „nu deranja”. Cu `calendar` sau `cuvinte`: schimbă sursa filmărilor (doar de aici, de pe calculator).
   '/api/liniste': async (b, res, json) => json(res, 200, { tip: 'liniste', liniste: b.calendar !== undefined || b.cuvinte !== undefined ? await puneCalendar(b) : stareLiniste({ pc: true }) }),
   // Fișierele trase în chat. La „urca” corpul cererii e chiar fișierul (serverul nu îl citește ca JSON), iar numele vine în antet.
@@ -41,15 +42,15 @@ export const COMENZI_MICI = {
 
 /** Cererile venite de pe telefon. Întoarce true dacă a răspuns. De aici se poate doar citi și atașa fișiere la o cerere. */
 export async function dePeTelefon(c, emite) {
-  if (c.tip === 'costuri') { emite(costuri()); return true; }
+  if (c.tip === 'costuri') { emite(costuriCuBugete()); return true; }
   if (c.tip === 'liniste') { emite({ tip: 'liniste', liniste: stareLiniste() }); return true; }
   if (c.tip === 'fisier') { emite({ tip: 'fisier', ...primesteBucata(c) }); return true; } // o bucată dintr-un fișier atașat de pe telefon
-  return false;
+  return dePeTelefonStudio(c, emite); // clienții, bugetele și gustul
 }
 
 /** Ceasurile funcțiilor mici. Nu pornesc în teste (JARVIS_FARA_CEASURI). */
-export function pornesteMici({ semnaleaza }) {
-  anunta = semnaleaza;
+export function pornesteMici({ semnaleaza, anunta: spune }) {
+  anunta = semnaleaza; pornesteStudio({ anunta: spune, semnaleaza });
   if (process.env.JARVIS_FARA_CEASURI) return;
   pornesteLiniste(semnaleaza); pornesteCopie();
 }

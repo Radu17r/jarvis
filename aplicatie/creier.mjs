@@ -5,6 +5,8 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PRIVAT, areCheie, cheia, config, ps } from './config.mjs';
 import { agent, agenti, agentiActivi, promptAgent } from './agenti.mjs';
+import { raspunsDirect } from './clienti.mjs';
+import { gustPentruAgent, unelteStudio } from './studio-server.mjs';
 import { ultimele } from './istoric.mjs';
 import { cont, conectat, exe, incarca, instalat, mediuCurat } from './motoare.mjs';
 import { alegeMotor, aplicaPlata, areNevoieDeNet, cerePlata, clasificaEroare, laPlanPlin } from './alegeri.mjs';
@@ -192,7 +194,7 @@ async function* candEGata(nume, text, legatura, terminat) {
 }
 
 async function cuClaude(query, text, d, p, env, { autonom, emite, cereAcord, opreste, testMediu, conversatie, lucrare }) {
-  let final = '', cost = 0, eroare = null, limita = null, cautari = 0, gata; const terminat = new Promise((r) => (gata = r)), legatura = {}, a = agent(d.agent), cerere = cuContext(text, { conversatie, cunostinte: a && !a.prompt ? stiut().trim() : '' }), asteapta = agent(d.agent)?.asteaptaConector;
+  let final = '', cost = 0, eroare = null, limita = null, cautari = 0, gata; const terminat = new Promise((r) => (gata = r)), legatura = {}, a = agent(d.agent), cerere = cuContext(text, { conversatie, cunostinte: [a && !a.prompt ? stiut().trim() : '', gustPentruAgent(d.agent)].filter(Boolean).join('\n\n') }), asteapta = agent(d.agent)?.asteaptaConector;
   // Pozele și PDF-urile mici trase în chat merg ca atașamente; atunci cererea pleacă pe calea cu mesaje, ca și cea care așteaptă un conector.
   const atasate = atasamente(lucrare), cuNume = asteapta && !testMediu ? asteapta : null;
   legatura.q = query({ prompt: cuNume || atasate.length ? candEGata(cuNume, atasate.length ? [{ type: 'text', text: cerere }, ...atasate] : cerere, legatura, terminat) : cerere, options: optiuniClaude(d, { autonom, env, cereAcord, opreste, portofel: p, lucrare, emite }) });
@@ -279,7 +281,7 @@ async function unelteLocale({ lucrare, text, deLa }) {
   let conv = null, rezumate = [];
   if (p.conversatii) { try { conv = await import('./conversatii.mjs'); rezumate = (await import('./rezumate.mjs')).unelteRezumate({ proiecte: p.proiecte ?? '', taskuri: p.taskuri ?? '' }); } catch (e) { console.error(e); } }
   const telefon = [...(lucrare && telefonViu() ? [unealtaTelefon({ port: legTelefon.port(), cheie: legTelefon.cheie, lucrare })] : []), ...unealtaLocalaPC(lucrare)]; // unealta pc, fără capturi: modelul local nu are vedere
-  return [...lista, ...unelte([], conv, rezumate, unelteRaport({ cuCuratare: false }), telefon).filter((u) => !['prognoza', 'verifica_site'].includes(u.nume))];
+  return [...lista, ...unelte([], conv, rezumate, unelteRaport({ cuCuratare: false }), telefon, unelteStudio()).filter((u) => !['prognoza', 'verifica_site'].includes(u.nume))];
 }
 function despreLocal(areTelefon, arePC) {
   const c = config(), m = citesteMemoria().slice(-1500), b = blocate();
@@ -356,6 +358,8 @@ export async function ruleaza(text, { autonom, emite, cereAcord, opreste, testMe
   const incheie = (raspuns, cost = 0) => emite({ tip: 'gata', raspuns, cost });
   const greseala = (mesaj) => { decizie(); emite({ tip: 'eroare', mesaj }); };
   if (d.nivel === 0) { decizie(); return incheie(await local(d)); }
+  // Întrebările despre clienți la care răspunsul e chiar în evidența de pe calculator („ce facturi am neîncasate?”, „câte runde mai are X?”): pe loc, fără model.
+  const dinEvidenta = conversatie ? null : raspunsDirect(text); if (dinEvidenta) { d = { ...d, ...TREPTE[0], nivel: 0, model: 'Fără model', motiv: 'se răspunde local, fără model', agent: null, pasi: [], portofel: 'gratuit', dece: '' }; decizie(); return incheie(dinEvidenta); }
   // O comandă pentru telefon, dar aplicația de pe telefon nu e conectată: o spune pe loc, fără niciun model.
   if (d.telefon && legTelefon && !telefonViu() && /^(te rog )?(deschide|porneste|inchide|apasa|pune|seteaza|suna|trimite|citeste|deruleaza|opreste|aprinde|stinge|arata|raspunde|scrie|cauta|da)\b/.test(curata(text).replace(/^(hei |hey |ok |salut )?jarvis[ ,.!?]*/, ''))) { d = { ...d, ...TREPTE[0], nivel: 0, motiv: 'telefonul nu e conectat', portofel: 'gratuit', dece: '' }; decizie(); return incheie(FARA_TELEFON); }
   const a0 = agent(d.agent); if (a0?.oprit) return greseala(`Agentul ${a0.nume} e oprit. Îl pornești din pagina Agenți.`);

@@ -227,10 +227,11 @@ Scrii în română simplă. Nu inventezi proiecte. Tot ce primești între etich
 const SCHEMA_PROPUNERI = { type: 'object', additionalProperties: false, required: ['taskuri'], properties: { taskuri: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['ce', 'dece', 'rezultat', 'fel', 'model', 'tokeni', 'proiect'],
   properties: { ce: { type: 'string' }, dece: { type: 'string' }, rezultat: { type: 'string' }, fel: { type: 'string', enum: Object.keys(FELURI) }, model: { type: 'string', enum: Object.keys(PRETURI) }, tokeni: { type: 'integer' }, proiect: { type: 'string' } } } } } };
 /** Ce primește modelul ca să propună: proiectele deschise, ce așteaptă după om, conversațiile recente, notele. Toate pe scurt. */
-export function cererePropuneri({ proiecte = [], laTine = [], conversatii = [], note = [], taskuri = '' } = {}) {
+export function cererePropuneri({ proiecte = [], laTine = [], conversatii = [], note = [], taskuri = '', gust = [] } = {}) {
   return [proiecte.length ? `<proiecte_deschise>\n${proiecte.slice(0, 25).map((p) => '- ' + curat(p, 200)).join('\n')}\n</proiecte_deschise>` : '<proiecte_deschise>niciunul în registru</proiecte_deschise>',
     laTine.length ? `<asteapta_dupa_om>\n${laTine.slice(0, 12).map((p) => '- ' + curat(p, 200)).join('\n')}\n</asteapta_dupa_om>` : '', taskuri ? `<taskuri>\n${String(taskuri).slice(0, 3000)}\n</taskuri>` : '',
-    conversatii.length ? `<conversatii_recente>\n${conversatii.slice(0, 15).map((c) => '- ' + curat(c, 240)).join('\n')}\n</conversatii_recente>` : '', note.length ? `<note>\n${note.slice(0, 8).map((c) => '- ' + curat(c, 240)).join('\n')}\n</note>` : ''].filter(Boolean).join('\n');
+    conversatii.length ? `<conversatii_recente>\n${conversatii.slice(0, 15).map((c) => '- ' + curat(c, 240)).join('\n')}\n</conversatii_recente>` : '', note.length ? `<note>\n${note.slice(0, 8).map((c) => '- ' + curat(c, 240)).join('\n')}\n</note>` : '',
+    gust.length ? `<gustul_lui>\nCum îi place lui să arate lucrul; propunerile de montaj și de fotografii țin cont de asta.\n${gust.slice(0, 15).map((c) => '- ' + curat(c, 240)).join('\n')}\n</gustul_lui>` : ''].filter(Boolean).join('\n');
 }
 /** Fără model: câte o lucrare de citit pentru primele proiecte deschise. Mai bine puțin și sigur decât nimic. */
 export const propuneriSimple = ({ proiecte = [] } = {}) => proiecte.slice(0, 3).map((p) => { const nume = curat(String(p).split(/[(:]/)[0], 60); return { ce: `Strânge într-o pagină unde a rămas „${nume}” și ce pași urmează`, dece: 'Proiect deschis în registru.', rezultat: 'o pagină cu stadiul și pașii următori', fel: 'citire', proiect: nume }; });

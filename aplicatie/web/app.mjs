@@ -256,6 +256,7 @@ function anunt(id, e, inainteDe = null) {
   if (e.panou === 'noapte' || e.panou === 'brief') { const b = h('button', 'legatura', e.panou === 'brief' ? T('n.deschide.brief') : T('n.deschide')); b.type = 'button'; b.onclick = () => deschideNoaptea(e.panou); t.el.append(b); }
   if (e.panou === 'flux-cc') { const b = h('button', 'legatura', T('f.anunt.cc')); b.type = 'button'; b.onclick = () => deschideFluxul('cc'); t.el.append(b); }
   media.laAnunt(e, t.el); // anunțurile Studioului deschid fila lor
+  { const b = mici.butonAnunt(e.panou); if (b) t.el.append(b); } // clienții și bugetele (studio.mjs)
 }
 function refa(s) {
   const ramase = [...turele.values()].filter((t) => t.netrimisa); turele.clear(); $('#ture').replaceChildren(); auzit = null; graf.sesiune(s);
@@ -582,5 +583,5 @@ if (PC) {
   }
 }
 media.porneste({ pePC: PC, leg: () => leg, local });
-mici.porneste({ scena, setari: () => S, pePC: PC, leg: () => leg, local, laFisiere: () => potriveste(), redeseneaza: () => setari.redeseneaza(), puneSetari: (x) => leg.setari(x).then((r) => aplicaSetari(r.setari), (e) => anunta(e.message)) });
+mici.porneste({ scena, setari: () => S, pePC: PC, leg: () => leg, local, inchide: () => inchidePanourile(), laFisiere: () => potriveste(), redeseneaza: () => setari.redeseneaza(), puneSetari: (x) => leg.setari(x).then((r) => aplicaSetari(r.setari), (e) => anunta(e.message)) });
 traieste();

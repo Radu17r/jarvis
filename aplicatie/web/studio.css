@@ -1,0 +1,34 @@
+/* Foile Clienți și Gust și bugetele din Costuri. Doar culori din temă (stil.css), deci merg pe întunecat și pe luminos. */
+
+/* ---------- Formularele mici din foi ---------- */
+#sertar .st-formular { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 12px; align-items: end; margin: 6px 0 4px; }
+#sertar .st-formular .butoane { grid-column: 1 / -1; }
+#sertar .st-camp { display: grid; gap: 2px; min-width: 0; }
+#sertar .st-camp span { color: var(--stins); font-size: 13.5px; }
+#sertar .st-camp :is(input, select) { width: 100%; min-height: 44px; margin: 0; padding: 6px 12px; background: var(--fond); border: 1px solid var(--contur); border-radius: 10px; color: inherit; font: inherit; }
+#sertar .st-camp.bifa { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 10px; min-height: 44px; }
+#sertar :is(.st-camp.bifa, .st-bifa) input { width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: var(--jarvis); }
+#sertar .st-bifa { display: flex; align-items: center; gap: 12px; min-height: 36px; }
+#sertar .st-text { width: 100%; margin: 8px 0 6px; padding: 10px 14px; background: var(--fond); border: 1px solid var(--contur); border-radius: 10px; color: inherit; font: inherit; line-height: 1.5; resize: vertical; }
+
+/* ---------- Clienții ---------- */
+#sertar .st-foaie h3 { font-size: 16px; margin: 20px 0 4px; }
+#sertar details.st-client { margin-top: 0; padding-top: 4px; }
+#sertar details.st-client > summary { justify-content: flex-start; gap: 4px 12px; flex-wrap: wrap; color: var(--text); font-size: 17px; }
+#sertar details.st-client details { margin-top: 12px; padding-top: 6px; }
+#sertar .st-urgent { color: var(--alarma); }
+#sertar .st-runde { color: var(--jarvis); letter-spacing: 3px; }
+#sertar .st-memento { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#sertar .st-x { min-width: 44px; padding: 8px; font-size: 20px; line-height: 1; justify-self: end; }
+#sertar .st-ciorna { margin: 18px 0; padding: 4px 16px 14px; background: var(--cutie); border: 1px solid var(--linie); border-radius: 12px; }
+#sertar .st-ciorna h3 { margin-top: 12px; }
+/* Semnul din fața titlului arată starea fiecărei secțiuni, nu a clientului în care stă. */
+#sertar details.st-client details:not([open]) > summary::before { content: "+"; }
+
+/* ---------- Bugetele din Costuri ---------- */
+#sertar .st-rand { grid-column: 1 / -1; color: var(--stins); font-size: 14px; }
+#sertar .st-rand.st-urgent { color: var(--alarma); }
+
+/* ---------- Gustul ---------- */
+#sertar .st-regula > p { margin: 0 0 4px; }
+#sertar .st-diff { margin: 4px 0 10px; padding: 8px 12px; background: var(--fond); border: 1px solid var(--linie); border-radius: 8px; font: 13.5px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }

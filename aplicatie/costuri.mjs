@@ -1,6 +1,7 @@
 // Panoul de costuri: cât s-a cheltuit pe zi, pe agent, pe model, pe portofel și pe proiect, plus estimarea pe lună.
 // Totul vine din istoricul conversației și din contorul aplicației (plata.mjs). Doar citire; nimic nu pleacă de pe calculator.
 import { agenti } from './agenti.mjs';
+import { proiecteleCuBuget } from './bugete.mjs';
 import { ultimele } from './istoric.mjs';
 import { ciclu, contor } from './plata.mjs';
 import { proiecte } from './proiecte.mjs';
@@ -25,7 +26,7 @@ export function proiectulCererii(x, registru = []) {
 /** Datele panoului. `zile`: câte zile în graficul pe zile. Agenții, modelele, portofelele și proiectele sunt pe ciclul de facturare de acum. */
 export function costuri({ acum = new Date(), zile = 30, istoric = ultimele(1e7) } = {}) {
   const k = contor(acum), start = ciclu(k.zi, acum), azi = ziua(acum), nume = new Map(agenti().map((a) => [a.id, a.nume]));
-  const reg = (proiecte()?.clienti ?? []).flatMap((c) => c.proiecte.map((p) => ({ titlu: p.titlu, client: c.client })));
+  const reg = [...(proiecte()?.clienti ?? []).flatMap((c) => c.proiecte.map((p) => ({ titlu: p.titlu, client: c.client }))), ...proiecteleCuBuget()]; // și proiectele din Clienți și cele cu buget
   const deLa = ziua(new Date(acum).setDate(new Date(acum).getDate() - zile + 1)), peZi = new Map();
   for (let d = new Date(deLa + 'T12:00:00'); ziua(d) <= azi; d.setDate(d.getDate() + 1)) peZi.set(ziua(d), { zi: ziua(d), cost: 0, cereri: 0 });
   const grupe = { agent: new Map(), model: new Map(), portofel: new Map(), proiect: new Map() };

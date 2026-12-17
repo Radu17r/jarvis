@@ -13,7 +13,7 @@ const VERSIUNE = (() => { try { return JSON.parse(readFileSync(join(dirname(file
 export const PAROLA_MIN = 8, SAPTAMANA = 7 * 864e5, PASTREZ_AUTO = 8;
 const FISIER_MAX = 1024 ** 3; // un fișier mai mare de 1 GB nu intră în copie
 // Ce intră: fișierele lui Jarvis din folderul de date. Legătura cu telefonul, motoarele descărcate și conversațiile vechi importate nu intră: se refac pe calculatorul nou.
-const FISIERE = ['config.json', 'memorie.md', 'istoric.jsonl', 'consum.json', 'plan.json', 'liniste.json', 'coada.json'], DOSARE = ['rezumate', 'raport'];
+const FISIERE = ['config.json', 'memorie.md', 'istoric.jsonl', 'consum.json', 'plan.json', 'liniste.json', 'coada.json', 'clienti.json', 'bugete.json', 'gust.json'], DOSARE = ['rezumate', 'raport'];
 const PERMIS = (n) => FISIERE.includes(n) || ['manifest.json', 'chei.json', 'proiecte/registru.md', 'proiecte/taskuri.md'].includes(n) || DOSARE.some((d) => n.startsWith(d + '/'));
 
 /* ---------- Zip cu AES-256 (AE-2) ---------- */
