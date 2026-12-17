@@ -66,9 +66,27 @@ export function trimite({ id, text, autonom, conversatie, voce, fisiere }, deLa)
   const v = vorbire.laCerere({ text: text.trim(), voce: citesteVoce(voce) });
   const l = { id, text: v.text, ...(v.original ? { original: v.original } : {}), deLa, la: new Date().toISOString(), decizie: null, agent: null, unealta: null, curent: '', tampon: '', ceas: null, intrebari: [], opreste: new AbortController() };
   lucrari.set(id, l); publica(id, { tip: 'cerere', text: l.text, ...(l.original ? { original: l.original } : {}), deLa, la: l.la });
-  executa(l, { autonom: typeof autonom === 'boolean' ? autonom : config().autonom === true, conversatie });
+  autonom = typeof autonom === 'boolean' ? autonom : config().autonom === true;
+  // „Fă tu în Claude Code”, o rețetă pornită cu fraza ei: lucrarea o face flux-server.mjs, tot aici, în conversație.
+  let lucru = null; if (!conversatie) { try { lucru = legat.prinde?.(l.text, { deLa }) ?? null; } catch (e) { console.error(e); } }
+  executa(l, lucru ? cuLucru(l, lucru, autonom) : { autonom, conversatie });
   return { tip: 'primit', id };
 }
+
+/* ---------- Lucrări făcute de alte module (flux-server.mjs: Claude Code, rețete) ---------- */
+let legat = {};
+/** `prinde(text)` întoarce lucrarea de făcut pentru un text sau null; `laAcord({ lucrare, titlu, da })` află fiecare răspuns la un card de acord. */
+export function leagaFluxul(o) { legat = o ?? {}; }
+const cuLucru = (l, lucru, autonom) => ({ autonom, lucru: (x) => lucru({ ...x, opreste: l.opreste, id: l.id, autonom: autonom === true, deLa: l.deLa }) });
+/** O lucrare pornită dintr-un buton: apare în conversație ca orice cerere, cu acordurile și oprirea ei. `lucru({ emite, cereAcord, opreste, id, autonom, deLa })` o face. */
+export function lucrareProprie({ text, deLa = 'calculator', autonom }, lucru) {
+  const id = randomUUID(), l = { id, text: String(text).slice(0, 8000), deLa, la: new Date().toISOString(), decizie: null, agent: null, unealta: null, curent: '', tampon: '', ceas: null, intrebari: [], opreste: new AbortController() };
+  lucrari.set(id, l); publica(id, { tip: 'cerere', text: l.text, deLa, la: l.la });
+  executa(l, cuLucru(l, lucru, typeof autonom === 'boolean' ? autonom : config().autonom === true));
+  return { tip: 'primit', id };
+}
+/** Oprește o singură lucrare; celelalte merg mai departe. */
+export const opresteLucrare = (id) => { const l = lucrari.get(String(id ?? '')); l?.opreste.abort('utilizator'); return !!l; };
 
 /** Jarvis spune ceva din proprie inițiativă (raportul e gata). Apare în conversație pe toate ecranele și rămâne în istoric. */
 export function anunta(text, extra = {}) {
@@ -117,7 +135,7 @@ async function executa(l, { autonom, conversatie, lucru }) {
     // Curățarea cerută de model prin unealtă: cardul arată ce scrie în raport, nu ce a scris modelul.
     let dinRaport = null; if (unealta === 'mcp__jarvis__aplica_curatare') { try { dinRaport = descriereActiune(intrare?.raport, intrare?.id); } catch {} }
     const q = { id: randomUUID(), titlu: dinRaport?.titlu ?? titluAcord(unealta, o), detalii: dinRaport?.detalii ?? detaliiAcord(intrare), ...(o.voce ? { voce: String(o.voce).slice(0, 200) } : {}), ...(o.urgent ? { urgent: true } : {}) }; // urgent: trece și de „nu deranja”
-    const inchide = (da, motiv) => { if (!acorduri.delete(q.id)) return; clearTimeout(ceas); if (da && dinRaport) { try { daAcord(intrare?.raport, intrare?.id); } catch { da = false; motiv = 'Propunerea nu mai există în raport.'; } } l.intrebari = l.intrebari.filter((x) => x !== q); publica(id, { tip: 'acord-inchis', acord: q.id }); raspunde(da ? { behavior: 'allow', updatedInput: intrare } : { behavior: 'deny', message: motiv }); };
+    const inchide = (da, motiv) => { if (!acorduri.delete(q.id)) return; clearTimeout(ceas); if (da && dinRaport) { try { daAcord(intrare?.raport, intrare?.id); } catch { da = false; motiv = 'Propunerea nu mai există în raport.'; } } l.intrebari = l.intrebari.filter((x) => x !== q); publica(id, { tip: 'acord-inchis', acord: q.id }); try { legat.laAcord?.({ lucrare: id, titlu: q.titlu, da: !!da }); } catch (e) { console.error(e); } raspunde(da ? { behavior: 'allow', updatedInput: intrare } : { behavior: 'deny', message: motiv }); };
     const ceas = setTimeout(() => inchide(false, 'Utilizatorul nu a răspuns în 10 minute.'), 600_000);
     acorduri.set(q.id, (da) => inchide(da, 'Utilizatorul a spus nu. Nu încerca pe altă cale.'));
     o.signal.addEventListener('abort', () => inchide(false, 'Oprit.'));

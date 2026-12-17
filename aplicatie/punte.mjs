@@ -46,6 +46,7 @@ function potrivire(cheiProiect, text) {
 export function proiectPentru({ cwd = '', titlu = '', proiect = '' } = {}, lista = proiecteCunoscute()) {
   for (const text of [proiect, titlu, basename(String(cwd))]) {
     if (!text) continue;
+    const intocmai = lista.find((p) => norm(p.nume).trim() === norm(text).trim()); if (intocmai) return { nume: intocmai.nume, cunoscut: true }; // două proiecte ale aceluiași client seamănă: numele spus întreg câștigă
     const bun = lista.map((p) => [potrivire(p.chei, text), p]).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0])[0];
     if (bun) return { nume: bun[1].nume, cunoscut: true };
   }

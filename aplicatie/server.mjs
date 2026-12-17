@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { agenti } from './agenti.mjs';
 import * as colector from './colector.mjs';
 import { PRIVAT, config, dinInterfata, pregateste, ps, puneCheia, stergeCheia } from './config.mjs';
-import { intreabaIeftin, leagaAnunturile, leagaTelefonul, noteazaCheltuiala, stare } from './creier.mjs';
+import { intreabaIeftin, leagaAnunturile, leagaTelefonul, noteazaCheltuiala, ruleaza, stare } from './creier.mjs';
+import { creeazaFlux } from './flux-server.mjs';
 import { opresteVocea, pornesteVocea, recunoaste, rosteste, stareLocal, uitaStareaLocala } from './local.mjs';
 import { conecteazaChatGPT, instaleaza, stareMotoare } from './motoare.mjs';
 import { proiecte } from './proiecte.mjs';
@@ -25,11 +26,11 @@ import { MEMORIE } from './unelte.mjs';
 import { voce } from './voce.mjs';
 import { vorbire } from './vorbire.mjs';
 import { detaliiAgent, grafAgenti } from './graf.mjs';
-import { acord, actiuneRaport, anunta, istoric, mesajVechi, opresteTot, pasPC, pasTelefon, puneAgent, puneAutonom, schimbaSetari, semnaleaza, sesiune, stareTelefon, telefon, trimite, urmareste } from './sesiune.mjs';
+import { acord, actiuneRaport, anunta, istoric, leagaFluxul, lucrareProprie, mesajVechi, opresteLucrare, opresteTot, pasPC, pasTelefon, puneAgent, puneAutonom, schimbaSetari, semnaleaza, sesiune, stareTelefon, telefon, trimite, urmareste } from './sesiune.mjs';
 
 const AICI = dirname(fileURLToPath(import.meta.url)), PACHET = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')), VERSIUNE = PACHET.version;
 const TIPURI = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
-const WEB = new Set(['index.html', 'app.mjs', 'android.mjs', 'raport.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'voce-jarvis.mjs', 'intrerupere.mjs', 'acorduri-telefon.mjs', 'setari-voce.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs', 'noaptea.mjs',
+const WEB = new Set(['index.html', 'app.mjs', 'android.mjs', 'raport.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'voce-jarvis.mjs', 'intrerupere.mjs', 'acorduri-telefon.mjs', 'setari-voce.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs', 'noaptea.mjs', 'flux.mjs', 'texte-flux.mjs',
   // Funcțiile mici (inelul, sunetele, costurile, „nu deranja”, copia de siguranță, fișierele trase în chat).
   'mici.mjs', 'inel.mjs', 'mici.css', 'panou-costuri.mjs', 'sunete.mjs', 'texte-mici.mjs', 'setari-mici.mjs', 'nu-deranja.mjs', 'copie-ui.mjs', 'fisiere-chat.mjs',
   // Cuvântul de trezire: detectorul, rularea lui și modelele, toate de pe acest calculator.
@@ -64,6 +65,10 @@ const raportAcum = () => { col?.scrie(); R.fa(pentruRaport).catch((e) => { conso
 
 /* ---------- Legătura cu Claude Code, tura de noapte și briefingul (punte-server.mjs) ---------- */
 const punte = creeazaPunte({ conv, fise, intreaba: intreabaIeftin, stare, anunta, sesiune, proiecte, noteazaApi: noteazaCheltuiala, setari }, { ceasuri: !process.env.JARVIS_FARA_CEASURI });
+
+/* ---------- „Fă tu în Claude Code”, rețetele și cronologia pe proiect (flux-server.mjs) ---------- */
+const fluxul = creeazaFlux({ lucrareProprie, opresteLucrare, semnaleaza, anunta, intreaba: intreabaIeftin, ruleaza, motorPentru: punte.depsTura.motorPentru, cont: punte.depsTura.cont });
+leagaFluxul({ prinde: fluxul.prinde, laAcord: fluxul.laAcord });
 
 // `proprii`: ce panouri are rost să arate pagina.
 const stareCompleta = async () => ({ versiune: VERSIUNE, proprii: { proiecte: !!config().personal?.proiecte, conversatii: !!conv }, raportNou: R.areNou(), ...(await stare()), setari: setari(), online: online(), local: await stareLocal(), areVoce: (await voce.voci()).length > 0, vorbire: vorbire.pentruClient() });
@@ -113,7 +118,7 @@ function setariNoi(o, dePe) {
 const cheieUnelte = randomBytes(24).toString('hex');
 const eUnelte = (req) => { const a = Buffer.from(String(req.headers['x-jarvis-unelte'] ?? '')), b = Buffer.from(cheieUnelte); return a.length === b.length && timingSafeEqual(a, b); };
 // Nodul „Telefon” din pagina Agenți: apare după ce aplicația Android s-a legat măcar o dată.
-const grafCuTelefon = () => ({ ...grafAgenti(), telefon: telefon.stare(), vorbire: vorbire.pentruGraf() });
+const grafCuTelefon = () => ({ ...grafAgenti(), telefon: telefon.stare(), vorbire: vorbire.pentruGraf(), claudeCode: fluxul.pentruGraf() });
 // Vocea lui Jarvis pentru telefon: sunetul unei fraze pleacă prin releu în bucăți de text (base64), cât încap într-un plic.
 const BUCATA_VOCE = 60_000;
 async function voceInBucati(c, emite) {
@@ -147,6 +152,7 @@ const releu = fisierReleu ? creeazaReleu({ dosar: PRIVAT, ...JSON.parse(readFile
   if (c.tip === 'comutaAgent') return emite(puneAgent(c.id, c.pornit));
   if (c.tip === 'raport') return emite(raportPagina(c));
   if (c.tip === 'punte') { try { return emite(await punte.cere(String(c.ce ?? ''), c.date, 'telefon')); } catch (e) { return emite({ tip: 'eroare', mesaj: String(e.message).slice(0, 300) }); } }
+  if (c.tip === 'flux') { try { return emite(await fluxul.cere(String(c.ce ?? ''), c.date, 'telefon')); } catch (e) { return emite({ tip: 'eroare', mesaj: String(e.message).slice(0, 300) }); } }
   if (c.tip === 'raportActiune') return emite(actiuneRaport(c, 'telefon')); // doar pornește cererea de acord; nimic nu se face fără Da
   // Aplicația Android (android/INTEGRARE_PC.md): rezumatul săptămânii în bucăți, rezultatul unui pas cerut de Jarvis, starea telefonului.
   if (c.tip === 'telefon-raport') { bucataRaport(c); return emite({ tip: 'primit' }); }
@@ -181,6 +187,7 @@ const COMENZI = {
   '/api/agent': async (b, res) => json(res, 200, detaliiAgent(b.id)),
   '/api/agent/comuta': async (b, res) => json(res, 200, puneAgent(b.id, b.pornit)),
   '/api/punte': async (b, res) => json(res, 200, await punte.cere(String(b.ce ?? ''), b.date, 'calculator')),
+  '/api/flux': async (b, res) => json(res, 200, await fluxul.cere(String(b.ce ?? ''), b.date, 'calculator')),
   '/api/raport': async (b, res) => json(res, 200, raportPagina(b)),
   '/api/raport/acum': async (_, res) => json(res, 200, raportAcum()),
   '/api/raport/actiune': async (b, res) => json(res, 200, actiuneRaport(b, 'calculator')),

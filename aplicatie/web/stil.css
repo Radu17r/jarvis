@@ -581,6 +581,13 @@ body[data-vedere="setari"] :is(#discutie, #loc, #scena, footer, #graf, #raport, 
 #sertar .rezultat { display: grid; gap: 4px; }
 #sertar .linkuri { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 15px; }
 #sertar .marunte li { border: 0; padding: 3px 0; font-size: 15px; color: var(--text2); }
+/* Rețete, Claude Code și Cronologie (flux.mjs): câmpurile mari și listele de ales arată ca celelalte câmpuri din foaie. */
+#sertar .flux :is(textarea, select) { font: inherit; color: inherit; width: 100%; min-height: 46px; padding: 8px 14px; background: var(--fond); border: 1px solid var(--contur); border-radius: 10px; margin: 6px 0; }
+#sertar .flux textarea { resize: vertical; line-height: 1.45; }
+#sertar .flux .butoane select { width: auto; margin: 0; }
+#sertar .flux label { display: grid; gap: 0; margin-top: 8px; }
+#sertar .flux label input { margin: 4px 0 6px; }
+#sertar .buton[aria-pressed="true"] { border-color: var(--plin-margine); color: var(--text); }
 #sertar .rand-setare { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; padding: 8px 0; }
 #sertar .rand-setare small { display: block; color: var(--stins); font-size: 13.5px; }
 #sertar .rand-setare :is(input[type="time"], input[type="number"], select) { width: auto; min-height: 42px; margin: 0; padding: 6px 12px; background: var(--fond); border: 1px solid var(--contur); border-radius: 10px; color: inherit; }
