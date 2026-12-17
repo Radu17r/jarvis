@@ -90,6 +90,7 @@ aside h2 { font-size: 14px; font-weight: 400; color: var(--stins); margin-bottom
 .tura .cand { justify-self: end; color: var(--stins); font-size: 13px; padding-right: 16px; margin-top: -6px; }
 .tura .jarvis { font-size: 18px; line-height: 1.5; max-width: 66ch; }
 .tura .detalii { color: var(--text2); max-width: 70ch; }
+.tura .sursa { color: var(--stins2); font-size: 12px; margin-top: -4px; }
 .tura a { color: var(--tu); overflow-wrap: anywhere; }
 .tura code, .cod-text { font: 14px/1.5 Consolas, monospace; }
 .tura code { color: var(--cod); }

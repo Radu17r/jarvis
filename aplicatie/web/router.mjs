@@ -45,7 +45,7 @@ const REGULI = [
   { nivel: 4, motiv: 'cere analiză și verificări', chei: ['analizeaza', 'strategie', 'de ce nu merge', 'nu merge', 'nu porneste', 'nu functioneaza', 'depaneaza', 'audit', 'planific', 'plan pentru', 'optimizeaza', 'compara toate', 'arhitectura', 'verifica tot'] },
   { nivel: 3, motiv: 'lucru în aplicație, câțiva pași', chei: ['monteaza', 'taie', 'color', 'grade', 'sincron', 'subtitr', 'editeaza', 'contract', 'oferta', 'modifica', 'repara', 'configureaza', 'secvent', 'retuseaza', 'pune', 'schimba', 'seteaza'] },
   { nivel: 2, motiv: 'redactare sau căutare obișnuită', chei: ['rezum', 'scrie', 'raspunde la', 'cauta', 'gaseste', 'compara', 'tradu', 'descriere', 'verifica', 'posteaza', 'sorteaza', 'organizeaza', 'instaleaza', 'conecteaza'] },
-  { nivel: 1, motiv: 'întrebare scurtă', chei: ['ce e ', 'ce inseamna', 'cat e', 'cat costa', 'cine', 'cand', 'unde', 'cum e', 'cum va fi', 'am mail', 'ce mai am', 'bate vantul', 'ploua', 'status', 'in ce stadiu', 'lista'] },
+  { nivel: 1, motiv: 'întrebare scurtă', chei: ['ce e ', 'ce inseamna', 'cat e', 'cat costa', 'cati ', 'cate ', 'cat am ', 'cat mai am', 'cine', 'cand', 'unde', 'cum e', 'cum va fi', 'am mail', 'ce mai am', 'bate vantul', 'ploua', 'status', 'in ce stadiu', 'lista'] },
 ];
 
 /** @param {string} text @param {{agenti?: object[], ore5?: number|null, creditApi?: number|null, zileRamase?: number|null}} [stare] */
@@ -57,7 +57,9 @@ export function ruteaza(text, stare = {}) {
 
   // 1. Ce cere utilizatorul explicit bate orice regulă.
   if (stare.nivelFix) { nivel = stare.nivelFix; motiv = 'a decis Haiku'; }
-  const cerut = t.match(/\b(fable|opus|sonnet|haiku)\b(?:[^a-z]+(?:pe |cu |la )?(?:efort )?(max|maxim|xhigh|mare|mediu|medium|mic|low))?/);
+  // Un nume de model doar pomenit („câți parametri are Fable?”) nu e o cerere de a-l folosi. E cerere când vine cu „cu”, „pe”, „folosește”, „treci pe”, cu un efort după el sau singur.
+  const NUME = '(fable|opus|sonnet|haiku)', EFORT = '(?:[^a-z]+(?:pe |cu |la )?(?:efort )?(max|maxim|xhigh|mare|mediu|medium|mic|low)(?![a-z]))';
+  const cerut = t.match(new RegExp(`\\b(?:cu|pe|prin|folosind|foloseste(?:-l pe)?|folosesti|treci pe|vreau|raspunde cu|intreaba(?:-l)?(?: pe)?)(?: modelul)? ${NUME}\\b${EFORT}?`)) ?? t.match(new RegExp(`\\b${NUME}\\b${EFORT}`)) ?? t.match(new RegExp(`^(?:modelul )?${NUME}[.!]?$`));
   if (cerut) {
     const mare = ['max', 'maxim', 'xhigh', 'mare'].includes(cerut[2]);
     nivel = { fable: ['max', 'maxim'].includes(cerut[2]) ? 6 : 5, opus: mare ? 4 : 3, sonnet: 2, haiku: 1 }[cerut[1]];

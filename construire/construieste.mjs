@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const AICI = dirname(fileURLToPath(import.meta.url)), SURSA = join(AICI, '..', 'aplicatie'), GATA = join(AICI, '..', 'gata'), LUCRU = join(process.env.TEMP, 'jarvis-construire'), PACHET = join(LUCRU, 'pachet');
 const VERSIUNE = JSON.parse(readFileSync(join(SURSA, 'package.json'), 'utf8')).version;
-const FISIERE = ['server.mjs', 'config.mjs', 'motoare.mjs', 'agenti.mjs', 'creier.mjs', 'unelte.mjs', 'unelte-mcp.mjs', 'istoric.mjs', 'sesiune.mjs', 'proiecte.mjs', 'conversatii.mjs', 'releu-pc.mjs', 'telefon-pc.mjs', 'graf.mjs', 'rezumate.mjs', 'import-auto.mjs', 'colector.mjs', 'verificari.mjs', 'raport.mjs', 'setari.mjs', 'alegeri.mjs', 'retea.mjs', 'local.mjs', 'package.json',
+const FISIERE = ['server.mjs', 'config.mjs', 'motoare.mjs', 'agenti.mjs', 'creier.mjs', 'unelte.mjs', 'unelte-mcp.mjs', 'istoric.mjs', 'sesiune.mjs', 'proiecte.mjs', 'conversatii.mjs', 'releu-pc.mjs', 'telefon-pc.mjs', 'graf.mjs', 'rezumate.mjs', 'import-auto.mjs', 'colector.mjs', 'verificari.mjs', 'raport.mjs', 'setari.mjs', 'alegeri.mjs', 'plata.mjs', 'retea.mjs', 'local.mjs', 'package.json',
   ...['claude', 'chatgpt'].flatMap((m) => [`motoare/${m}/package.json`, `motoare/${m}/package-lock.json`]),
   ...['index.html', 'stil.css', 'app.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'telefon.mjs', 'android.mjs', 'graf.mjs', 'raport.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'trezire.mjs', 'trezire-nucleu.mjs', 'trezire-lucrator.mjs', 'trezire-sunet.mjs', 'trezire', 'icoane/icon-192.png', 'icoane/icon-512.png'].map((f) => 'web/' + f)];
 

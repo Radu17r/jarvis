@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const D = mkdtempSync(join(tmpdir(), 'jarvis-setari-')); process.env.JARVIS_DATE = D;
 const AICI = join(dirname(fileURLToPath(import.meta.url)), '..'), WEB = join(AICI, 'web');
 const { IMPLICITE, setari, verificaSetari, puneSetari } = await import('../setari.mjs');
-const { alegeMotor, aplicaPlata, areNevoieDeNet, clasificaEroare, treceLaApi } = await import('../alegeri.mjs');
+const { alegeMotor, aplicaPlata, areNevoieDeNet, clasificaEroare, laPlanPlin } = await import('../alegeri.mjs');
 const { TEXTE, t, puneLimba } = await import('../web/i18n.mjs');
 const S = await import('../sesiune.mjs');
 const teste = [], test = (n, f) => teste.push([n, f]);
@@ -102,8 +102,8 @@ test('doar abonamentul: tot din abonament; la limită nu trece singur pe API', (
   assert.equal(aplicaPlata(mic, cont, 'abonament').d.portofel, 'abonament');
   assert.match(aplicaPlata(mic, { ...cont, abonament: false }, 'abonament').eroare, /nu e conectat/);
   const d = { ...mic, portofel: 'abonament' };
-  assert.equal(treceLaApi(d, cont, 'automat'), true); assert.equal(treceLaApi(d, cont, 'abonament'), false); assert.equal(treceLaApi(d, { ...cont, creditApi: 0.5 }, 'automat'), false);
-  assert.equal(treceLaApi({ ...mare, nivel: 6 }, cont, 'automat'), false); assert.equal(treceLaApi({ ...d, doarAbonament: true }, cont, 'automat'), false);
+  assert.equal(laPlanPlin(d, cont, 'automat').d.portofel, 'api'); assert.match(laPlanPlin(d, cont, 'abonament').eroare, /doar pe abonament/); assert.match(laPlanPlin(d, { ...cont, creditApi: 0.5 }, 'automat').eroare, /plafon/);
+  assert.match(laPlanPlin({ ...d, doarAbonament: true }, cont, 'automat', 'Abonamentul e plin până la 4:00', 'Gmail').eroare, /până la 4:00, iar Gmail merge doar cu abonamentul/);
 });
 
 /* ---------- Limbile ---------- */
@@ -119,7 +119,7 @@ test('fiecare cheie folosită în pagină există în tabel', () => {
   for (const f of ['app.mjs', 'setari.mjs']) for (const m of sursa(f).matchAll(/\b[tT]\(\s*(?:[\w.]+ \? )?'([a-z0-9][\w.]*[\w])'(?: : '([\w.]+)')?/g)) { folosite.add(m[1]); if (m[2]) folosite.add(m[2]); }
   for (const m of sursa('setari.mjs').matchAll(/'(s\.lic\.\w+)'/g)) folosite.add(m[1]);
   // Chei alcătuite din bucăți: starea, dispozitivul, portofelul, tastele și grupurile de setări.
-  for (const k of ['st.repaus', 'st.ascult', 'st.gandesc', 'st.vorbesc', 'dev.calculator', 'dev.telefon', 'plata.gratuit', 'plata.api', 'plata.abonament', 'plata.chatgpt', 'plata.openai',
+  for (const k of ['st.repaus', 'st.ascult', 'st.gandesc', 'st.vorbesc', 'dev.calculator', 'dev.telefon', 'plata.gratuit', 'plata.api', 'plata.abonament', 'plata.chatgpt', 'plata.openai', 'sursa.gratuit', 'sursa.api', 'sursa.abonament', 'sursa.chatgpt', 'sursa.openai',
     ...['F2', 'F4', 'F8', 'F9', 'Insert', 'ControlRight', 'AltRight'].map((x) => 's.tasta.' + x), ...['general', 'voce', 'model', 'acces', 'memorie', 'dispozitive', 'raport', 'notificari', 'confidentialitate', 'despre'].map((x) => 's.g.' + x)]) folosite.add(k);
   const lipsa = [...folosite].filter((k) => !k.endsWith('.') && !(k in TEXTE.ro)); assert.deepEqual(lipsa, []);
   assert.ok(folosite.size > 200, 'am găsit doar ' + folosite.size);
@@ -157,8 +157,8 @@ test('tema luminoasă păstrează portocaliul și nu lasă culori închise scris
 });
 
 /* ---------- Pachetul ---------- */
-test('versiunea 1.5.0 și fișierele noi sunt în lista de construire și în cea a paginii de telefon', () => {
-  const p = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')); assert.equal(p.version, '1.5.0'); assert.match(p.homepage, /^https:\/\/github\.com\//);
+test('versiunea 1.5.1 și fișierele noi sunt în lista de construire și în cea a paginii de telefon', () => {
+  const p = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')); assert.equal(p.version, '1.5.1'); assert.match(p.homepage, /^https:\/\/github\.com\//);
   const sw = sursa('sw.js'); for (const f of ['i18n.mjs', 'setari.mjs']) assert.ok(sw.includes(`'${f}'`), f + ' lipsește din sw.js');
   const server = readFileSync(join(AICI, 'server.mjs'), 'utf8'); for (const f of ['i18n.mjs', 'setari.mjs', 'voce-locala.mjs']) assert.ok(server.includes(`'${f}'`), f + ' nu e servit');
 });

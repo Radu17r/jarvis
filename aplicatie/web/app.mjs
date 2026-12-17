@@ -77,9 +77,16 @@ function turaNoua(id, { text, la, deLa, anunt }, inainteDe = null) {
   const t = { id, el, lucreaza: false, netrimisa: false, curent: '', viu: null }; turele.set(id, t); $('#ture').insertBefore(el, inainteDe); return t;
 }
 function incepe(t) { t.lucreaza = true; t.el.classList.add('lucreaza'); t.el.querySelectorAll('.alarma').forEach((x) => x.remove()); }
-function incheie(t, text, eroare) {
+// Sub fiecare răspuns: cine a răspuns și din ce s-a plătit, de exemplu „Haiku 5.5 · credit API · $0.0007”.
+function sursa(m) {
+  if (!m?.model || !['gratuit', 'api', 'abonament', 'chatgpt', 'openai'].includes(m.portofel)) return '';
+  const model = m.model === 'Local' ? T('model.local') + (m.modelLocal ? ' (' + m.modelLocal + ')' : '') : m.model === 'Fără model' ? T('model.faramodel') : m.model;
+  return [model, T('sursa.' + m.portofel), m.portofel === 'api' && m.cost > 0 ? '$' + (m.cost < 0.01 ? m.cost.toFixed(4) : m.cost.toFixed(2)) : ''].filter(Boolean).join(' · ');
+}
+function incheie(t, text, eroare, meta) {
   t.viu?.remove(); Object.assign(t, { viu: null, curent: '', lucreaza: false, netrimisa: false }); t.el.classList.remove('lucreaza'); t.el.querySelectorAll('.acord, .alarma').forEach((x) => x.remove());
   if (eroare) t.el.append(h('p', 'jarvis alarma', text)); else t.el.append(...paragrafe(text));
+  const s = eroare ? '' : sursa(meta); if (s) t.el.append(h('p', 'sursa', s));
 }
 function scrieViu(t) {
   if (!t.curent) { t.viu?.remove(); t.viu = null; return; }
@@ -200,14 +207,14 @@ function aplica(e) {
   let t = turele.get(e.id); const a = mele.get(e.id);
   if (e.tip === 'cerere') { t ??= turaNoua(e.id, e); t.netrimisa = false; incepe(t); puneZilele(); jos(a !== undefined); return arataOcupat(); }
   if (!t) return;
-  if (e.tip === 'decizie') arata(e);
+  if (e.tip === 'decizie') { t.decizie = e; arata(e); }
   else if (e.tip === 'pas') activ(e.agent);
   else if (e.tip === 'unealta') { $('#lucru').textContent = T('lucru.cu', e.nume.replace(/^mcp__/, '').replaceAll('__', ' · ').replaceAll('_', ' ')); if (e.agent) activ(e.agent); t.curent = ''; scrieViu(t); }
   else if (e.tip === 'text') { t.curent += e.bucata; scrieViu(t); jos(); }
   else if (e.tip === 'acord') { cardAcord(t, e.acord); if (a && a === tura) vorbeste(T('acord.voce'), a).then(() => a === tura && linisteste()); }
   else if (e.tip === 'acord-inchis') document.getElementById('acord-' + e.acord)?.remove();
   else if (e.tip === 'gata' || e.tip === 'eroare') {
-    const text = e.raspuns ?? e.mesaj; incheie(t, text, e.tip === 'eroare'); jos(); arataOcupat(); arataStarea(); mele.delete(e.id);
+    const text = e.raspuns ?? e.mesaj; incheie(t, text, e.tip === 'eroare', t.decizie && { ...t.decizie, cost: e.cost }); jos(); arataOcupat(); arataStarea(); mele.delete(e.id);
     if (a && a === tura) spune(text, a);
     // Fereastra e ascunsă: o notificare Windows spune că a terminat, dacă a fost cerută din Setări.
     if (a && document.hidden && S.notificari?.sistem && globalThis.Notification?.permission === 'granted') { try { new Notification('Jarvis', { body: text.slice(0, 160), tag: 'jarvis-' + e.id }); } catch {} }
@@ -221,7 +228,7 @@ async function spune(text, a) {
 
 /** Reface ecranul din ce știe calculatorul: ultimele schimburi și lucrările în curs. */
 let celMaiVechi = 0;
-function dinIstoric(x, inainteDe = null) { if (x.anunt) return anunt(x.id ?? 'nr-' + x.nr, { text: x.raspuns, la: x.la, raport: x.raport }, inainteDe); incheie(turaNoua(x.id ?? 'nr-' + x.nr, { text: x.cerere, la: x.la, deLa: x.deLa }, inainteDe), x.raspuns, x.eroare); }
+function dinIstoric(x, inainteDe = null) { if (x.anunt) return anunt(x.id ?? 'nr-' + x.nr, { text: x.raspuns, la: x.la, raport: x.raport }, inainteDe); incheie(turaNoua(x.id ?? 'nr-' + x.nr, { text: x.cerere, la: x.la, deLa: x.deLa }, inainteDe), x.raspuns, x.eroare, x); }
 function anunt(id, e, inainteDe = null) {
   const t = turaNoua(id, { text: '', la: e.la, anunt: true }, inainteDe); incheie(t, e.text);
   if (e.raport) { const b = h('button', 'legatura', T('raport.deschide')); b.type = 'button'; b.onclick = () => arataVederea('raport'); t.el.append(b); }
@@ -229,7 +236,7 @@ function anunt(id, e, inainteDe = null) {
 function refa(s) {
   const ramase = [...turele.values()].filter((t) => t.netrimisa); turele.clear(); $('#ture').replaceChildren(); auzit = null; graf.sesiune(s);
   for (const x of s.istoric) dinIstoric(x);
-  for (const l of s.lucrari) { const t = turaNoua(l.id, l); incepe(t); t.curent = l.curent; scrieViu(t); if (l.decizie) arata(l.decizie); if (l.agent) activ(l.agent); for (const q of l.acorduri) cardAcord(t, q); }
+  for (const l of s.lucrari) { const t = turaNoua(l.id, l); incepe(t); t.curent = l.curent; scrieViu(t); if (l.decizie) { t.decizie = l.decizie; arata(l.decizie); } if (l.agent) activ(l.agent); for (const q of l.acorduri) cardAcord(t, q); }
   for (const t of ramase) if (!turele.has(t.id)) { turele.set(t.id, t); $('#ture').append(t.el); }
   if (!s.lucrari.length && s.istoric.length) arata(s.istoric.at(-1));
   celMaiVechi = s.istoric[0]?.nr ?? 0; $('#mai-vechi').hidden = !celMaiVechi; puneLiber(s.autonom); puneZilele(); jos(true); arataOcupat();

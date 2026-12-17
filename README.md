@@ -12,6 +12,8 @@ Asistent personal pentru Windows, cu voce, scris și telefon. Vorbești cu un si
 - Îți cere acordul înainte de orice modificare, dacă nu alegi modul „Autonom”. Trimiterea de mesaje, ștergerile și plățile cer acord mereu.
 - Telefonul vorbește cu PC-ul printr-un releu pe hostingul tău, criptat de la un capăt la altul: releul nu vede nimic.
 - Merge și fără internet, dacă ai [Ollama](https://ollama.com) cu un model pe calculator: pe „Automat” trece singur pe modelul local când internetul pică și înapoi când revine; ce are nevoie de internet rămâne păstrat și rulează la întoarcere. Opțional, voce locală (recunoaștere și vorbire) prin două servere de pe calculator, cu adresele trecute în Setări.
+- Când abonamentul Claude e plin, trece singur pe creditul API și spune până când; îi poți spune și cu vorba din ce să plătească („folosește creditul”, „treci pe abonament”). Sub fiecare răspuns vezi modelul, portofelul și costul.
+- Caută pe internet când are nevoie, și în conversația obișnuită.
 - Setări pe toate ecranele: limba (română, engleză), tema (întunecat, luminos), vocea, unde rulează (Automat, Internet, Local), din ce se plătește (Automat, Credit API, Abonament), aplicații blocate, memorie, notificări.
 
 ## Instalare rapidă (din sursă)
@@ -40,6 +42,7 @@ Fără `local.json`, totul merge pe calculator; lipsește doar legătura cu tele
 cd aplicatie
 node test\test-sesiune.mjs
 node test\test-releu.mjs
+node test\test-plata.mjs
 ```
 
 Celelalte teste sunt tot în `aplicatie\test\`. Nu costă nimic: folosesc un model fals.
