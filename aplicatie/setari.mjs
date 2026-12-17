@@ -6,7 +6,8 @@ import { config, scrieSetari } from './config.mjs';
 
 export const IMPLICITE = {
   limba: 'ro', tema: 'intunecat', text: 'normal',
-  voce: { nume: 'Emil', viteza: 1.05, sensibilitate: 0.5, tasta: '', intrerupere: false },
+  // `ro` și `en`: vocea aleasă pe limbă (gol = o alege Jarvis); `efect`: tratamentul ușor „Jarvis”; `invata`: învață din mers cum vorbești.
+  voce: { nume: 'Emil', viteza: 1.05, sensibilitate: 0.5, tasta: '', intrerupere: false, ro: '', en: '', efect: false, invata: true },
   mod: 'automat', plata: 'automat', avertizare80: true,
   // Piesele pentru lucrul fără internet. Adresele goale înseamnă „nu am așa ceva”; Ollama se caută singur la adresa lui obișnuită.
   local: { ollama: 'http://127.0.0.1:11434', model: '', stt: '', tts: '', pornesteVoce: '', pentruMici: false },
@@ -14,7 +15,7 @@ export const IMPLICITE = {
   // Lucrul pe ecranul calculatorului (pc-control.mjs): pornit sau nu, cât de liber, tasta care îl oprește pe loc și semnele de pe ecran.
   pc: { pornit: true, nivel: 'intreaba', tasta: 'Ctrl+Alt+Esc', overlay: true },
   memorie: { rezumate: true, importAuto: true },
-  notificari: { retea: true, raport: true, plafon: true, sistem: false },
+  notificari: { retea: true, raport: true, plafon: true, sistem: false, acorduri: true },
 };
 export const TASTE_PC = ['Ctrl+Alt+Esc', 'Ctrl+Alt+Pause', 'Ctrl+Alt+F12', 'Ctrl+Shift+F12', 'Ctrl+Alt+Q', ''];
 const ALEGERI = { limba: ['ro', 'en'], tema: ['intunecat', 'luminos', 'sistem'], text: ['mic', 'normal', 'mare'], mod: ['automat', 'internet', 'local'], plata: ['automat', 'api', 'abonament'] };
@@ -57,6 +58,9 @@ export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {})
       if (v.sensibilitate !== undefined) n.voce.sensibilitate = numar(v.sensibilitate, 0.1, 0.9, 'Sensibilitatea');
       if (v.tasta !== undefined) { const t = String(v.tasta).trim(); if (t && !/^(F\d{1,2}|Key[A-Z]|Digit\d|Space|Backquote|ControlRight|AltRight|ShiftRight|Insert|Pause|ScrollLock)$/.test(t)) throw new Error('Tasta aleasă nu poate fi folosită pentru vorbit.'); n.voce.tasta = t; }
       if (v.intrerupere !== undefined) n.voce.intrerupere = bool(v.intrerupere, 'Întreruperea');
+      for (const l of ['ro', 'en']) if (v[l] !== undefined) { const x = String(v[l]).trim(); if (!/^[A-Za-z0-9_:-]{0,60}$/.test(x)) throw new Error('Numele vocii nu arată bine.'); n.voce[l] = x; }
+      if (v.efect !== undefined) n.voce.efect = bool(v.efect, 'Efectul Jarvis');
+      if (v.invata !== undefined) n.voce.invata = bool(v.invata, 'Învățarea vorbirii');
     } else if (k === 'local') {
       if (!eObiect(v)) throw new Error('Setările pentru modul local nu sunt bune.');
       for (const c of Object.keys(v)) { if (!(c in IMPLICITE.local)) throw new Error('Setare necunoscută pentru modul local.'); permis('local.' + c); }

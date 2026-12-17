@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import app.jarvis.android.nucleu.Blocaj
 import app.jarvis.android.nucleu.Mascare
+import app.jarvis.android.nucleu.PazaAcord
 import app.jarvis.android.nucleu.Secrete
 import app.jarvis.android.nucleu.Text
 import org.json.JSONArray
@@ -69,6 +70,11 @@ class ServiciuAccesibilitate : AccessibilityService() {
             if (p == packageName) continue
             Blocaj.motiv(p, eticheta(p))?.let { throw Refuz("blocat", Blocaj.mesaj(it)) }
         }
+    }
+
+    /** Aruncă Refuz cât o cerere de acord de pe calculator își așteaptă răspunsul. Verificat chiar înaintea fiecărui gest. */
+    private fun verificaAcordul() {
+        if (AcordNotificare.inAsteptare()) throw Refuz(PazaAcord.COD, PazaAcord.MESAJ)
     }
 
     /* ---------- Citirea ecranului ---------- */
@@ -157,7 +163,7 @@ class ServiciuAccesibilitate : AccessibilityService() {
     /* ---------- Gesturi ---------- */
 
     fun apasaNod(n: AccessibilityNodeInfo): Boolean {
-        verificaBlocajul()
+        verificaBlocajul(); verificaAcordul()
         var x: AccessibilityNodeInfo? = n
         var pasi = 0
         while (x != null && pasi++ < 6) { if (x.isClickable && x.isEnabled) return x.performAction(AccessibilityNodeInfo.ACTION_CLICK); x = x.parent }
@@ -166,7 +172,7 @@ class ServiciuAccesibilitate : AccessibilityService() {
     }
 
     fun apasaLungNod(n: AccessibilityNodeInfo): Boolean {
-        verificaBlocajul()
+        verificaBlocajul(); verificaAcordul()
         var x: AccessibilityNodeInfo? = n
         var pasi = 0
         while (x != null && pasi++ < 6) { if (x.isLongClickable && x.isEnabled) return x.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK); x = x.parent }
@@ -177,6 +183,7 @@ class ServiciuAccesibilitate : AccessibilityService() {
     fun apasaLa(x: Float, y: Float, lung: Boolean = false): Boolean { verificaBlocajul(); return atinge(x, y, lung) }
 
     private fun atinge(x: Float, y: Float, lung: Boolean = false): Boolean {
+        verificaAcordul()
         val p = Path().apply { moveTo(x, y) }
         return dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, if (lung) 750 else 60)).build(), null, null)
     }
@@ -189,7 +196,7 @@ class ServiciuAccesibilitate : AccessibilityService() {
         listOfNotNull(n.hintText?.toString(), n.viewIdResourceName?.substringAfterLast('/'), n.contentDescription?.toString()).joinToString(" ")
 
     fun enter(n: AccessibilityNodeInfo): Boolean {
-        verificaBlocajul()
+        verificaBlocajul(); verificaAcordul()
         if (android.os.Build.VERSION.SDK_INT < 30) return false
         return n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
     }
@@ -209,7 +216,7 @@ class ServiciuAccesibilitate : AccessibilityService() {
     }
 
     fun scrie(tinta: AccessibilityNodeInfo?, text: String): Boolean {
-        verificaBlocajul()
+        verificaBlocajul(); verificaAcordul()
         Secrete.motiv(text)?.let { throw Refuz("secret", it) }
         val n = tinta ?: rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: primulCamp()
             ?: throw Refuz("lipsa", "Nu găsesc un câmp în care să scriu.")
@@ -230,7 +237,7 @@ class ServiciuAccesibilitate : AccessibilityService() {
     }
 
     fun deruleaza(directie: String): Boolean {
-        verificaBlocajul()
+        verificaBlocajul(); verificaAcordul()
         val inainte = directie == "jos" || directie == "dreapta"
         var bun: AccessibilityNodeInfo? = null
         var arie = 0L
@@ -254,7 +261,7 @@ class ServiciuAccesibilitate : AccessibilityService() {
         return dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, 320)).build(), null, null)
     }
 
-    fun global(care: String): Boolean = performGlobalAction(when (care) {
+    fun global(care: String): Boolean = performGlobalAction(when (care.also { if (it != "acasa") verificaAcordul() }) {
         "inapoi" -> GLOBAL_ACTION_BACK
         "acasa" -> GLOBAL_ACTION_HOME
         "recente" -> GLOBAL_ACTION_RECENTS

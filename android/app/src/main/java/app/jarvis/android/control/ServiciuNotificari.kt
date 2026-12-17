@@ -8,6 +8,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import app.jarvis.android.nucleu.Blocaj
 import app.jarvis.android.nucleu.Mascare
+import app.jarvis.android.nucleu.PazaAcord
 import app.jarvis.android.nucleu.Text
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,7 +24,8 @@ class ServiciuNotificari : NotificationListenerService() {
     } catch (_: Exception) { pachet }
 
     private fun permise(): List<StatusBarNotification> = try {
-        activeNotifications.filter { it.packageName != packageName && !Blocaj.esteBlocat(it.packageName, eticheta(it.packageName)) }
+        // Notificările aplicației Jarvis (și cererile ei de acord) nu se văd de aici: Jarvis nu își poate răspunde singur.
+        activeNotifications.filter { !PazaAcord.notificareProprie(it.packageName, packageName) && !Blocaj.esteBlocat(it.packageName, eticheta(it.packageName)) }
     } catch (_: Exception) { emptyList() }
 
     private fun actiuneRaspuns(n: Notification): Notification.Action? =

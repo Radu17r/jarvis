@@ -116,7 +116,7 @@ test('româna și engleza au exact aceleași chei, niciuna goală, cu aceleași 
 test('fiecare cheie folosită în pagină există în tabel', () => {
   const folosite = new Set();
   for (const m of sursa('index.html').matchAll(/data-i18n(?:-aria|-ph)?="([^"]+)"/g)) folosite.add(m[1]);
-  for (const f of ['app.mjs', 'setari.mjs']) for (const m of sursa(f).matchAll(/\b[tT]\(\s*(?:[\w.]+ \? )?'([a-z0-9][\w.]*[\w])'(?: : '([\w.]+)')?/g)) { folosite.add(m[1]); if (m[2]) folosite.add(m[2]); }
+  for (const f of ['app.mjs', 'setari.mjs', 'setari-voce.mjs']) for (const m of sursa(f).matchAll(/\b[tT]\(\s*(?:[\w.]+ \? )?'([a-z0-9][\w.]*[\w])'(?: : '([\w.]+)')?/g)) { folosite.add(m[1]); if (m[2]) folosite.add(m[2]); }
   for (const m of sursa('setari.mjs').matchAll(/'(s\.lic\.\w+)'/g)) folosite.add(m[1]);
   // Chei alcătuite din bucăți: starea, dispozitivul, portofelul, tastele și grupurile de setări.
   for (const k of ['st.repaus', 'st.ascult', 'st.gandesc', 'st.vorbesc', 'dev.calculator', 'dev.telefon', 'plata.gratuit', 'plata.api', 'plata.abonament', 'plata.chatgpt', 'plata.openai', 'sursa.gratuit', 'sursa.api', 'sursa.abonament', 'sursa.chatgpt', 'sursa.openai',

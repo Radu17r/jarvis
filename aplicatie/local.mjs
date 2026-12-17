@@ -66,10 +66,10 @@ export async function discuta({ model, sistem, cerere, unelte = [], ruleazaUneal
 /* ---------- Vocea locală ---------- */
 const MAX_AUDIO = 12 * 1048576;
 /** Sunet (wav, webm, ogg, mp3) → text, cu serverul local de recunoaștere. */
-export async function recunoaste(sunet, tip = 'application/octet-stream') {
+export async function recunoaste(sunet, tip = 'application/octet-stream', { hotwords = [] } = {}) {
   const u = setari().local.stt; if (!u) throw new Error('Recunoașterea locală a vocii nu e configurată.');
   if (!sunet?.length || sunet.length > MAX_AUDIO) throw new Error('Înregistrarea e goală sau prea lungă.');
-  const r = await ia(u + '/stt', { method: 'POST', headers: { 'content-type': tip }, body: sunet }, 60_000).catch(() => { throw new Error('Serverul local de recunoaștere a vocii nu răspunde.'); });
+  const r = await ia(u + '/stt', { method: 'POST', headers: { 'content-type': tip, ...(hotwords.length ? { 'x-hotwords': encodeURIComponent(hotwords.join(', ')).slice(0, 1200) } : {}) }, body: sunet }, 60_000).catch(() => { throw new Error('Serverul local de recunoaștere a vocii nu răspunde.'); });
   if (!r.ok) throw new Error('Serverul local de recunoaștere a vocii a dat o eroare.');
   const j = await r.json(); return { text: String(j.text ?? '').trim(), ms: j.ms ?? null };
 }

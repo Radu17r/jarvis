@@ -1,6 +1,7 @@
 // Ecranul Setări, același pe calculator și pe telefon. Ce se schimbă aici ajunge pe toate ecranele prin evenimentele sesiunii.
 // Adresele și comenzile de pe calculator se pot schimba doar de pe calculator; pe telefon apar doar ca stare.
 import { t, limba } from './i18n.mjs';
+import { parteVoci, parteVorbire } from './setari-voce.mjs';
 
 const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (v == null) continue; if (k.startsWith('aria-') || k === 'role' || k === 'for') e.setAttribute(k, v); else e[k] = v; } e.append(...copii.flat().filter((x) => x != null)); return e; };
 const GRUPURI = ['general', 'voce', 'model', 'acces', 'memorie', 'dispozitive', 'raport', 'notificari', 'confidentialitate', 'despre'];
@@ -9,7 +10,7 @@ const TASTE_PC = ['Ctrl+Alt+Esc', 'Ctrl+Alt+Pause', 'Ctrl+Alt+F12', 'Ctrl+Shift+
 const cand = (d) => new Date(d).toLocaleString(limba() === 'en' ? 'en-GB' : 'ro-RO', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
 /** @param {{leg: object, pePC: boolean, laDiscutie: Function, configureaza?: Function, voci?: Function, proba?: Function, cere?: Function}} o */
-export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () => [], proba, cere }) {
+export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () => [], proba, cere, voceJarvis = null }) {
   const $ = (q) => document.querySelector(q), sectiune = $('#setari'), corp = $('#setari-corp');
   let d = null, deschis = false, tura = 0, memorie = null, stareText = '';
 
@@ -49,9 +50,11 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
       doarPC(configureaza ? rand(t('s.configurare'), t('s.configurare.nota'), buton(t('s.deschide'), () => configureaza(0))) : null),
     ],
     voce: (s) => {
-      const v = voci(), nume = [...new Set(['Emil', 'Alina', ...v, s.voce.nume].filter(Boolean))], loc = d.local;
+      const v = voci(), nume = [...new Set(['Emil', 'Alina', ...v, s.voce.nume].filter(Boolean))], loc = d.local, piese = { h, rand, lista, comutator, buton, pune, stare };
       return [
-        rand(t('s.voce.nume'), t('s.voce.nume.nota'), h('div', { className: 'set-sir' }, lista(s.voce.nume, [...nume.map((n) => [n, n]), ['', t('s.voce.mut')]], (x) => pune({ voce: { nume: x } })), proba ? buton(t('s.voce.asculta'), () => proba()) : null)),
+        // Vocile lui Jarvis, pe limbi (setari-voce.mjs); vocea browserului rămâne ca rezervă și ca buton de „mut”.
+        ...(voceJarvis ? parteVoci(piese, d, voceJarvis.proba) : []),
+        rand(d.voce?.are ? t('s.voce.rezerva') : t('s.voce.nume'), t('s.voce.nume.nota'), h('div', { className: 'set-sir' }, lista(s.voce.nume, [...nume.map((n) => [n, n]), ['', t('s.voce.mut')]], (x) => pune({ voce: { nume: x } })), proba ? buton(t('s.voce.asculta'), () => proba()) : null)),
         rand(t('s.voce.viteza'), null, glisor(s.voce.viteza, 0.6, 1.6, 0.05, (x) => pune({ voce: { viteza: x } }), (x) => x.toFixed(2).replace(/0$/, '') + '×')),
         rand(t('s.voce.sensibilitate'), t('s.voce.sensibilitate.nota'), glisor(s.voce.sensibilitate, 0.1, 0.9, 0.05, (x) => pune({ voce: { sensibilitate: x } }), (x) => Math.round(x * 100) + '%')),
         rand(t('s.voce.tasta'), t('s.voce.tasta.nota'), lista(s.voce.tasta, TASTE.map((k) => [k, k ? t('s.tasta.' + k) : t('s.voce.tasta.fara')]), (x) => pune({ voce: { tasta: x } }))),
@@ -63,6 +66,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
         doarPC(rand(t('s.voce.stt.adresa'), null, campText(s.local.stt, (x) => pune({ local: { stt: x } }), { placeholder: 'http://127.0.0.1:8791' }), 'lat')),
         doarPC(rand(t('s.voce.tts.adresa'), null, campText(s.local.tts, (x) => pune({ local: { tts: x } }), { placeholder: 'http://127.0.0.1:8792' }), 'lat')),
         doarPC(rand(t('s.voce.porneste'), t('s.voce.porneste.nota'), campText(s.local.pornesteVoce, (x) => pune({ local: { pornesteVoce: x } }), { placeholder: 'C:\\Jarvis\\voce\\porneste-voce.cmd' }), 'lat')),
+        ...(voceJarvis ? parteVorbire(piese, d, voceJarvis.vorbire, (nou) => { d.vorbire = nou; stareText = t('s.salvat'); deseneaza(); }) : []),
       ];
     },
     model: (s) => {
@@ -148,6 +152,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
       rand(t('s.notif.retea'), t('s.notif.retea.nota'), comutator(s.notificari.retea, (x) => pune({ notificari: { retea: x } }))),
       rand(t('s.notif.raport'), null, comutator(s.notificari.raport, (x) => pune({ notificari: { raport: x } }))),
       rand(t('s.notif.plafon'), null, comutator(s.notificari.plafon, (x) => pune({ notificari: { plafon: x } }))),
+      rand(t('s.notif.acorduri'), t('s.notif.acorduri.nota'), comutator(s.notificari.acorduri, (x) => pune({ notificari: { acorduri: x } }))),
       rand(t('s.notif.sistem'), t('s.notif.sistem.nota'), comutator(s.notificari.sistem, async (x) => {
         if (x && globalThis.Notification && Notification.permission !== 'granted') { const r = await Notification.requestPermission().catch(() => 'denied'); if (r !== 'granted') { deseneaza(); return stare(t('s.notif.sistem.refuzat'), true); } }
         pune({ notificari: { sistem: x } });
@@ -188,7 +193,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
     deschide() { deschis = true; sectiune.hidden = false; document.body.dataset.vedere = 'setari'; stareText = ''; if (d) deseneaza(); else corp.replaceChildren(h('p', { className: 'nota', textContent: t('s.incarca') })); incarca(); sectiune.focus({ preventScroll: true }); },
     inchide() { deschis = false; sectiune.hidden = true; memorie = null; if (document.body.dataset.vedere === 'setari') delete document.body.dataset.vedere; },
     /** Setările s-au schimbat pe alt ecran, internetul a căzut sau a revenit: ecranul deschis se aduce la zi. */
-    eveniment(e) { if (!deschis || !d) return; if (e.tip === 'setari') { d.setari = { ...e.setari, local: { ...e.setari.local, pornesteVoce: pePC ? e.setari.local.pornesteVoce : d.setari.local.pornesteVoce } }; deseneaza(); } else if (e.tip === 'retea' || e.tip === 'autonom' || e.tip === 'telefon-stare') incarca(); },
+    eveniment(e) { if (!deschis || !d) return; if (e.tip === 'setari') { d.setari = { ...e.setari, local: { ...e.setari.local, pornesteVoce: pePC ? e.setari.local.pornesteVoce : d.setari.local.pornesteVoce } }; deseneaza(); } else if (e.tip === 'retea' || e.tip === 'autonom' || e.tip === 'telefon-stare' || e.tip === 'vorbire') incarca(); },
     redeseneaza() { deseneaza(); },
   };
 }

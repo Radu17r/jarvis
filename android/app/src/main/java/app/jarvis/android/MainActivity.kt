@@ -11,6 +11,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -73,6 +74,8 @@ class MainActivity : Activity() {
     private var eraOffline = false
     private var coadaTrimisaLa = 0L
     private var dialogAcord: AlertDialog? = null
+    private var inFata = false
+    private var laNotificari: ((Boolean) -> Unit)? = null
 
     /* ---------- Pornire ---------- */
 
@@ -190,7 +193,7 @@ class MainActivity : Activity() {
         if (web != null && nouaOrigine == origine) { web?.loadUrl(deIncarcat); return }
         inchidePagina()
         origine = nouaOrigine
-        val w = WebView(this)
+        val w = PaginaWeb(this)
         w.setBackgroundColor(getColor(R.color.fundal))
         w.settings.apply {
             javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false
@@ -205,7 +208,7 @@ class MainActivity : Activity() {
                 if (r.hasGesture()) try { startActivity(Intent(Intent.ACTION_VIEW, r.url)) } catch (_: Exception) {}
                 return true
             }
-            override fun onPageStarted(v: WebView, url: String?, f: Bitmap?) { paginaBuna = true }
+            override fun onPageStarted(v: WebView, url: String?, f: Bitmap?) { paginaBuna = true; punte?.paginaIncepe() }
             override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) paginaBuna = false }
             override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { ceas.post { inchidePagina(); pornestePagina(adresa, adresa) }; return true }
         }
@@ -319,6 +322,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        inFata = true
         Acord.arataInAplicatie = { q -> arataAcord(q) }
         Acord.inAsteptare?.let { arataAcord(it) }
         ceas.removeCallbacks(tic); ceas.post(tic)
@@ -326,6 +330,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        inFata = false
         Acord.arataInAplicatie = null
         ceas.removeCallbacks(tic)
         super.onPause()
@@ -338,7 +343,24 @@ class MainActivity : Activity() {
             .setNegativeButton("Refuz") { _, _ -> Acord.raspunde(q.id, false) }.show()
     }
 
+    /**
+     * Cere permisiunea de notificări, o singură dată, pentru cererile de acord. Întoarce false dacă nu o poate cere acum
+     * (a mai fost cerută, aplicația nu e în față sau Android nu are dialogul); altfel [la] primește alegerea, cel târziu într-un minut.
+     */
+    fun cereNotificari(la: (Boolean) -> Unit): Boolean {
+        val s = Aplicatie.setari(this)
+        if (Build.VERSION.SDK_INT < 33 || !inFata || laNotificari != null || s.getBoolean(K_NOTIFICARI_CERUTE, false)) return false
+        s.edit().putBoolean(K_NOTIFICARI_CERUTE, true).apply()
+        laNotificari = la
+        ceas.postDelayed({ raspunsNotificari(false) }, 60_000)
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), CERERE_NOTIFICARI)
+        return true
+    }
+
+    private fun raspunsNotificari(date: Boolean) { val f = laNotificari ?: return; laNotificari = null; f(date) }
+
     override fun onRequestPermissionsResult(cod: Int, p: Array<out String>, r: IntArray) {
+        if (cod == CERERE_NOTIFICARI) { raspunsNotificari(r.isNotEmpty() && r[0] == PackageManager.PERMISSION_GRANTED); return }
         punte?.voce?.laPermisiune(cod, r.isNotEmpty() && r[0] == PackageManager.PERMISSION_GRANTED)
     }
 
@@ -360,5 +382,9 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    companion object { const val K_ADRESA = "adresa" }
+    companion object {
+        const val K_ADRESA = "adresa"
+        private const val K_NOTIFICARI_CERUTE = "notificari-cerute"
+        private const val CERERE_NOTIFICARI = 42
+    }
 }

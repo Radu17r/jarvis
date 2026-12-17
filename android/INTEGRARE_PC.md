@@ -11,7 +11,7 @@ Fără ele, aplicația rămâne utilă (pagină, voce, mod offline, comenzi loca
 Pagina primește `window.JarvisAndroid` (din `android/app/src/main/assets/punte.js`, pus înaintea paginii, doar pe adresa ei și doar în fereastra principală):
 
 ```js
-JarvisAndroid.versiune            // 1
+JarvisAndroid.versiune            // 2 (de la aplicația 1.1.0; tipurile din §1.1 cer versiune >= 2)
 await JarvisAndroid.cere(tip, date) // întoarce datele sau aruncă Error (cu .cod)
 JarvisAndroid.laEveniment(f)      // evenimente de la aplicație; întoarce funcția de oprire
 ```
@@ -19,7 +19,7 @@ JarvisAndroid.laEveniment(f)      // evenimente de la aplicație; întoarce func
 | `tip` | `date` | răspuns |
 |---|---|---|
 | `actiune` | `{ actiune, ...parametri }` (tabelul din §5) | `{ ok:true, ... }` sau `{ ok:false, cod, mesaj }` |
-| `info` | - | `{ versiune, telefon:{model, procesor, android, api, ramTotal, ramLiber, spatiuTotal, spatiuLiber, baterie, laIncarcat}, acces:{ecran, notificari, utilizare}, model:{...}, offline }` |
+| `info` | - | `{ versiune, telefon:{model, procesor, android, api, ramTotal, ramLiber, spatiuTotal, spatiuLiber, baterie, laIncarcat}, acces:{ecran, notificari, utilizare}, model:{...}, offline, acorduri }` (`acorduri`: aplicația are voie să arate notificări acum) |
 | `raport` | - | `{ raport: <obiectul din §6> sau null, trimis: boolean }` |
 | `raport-trimis` | - | `null` (marchează raportul curent ca trimis) |
 | `deschide` | `{ ecran: 'telefon' sau 'verificare' }` | `null` |
@@ -31,6 +31,28 @@ Fără nicio schimbare în pagină, puntea face deja:
 - coada offline: la întoarcerea calculatorului trimite evenimentul `{ev:'coada', lista:[{id,text}]}`; puntea cheamă `window.JarvisPagina.trimite(text)` dacă există, altfel scrie în `#camp` și trimite formularul `#intrare`.
 
 Antetul paginii conține `JarvisAndroid/<versiune>` în user agent.
+
+### 1.1 Cererile de acord ca notificări (versiune 2)
+
+Cardurile de acord din conversație (acțiuni pe calculator, pe telefon, lucrări de noapte) apar pe telefon și ca notificare cu butoanele **Da** și **Nu**. Răspunsul vine la pagină ca eveniment; pagina îl trimite calculatorului ca pe orice răspuns la card.
+
+| `tip` | `date` | răspuns |
+|---|---|---|
+| `acord-arata` | `{ id, titlu, detalii }` | `{ arata:true }` sau `{ arata:false, motiv }` |
+| `acord-inchide` | `{ id }` | `null` (s-a răspuns în altă parte sau a expirat; id necunoscut: fără eroare) |
+| `acord-inchide-tot` | - | `null` (pagină reîncărcată, sesiune nouă) |
+| `lucru` | `{ activ: true / false }` | `null` |
+
+Eveniment către pagină, la apăsarea unui buton: `{ ev:'acord-raspuns', id, da: true / false }`.
+
+- `id`: 1-80 caractere din `A-Z a-z 0-9 . _ : -` (un UUID e bun). `titlu` e tăiat la 120 de caractere, `detalii` la 1000.
+- `motiv`: `fara-permisiune` (notificările nu sunt permise; prima dată, cu aplicația în față, se cere permisiunea și răspunsul vine după alegere, cel târziu într-un minut), `raspuns-dat` (la acest id s-a răspuns deja din notificare; răspunsul ajunge sau a ajuns ca eveniment), `gresit` (id nepotrivit), `eroare`.
+- O notificare pe `id`; a doua chemare cu același `id` doar o aduce la zi. Dispare la apăsare, la `acord-inchide` și singură la 10 minute de la prima arătare. Se arată și când pagina e în față.
+- **Da** cere telefonul deblocat; **Nu** merge și de pe ecranul blocat. Pe ecranul blocat conținutul cererii nu apare.
+- Un răspuns e primit o singură dată și doar pentru un `id` arătat și încă fără răspuns. Dacă pagina nu e încărcată în acel moment, răspunsul e păstrat (și peste repornirea aplicației) și pleacă imediat ce pagina spune că s-a încărcat; după 10 minute se aruncă. `acord-inchide` aruncă și răspunsul netrimis al acelui `id`; `acord-inchide-tot` nu aruncă răspunsuri.
+- `lucru` cu `activ:true`: Jarvis lucrează pe calculator și poate cere acordul oricând. Aplicația rămâne trează în spate (același serviciu și același eveniment `{ev:'treaz', v}` ca la lucrul pe telefon), ca pagina să primească cererea și să o arate ca notificare. Se retrimite la cel mult 15 minute (bine: la 4 minute); fără o chemare nouă, aplicația se eliberează singură. `activ:false` o eliberează pe loc, dacă nu o mai ține o acțiune pe telefon. Pornirea merge doar cu aplicația în față (regulă Android); odată pornită, se prelungește și din spate.
+- **Cât o cerere arătată cu `acord-arata` își așteaptă răspunsul, Jarvis nu atinge ecranul telefonului.** `ecran.apasa`, `ecran.apasa-lung`, `ecran.scrie`, `ecran.tasta`, `ecran.deruleaza`, `ecran.inapoi`, `ecran.recente`, `ecran.notificari`, `ecran.setari-rapide`, `notificare.raspunde` și `notificare.inchide` sunt refuzate cu codul `asteapta-acord`, ca Jarvis să nu își poată apăsa singur „Da” (nici în notificare, nici pe cardul din pagină). Regula ține și când notificarea nu a putut fi arătată. De aceea pagina trebuie să cheme `acord-inchide` de îndată ce cardul s-a rezolvat pe alt ecran; altfel acțiunile pe ecran rămân oprite până la 10 minute.
+- Notificările aplicației Jarvis nu apar în `notificari.citeste` și nu pot primi `notificare.raspunde` / `notificare.inchide`.
 
 ## 2. În pagină (`aplicatie/web/`)
 
@@ -162,13 +184,14 @@ Rezultatul e mereu `{ ok:true, ... }` sau `{ ok:false, cod, mesaj }`. `mesaj` e 
 
 Acțiunile care schimbă ecranul (`ecran.*` în afară de citire, `aplicatie.deschide`, `aplicatie.inchide`, `setare.deschide`, `alarme.arata`) întorc și `ecran` (ecranul nou, aceeași formă ca la `ecran.citeste`). Dacă după pas a ajuns în față o aplicație blocată, în loc de `ecran` vine `ecranNecitit` cu motivul.
 
-Coduri de refuz: `blocat` (aplicație de bani, parole sau ecran de sistem în față: nu s-a citit și nu s-a făcut nimic), `secret` (parolă, PIN, card, cod), `refuzat` (omul nu a aprobat sau au trecut 2 minute), `fara-accesibilitate`, `fara-notificari`, `ecran-blocat` (telefonul e blocat), `ecran-schimbat` (ecranul nu mai e cel citit: citește din nou), `lipsa` (elementul, aplicația sau notificarea nu există), `gresit` (parametri greșiți), `necunoscut`, `esuat`, `eroare`, `prea-mare`.
+Coduri de refuz: `blocat` (aplicație de bani, parole sau ecran de sistem în față: nu s-a citit și nu s-a făcut nimic), `secret` (parolă, PIN, card, cod), `refuzat` (omul nu a aprobat sau au trecut 2 minute), `fara-accesibilitate`, `fara-notificari`, `ecran-blocat` (telefonul e blocat), `asteapta-acord` (o cerere de acord de pe calculator își așteaptă răspunsul pe telefon, §1.1), `ecran-schimbat` (ecranul nu mai e cel citit: citește din nou), `lipsa` (elementul, aplicația sau notificarea nu există), `gresit` (parametri greșiți), `necunoscut`, `esuat`, `eroare`, `prea-mare`.
 
 Reguli ținute de aplicație, indiferent ce cere calculatorul:
 
 - o singură acțiune o dată; cât e un card de acord pe ecran, nicio altă acțiune nu rulează (Jarvis nu își poate apăsa singur cardul);
 - lista de blocaj se verifică la fiecare acțiune și la fiecare citire, pe toate ferestrele vizibile (și în ecran împărțit);
-- acordul se dă doar pe telefon (dialog în aplicație, card peste ecran sau notificare), niciodată prin releu;
+- acordul pentru acțiunile de pe telefon se dă doar pe telefon (dialog în aplicație, card peste ecran sau notificare), niciodată prin releu;
+- cât o cerere de acord de pe calculator e arătată pe telefon (§1.1), nicio acțiune nu atinge ecranul;
 - fiecare acțiune e scrisă în jurnalul din meniul Telefonul, cu sursa (`calculator` sau `offline`).
 
 ## 6. Raportul săptămânal (`v: 1`, `tip: 'verificare-telefon'`)
@@ -200,5 +223,5 @@ Adunarea rulează o dată la 7 zile (WorkManager) și la cerere, din ecranul Ver
 
 ## 7. Ce rămâne de hotărât
 
-- **Lucrul cu aplicația în spate.** Cât Jarvis lucrează în altă aplicație, un serviciu cu notificare ține procesul viu și puntea ține pagina „vizibilă”, ca ea să primească în continuare cererile. Nu e verificat pe un telefon real: Samsung poate încetini WebView-ul din spate. Dacă se dovedește nesigur, soluția curată e un client de releu scris în Kotlin, cu propria împerechere (cod separat, cheie proprie); asta cere și pe calculator o împerechere nouă, nu doar comenzi noi.
+- **Lucrul cu aplicația în spate.** Cât Jarvis lucrează în altă aplicație, un serviciu cu notificare ține procesul viu și puntea ține pagina „vizibilă”, ca ea să primească în continuare cererile. De la 1.1.0, cât ține lucrul, WebView-ul e ținut „pe ecran” și pentru motorul lui (`PaginaWeb`): fără asta, după câteva secunde în spate ceasurile paginii (`setTimeout`, `setInterval`) mai bat o dată pe minut. În emulator (Android 16), după 100 s în spate o cerere ajunge în 1-2 s cu `lucru` pornit și în 20-55 s fără. Nu e verificat pe un telefon real: Samsung poate încetini WebView-ul din spate. Dacă se dovedește nesigur, soluția curată e un client de releu scris în Kotlin, cu propria împerechere (cod separat, cheie proprie); asta cere și pe calculator o împerechere nouă, nu doar comenzi noi.
 - **Modelul local nu vede conversația de pe calculator.** Răspunde doar din ce i se scrie offline. Dacă se vrea context, calculatorul poate trimite la `telefon-stare` un rezumat scurt, pe care aplicația să îl pună în instrucțiunile modelului (comandă nouă, de adăugat atunci).

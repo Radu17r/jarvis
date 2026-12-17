@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import app.jarvis.android.Jurnal
 import app.jarvis.android.nucleu.Blocaj
+import app.jarvis.android.nucleu.PazaAcord
 import app.jarvis.android.nucleu.Risc
 import app.jarvis.android.nucleu.Secrete
 import app.jarvis.android.nucleu.Text
@@ -37,6 +38,13 @@ object Executor {
 
     private suspend fun acord(actiune: String, detalii: String) {
         if (!Acord.cere(ctx, Risc.titlu(actiune), detalii)) throw Stop("refuzat", "Nu ai aprobat, deci nu am făcut nimic.")
+        // Cât ai citit cardul, a putut apărea o cerere de acord de pe calculator.
+        pazaAcord(actiune)
+    }
+
+    /** Cât o cerere de acord de pe calculator își așteaptă răspunsul, nimic nu atinge ecranul: Jarvis nu își poate apăsa singur „Da”. */
+    private fun pazaAcord(actiune: String) {
+        PazaAcord.motiv(actiune, AcordNotificare.inAsteptare())?.let { throw Stop(PazaAcord.COD, it) }
     }
 
     suspend fun executa(cerere: JSONObject, sursa: String): JSONObject = rand.withLock {
@@ -61,6 +69,7 @@ object Executor {
 
     private suspend fun fa(actiune: String, q: JSONObject): JSONObject {
         if (actiune !in Risc.cunoscute) throw Stop("necunoscut", "Nu știu acțiunea „$actiune”.")
+        pazaAcord(actiune)
         val r = faPas(actiune, q)
         if (r.optBoolean("ok") && actiune in schimbaEcranul && !q.optBoolean("faraEcran") && ServiciuAccesibilitate.instanta != null) {
             when (val e = ecranDupa()) { is JSONObject -> r.put("ecran", e); is String -> r.put("ecranNecitit", e) }

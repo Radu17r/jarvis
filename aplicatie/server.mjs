@@ -21,12 +21,14 @@ import { coada, iaCoada, online, scoateDinCoada, urmaresteNet, verificaNet } fro
 import { setari } from './setari.mjs';
 import { leagaPC, oprestePC } from './pc-legatura.mjs';
 import { MEMORIE } from './unelte.mjs';
+import { voce } from './voce.mjs';
+import { vorbire } from './vorbire.mjs';
 import { detaliiAgent, grafAgenti } from './graf.mjs';
 import { acord, actiuneRaport, anunta, istoric, mesajVechi, opresteTot, pasPC, pasTelefon, puneAgent, puneAutonom, schimbaSetari, semnaleaza, sesiune, stareTelefon, telefon, trimite, urmareste } from './sesiune.mjs';
 
 const AICI = dirname(fileURLToPath(import.meta.url)), PACHET = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')), VERSIUNE = PACHET.version;
 const TIPURI = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
-const WEB = new Set(['index.html', 'app.mjs', 'android.mjs', 'raport.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs', 'noaptea.mjs',
+const WEB = new Set(['index.html', 'app.mjs', 'android.mjs', 'raport.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'voce-jarvis.mjs', 'intrerupere.mjs', 'acorduri-telefon.mjs', 'setari-voce.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs', 'noaptea.mjs',
   // Cuvântul de trezire: detectorul, rularea lui și modelele, toate de pe acest calculator.
   'trezire.mjs', 'trezire-nucleu.mjs', 'trezire-lucrator.mjs', 'trezire-sunet.mjs', ...['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm', 'melspectrogram.onnx', 'embedding_model.onnx', 'hey_jarvis_v0.1.onnx'].map((f) => 'trezire/' + f)]);
 // 'wasm-unsafe-eval' lasă doar rularea modelelor de trezire (WebAssembly din fișierele proprii), nu și eval.
@@ -61,14 +63,14 @@ const raportAcum = () => { col?.scrie(); R.fa(pentruRaport).catch((e) => { conso
 const punte = creeazaPunte({ conv, fise, intreaba: intreabaIeftin, stare, anunta, sesiune, proiecte, noteazaApi: noteazaCheltuiala, setari }, { ceasuri: !process.env.JARVIS_FARA_CEASURI });
 
 // `proprii`: ce panouri are rost să arate pagina.
-const stareCompleta = async () => ({ versiune: VERSIUNE, proprii: { proiecte: !!config().personal?.proiecte, conversatii: !!conv }, raportNou: R.areNou(), ...(await stare()), setari: setari(), online: online(), local: await stareLocal() });
+const stareCompleta = async () => ({ versiune: VERSIUNE, proprii: { proiecte: !!config().personal?.proiecte, conversatii: !!conv }, raportNou: R.areNou(), ...(await stare()), setari: setari(), online: online(), local: await stareLocal(), areVoce: (await voce.voci()).length > 0, vorbire: vorbire.pentruClient() });
 
 /* ---------- Setările, internetul și coada ---------- */
 leagaAnunturile((t) => anunta(t));
 // Ce arată ecranul Setări. Telefonul primește aceleași date, fără căile de pe calculator.
 const paginaSetari = async (dePe = 'calculator') => {
   const c = config(), s = setari(), st = await stare(), t = telefon.stare();
-  return { tip: 'setari-pagina', versiune: VERSIUNE, pagina: PACHET.homepage ?? '', setari: dePe === 'calculator' ? s : { ...s, local: { ...s.local, pornesteVoce: s.local.pornesteVoce ? 'da' : '' } }, local: await stareLocal(true), online: online(), coada: coada().map(({ id, text, la }) => ({ id, text: text.slice(0, 200), la })),
+  return { tip: 'setari-pagina', versiune: VERSIUNE, pagina: PACHET.homepage ?? '', setari: dePe === 'calculator' ? s : { ...s, local: { ...s.local, pornesteVoce: s.local.pornesteVoce ? 'da' : '' } }, local: await stareLocal(true), voce: await voce.pentruPagina(), vorbire: vorbire.pentruPagina(), online: online(), coada: coada().map(({ id, text, la }) => ({ id, text: text.slice(0, 200), la })),
     motor: c.motor, conectat: st.conectat, abonament: st.abonament, api: st.api, areCredit: st.areCredit, cheltuit: st.cheltuit, plafon: st.plafon, plafonLunar: c.plafonLunar, autonom: c.autonom === true, raport: c.raport, propriu: !!c.personal,
     memorie: { are: !!conv, linii: liniiMemorie().length, fise: fise?.stareRezumate() ?? null, import: aduse?.ultimulImport() ?? null }, punte: dePe === 'calculator' ? punte.legatura() : null, telefoane: releu?.dispozitive() ?? null, android: t ? { viu: t.viu === true, model: t.model ?? '' } : null, pc: { disponibil: process.platform === 'win32' } };
 };
@@ -96,7 +98,7 @@ if (!process.env.JARVIS_FARA_CEASURI) {
   if (setari().local.pornesteVoce) pornesteVocea().then((r) => { if (r.pornit) console.log('Vocea locală pornită de Jarvis.'); }).catch((e) => console.error(e));
 }
 function setariNoi(o, dePe) {
-  const inainte = setari(), s = schimbaSetari(o, dePe); uitaStareaLocala();
+  const inainte = setari(), s = schimbaSetari(o, dePe); uitaStareaLocala(); voce.uita();
   if (s.local.pornesteVoce && s.local.pornesteVoce !== inainte.local.pornesteVoce && !process.env.JARVIS_FARA_CEASURI) pornesteVocea().catch((e) => console.error(e));
   if (s.mod !== inainte.mod) ruleazaCoada();
   return s;
@@ -107,7 +109,17 @@ function setariNoi(o, dePe) {
 const cheieUnelte = randomBytes(24).toString('hex');
 const eUnelte = (req) => { const a = Buffer.from(String(req.headers['x-jarvis-unelte'] ?? '')), b = Buffer.from(cheieUnelte); return a.length === b.length && timingSafeEqual(a, b); };
 // Nodul „Telefon” din pagina Agenți: apare după ce aplicația Android s-a legat măcar o dată.
-const grafCuTelefon = () => ({ ...grafAgenti(), telefon: telefon.stare() });
+const grafCuTelefon = () => ({ ...grafAgenti(), telefon: telefon.stare(), vorbire: vorbire.pentruGraf() });
+// Vocea lui Jarvis pentru telefon: sunetul unei fraze pleacă prin releu în bucăți de text (base64), cât încap într-un plic.
+const BUCATA_VOCE = 60_000;
+async function voceInBucati(c, emite) {
+  let r; try { r = await voce.rosteste({ text: c.text, limba: c.limba, voce: c.nume || undefined }); } catch (e) { return emite({ tip: 'eroare', mesaj: String(e.message).slice(0, 300) }); }
+  const din = Math.max(1, Math.ceil(r.audio.length / BUCATA_VOCE));
+  for (let i = 0; i < din; i++) emite({ tip: 'voce', parte: i, din, sunet: r.tip, voce: r.voce, motor: r.motor, limba: r.limba, ms: r.ms, cache: r.cache, date: r.audio.subarray(i * BUCATA_VOCE, (i + 1) * BUCATA_VOCE).toString('base64') });
+}
+const dinText = (t) => { try { const o = JSON.parse(String(t).slice(0, 4000)); return o && typeof o === 'object' ? o : null; } catch { return null; } };
+// Ce a învățat despre vorbire: citire, ștergere (o corectură, un cuvânt sau tot) și o corectură scrisă de mână.
+function paginaVorbire({ sterge, adauga }) { if (sterge) vorbire.sterge(sterge); if (adauga) vorbire.adauga(adauga); semnaleaza({ tip: 'vorbire' }); return vorbire.pentruPagina(); }
 // Rezumatul săptămânal al telefonului, în bucăți. Când e întreg, pagina Raport deschisă pe orice ecran se reîncarcă.
 function bucataRaport(c) { const r = R.primesteBucata(c); if (r.complet) semnaleaza({ tip: 'raport-telefon', raport: r.raport ?? null }); }
 const fisierReleu = [join(PRIVAT, 'releu.json'), join(AICI, 'releu.json')].find(existsSync);
@@ -120,7 +132,9 @@ const releu = fisierReleu ? creeazaReleu({ dosar: PRIVAT, ...JSON.parse(readFile
   if (c.tip === 'istoric') return emite({ tip: 'istoric', lista: istoric(c.inainte) });
   if (c.tip === 'autonom') return void puneAutonom(c.v);
   // Setările care țin de felul în care lucrează Jarvis se pot schimba și de aici; adresele și comenzile de pe calculator, nu.
-  if (c.tip === 'setari') { if (c.pune) { try { setariNoi(c.pune, 'telefon'); } catch (e) { return emite({ tip: 'eroare', mesaj: String(e.message).slice(0, 300) }); } } return emite(await paginaSetari('telefon')); }
+  if (c.tip === 'voce') return voceInBucati(c, emite);
+  if (c.tip === 'vorbire') { try { return emite(c.sterge || c.adauga ? paginaVorbire({ sterge: c.sterge ? dinText(c.sterge) : null, adauga: c.adauga ? dinText(c.adauga) : null }) : vorbire.pentruPagina()); } catch (e) { return emite({ tip: 'eroare', mesaj: String(e.message).slice(0, 300) }); } }
+  if (c.tip === 'setari') { if (typeof c.pune === 'string') c.pune = dinText(c.pune); if (c.pune) { try { setariNoi(c.pune, 'telefon'); } catch (e) { return emite({ tip: 'eroare', mesaj: String(e.message).slice(0, 300) }); } } return emite(await paginaSetari('telefon')); }
   if (c.tip === 'memorie') return emite({ tip: 'memorie', linii: liniiMemorie().slice(-200) });
   if (c.tip === 'proiecte') return emite(proiecte() ?? { tip: 'proiecte', clienti: [], laTine: [] });
   if (c.tip === 'conversatii') return emite(listaConversatii(c.cautare));
@@ -172,6 +186,9 @@ const COMENZI = {
   '/api/coada/sterge': async (b, res) => { scoateDinCoada(String(b.id ?? '')); json(res, 200, await paginaSetari()); },
   // Vocea fără internet: pagina trimite înregistrarea sau textul, iar serverele locale de voce fac restul. Nimic nu pleacă de pe calculator.
   '/api/voce/tts': async (b, res) => { const wav = await rosteste(String(b.text ?? '')); res.writeHead(200, { 'content-type': 'audio/wav', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(wav); },
+  // Vocea lui Jarvis (voce.mjs): alege vocea după limba textului, cu rezervă; antetele spun ce voce a vorbit și cât a durat.
+  '/api/voce/spune': async (b, res) => { const r = await voce.rosteste({ text: b.text, limba: b.limba, voce: b.nume || b.voce || undefined }); res.writeHead(200, { 'content-type': r.tip, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-voce': r.voce, 'x-motor': r.motor, 'x-limba': r.limba, 'x-ms': String(r.ms), 'x-cache': r.cache ? '1' : '0' }); res.end(r.audio); },
+  '/api/vorbire': async (b, res) => json(res, 200, b.sterge || b.adauga ? paginaVorbire(b) : vorbire.pentruPagina()),
   '/api/folder': async (_, res) => json(res, 200, { folder: await ps("Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d = New-Object Windows.Forms.FolderBrowserDialog; $d.Description = 'Alege folderul de lucru pentru Jarvis'; if ($d.ShowDialog($f) -eq 'OK') { $d.SelectedPath }", '', 300_000) }),
   '/api/motor/instaleaza': async (b, res) => { const emite = flux(res); try { await instaleaza(b.motor, emite); emite({ tip: 'gata' }); } catch (e) { console.error(e); emite({ tip: 'eroare', mesaj: e.message }); } res.end(); },
   '/api/motor/conecteaza': async (_, res) => { await conecteazaChatGPT(); json(res, 200, await configPublica()); },
@@ -214,7 +231,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === 'POST' && req.headers['x-jarvis'] === '1' && cale === '/api/voce/stt') {
       const bucati = []; let marime = 0; for await (const b of req) { marime += b.length; if (marime > 12 * 1048576) throw new Error('Înregistrarea e prea lungă.'); bucati.push(b); }
-      return json(res, 200, await recunoaste(Buffer.concat(bucati), String(req.headers['content-type'] ?? 'application/octet-stream').slice(0, 80)));
+      return json(res, 200, await recunoaste(Buffer.concat(bucati), String(req.headers['content-type'] ?? 'application/octet-stream').slice(0, 80), { hotwords: vorbire.hotwords() }));
     }
     if (req.method === 'POST' && req.headers['x-jarvis'] === '1' && Object.hasOwn(COMENZI, cale)) return await COMENZI[cale](await corp(req), res, req);
     res.writeHead(404).end();

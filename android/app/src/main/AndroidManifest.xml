@@ -92,5 +92,7 @@
         </service>
 
         <receiver android:name=".control.ReceptorAcord" android:exported="false" />
+        <!-- Butoanele Da / Nu ale notificărilor de acord cerute de calculator. Doar aplicația îi poate trimite ceva. -->
+        <receiver android:name=".control.ReceptorAcordPc" android:exported="false" />
     </application>
 </manifest>
