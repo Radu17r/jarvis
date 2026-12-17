@@ -156,8 +156,8 @@ test('legătura din rețeaua de acasă: oprită din start; pornită, dă doar pr
   assert.equal(P.adresaLocala({ a: [{ family: 'IPv4', internal: true, address: '127.0.0.1' }], b: [{ family: 'IPv4', internal: false, address: '8.8.8.8' }, { family: 'IPv6', internal: false, address: 'fe80::1' }, { family: 'IPv4', internal: false, address: '192.168.1.20' }] }), '192.168.1.20', 'doar o adresă din rețeaua locală');
   assert.equal(P.adresaLocala({ b: [{ family: 'IPv4', internal: false, address: '8.8.8.8' }] }), null);
   // O rețea cu adrese care nu sunt private (un router de acasă pus neobișnuit, dar la fel arată și una publică): nimic fără al doilea acord.
-  const neobisnuita = { b: [{ family: 'IPv4', internal: false, address: '192.128.1.7', netmask: '255.255.255.0' }] };
-  assert.equal(P.adresaLocala(neobisnuita), null, 'fără acordul anume, pe o rețea fără adrese private nu ascultă'); assert.equal(P.adresaLocala(neobisnuita, { siNeprivata: true }), '192.128.1.7');
+  const neobisnuita = { b: [{ family: 'IPv4', internal: false, address: '198.51.100.7', netmask: '255.255.255.0' }] };
+  assert.equal(P.adresaLocala(neobisnuita), null, 'fără acordul anume, pe o rețea fără adrese private nu ascultă'); assert.equal(P.adresaLocala(neobisnuita, { siNeprivata: true }), '198.51.100.7');
   assert.deepEqual(P.reteaLocala(neobisnuita), { are: true, privata: false }); assert.deepEqual(P.reteaLocala({ b: [{ family: 'IPv4', internal: false, address: '10.0.0.5', netmask: '255.0.0.0' }] }), { are: true, privata: true }); assert.deepEqual(P.reteaLocala({}), { are: false, privata: false });
   for (const a of ['172.15.0.1', '172.32.0.1', '192.169.1.1', '11.0.0.1', '100.64.0.1']) assert.equal(P.adresaLocala({ b: [{ family: 'IPv4', internal: false, address: a, netmask: '255.255.255.0' }] }), null, a + ' nu e adresă privată');
   for (const a of ['10.1.2.3', '172.16.0.1', '172.31.255.1', '192.168.0.9']) assert.equal(P.adresaLocala({ b: [{ family: 'IPv4', internal: false, address: a, netmask: '255.255.255.0' }] }), a);
