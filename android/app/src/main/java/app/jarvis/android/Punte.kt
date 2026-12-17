@@ -9,6 +9,7 @@ import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import app.jarvis.android.control.AcordNotificare
 import app.jarvis.android.control.Executor
 import app.jarvis.android.control.Intentii
 import app.jarvis.android.control.ServiciuAccesibilitate
@@ -28,6 +29,8 @@ import org.json.JSONObject
 class Punte(private val act: MainActivity, private val web: WebView, private val origine: String, private val scop: CoroutineScope) : WebViewCompat.WebMessageListener {
     private val principal = Handler(Looper.getMainLooper())
     private var raspuns: JavaScriptReplyProxy? = null
+    private var seIncarca = false
+    private val ctx = act.applicationContext
     val voce = Voce(act) { eveniment(it) }
 
     fun instaleaza(): Boolean {
@@ -36,12 +39,20 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
         WebViewCompat.addWebMessageListener(web, "__jarvisNativ", setOf(origine), this)
         WebViewCompat.addDocumentStartJavaScript(web, script, setOf(origine))
         voce.porneste()
-        ServiciuLucru.laOprire = { eveniment(JSONObject().put("ev", "treaz").put("v", false)) }
+        ServiciuLucru.laOprire = { treaz(false) }
+        // Răspunsurile date în notificările de acord pleacă doar către o pagină încărcată; altfel așteaptă.
+        AcordNotificare.catrePagina = { o -> val r = raspuns; if (r == null || seIncarca) false else try { r.postMessage(o.toString()); true } catch (_: Exception) { false } }
         return true
     }
 
     /** Trimite paginii un eveniment. Se poate chema de pe orice fir. */
     fun eveniment(o: JSONObject) { principal.post { try { raspuns?.postMessage(o.toString()) } catch (_: Exception) {} } }
+
+    /** Pagina rămâne trează (sau poate adormi din nou) cât aplicația e în spate. */
+    private fun treaz(v: Boolean) {
+        principal.post { (web as? PaginaWeb)?.tineTreaza(v) }
+        eveniment(JSONObject().put("ev", "treaz").put("v", v))
+    }
 
     private fun raspunde(id: Int, date: Any?) { if (id > 0) eveniment(JSONObject().put("r", id).put("ok", true).put("date", date ?: JSONObject.NULL)) }
     private fun refuza(id: Int, mesaj: String) { if (id > 0) eveniment(JSONObject().put("r", id).put("ok", false).put("eroare", mesaj)) }
@@ -49,11 +60,12 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
     override fun onPostMessage(view: WebView, message: WebMessageCompat, sourceOrigin: Uri, isMainFrame: Boolean, replyProxy: JavaScriptReplyProxy) {
         if (!isMainFrame || sourceOrigin.toString().trimEnd('/') != origine) return
         val m = try { JSONObject(message.data ?: return) } catch (_: Exception) { return }
-        raspuns = replyProxy
+        raspuns = replyProxy; seIncarca = false
+        AcordNotificare.livreaza(ctx)
         val id = m.optInt("id", 0)
         val d = m.optJSONObject("date") ?: JSONObject()
         when (m.optString("tip")) {
-            "gata" -> { voce.anuntaVoci(); if (ServiciuLucru.activ) eveniment(JSONObject().put("ev", "treaz").put("v", true)) }
+            "gata" -> { voce.anuntaVoci(); if (ServiciuLucru.activ) treaz(true) }
             "stare-pagina" -> act.starePagina(d.optString("stare"))
             "tts-spune" -> voce.spune(d.optInt("id"), d.optString("text"), d.optDouble("viteza", 1.0).toFloat())
             "tts-taci" -> voce.taci()
@@ -62,10 +74,20 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
             "asr-anuleaza" -> voce.anuleaza(d.optInt("id"))
             "coada-trimisa" -> act.coadaTrimisa(d.optString("id"))
             "info" -> raspunde(id, info())
+            "acord-arata" -> acordArata(id, d)
+            "acord-inchide" -> { AcordNotificare.inchide(ctx, d.optString("id")); raspunde(id, null) }
+            "acord-inchide-tot" -> { AcordNotificare.inchideTot(ctx); raspunde(id, null) }
+            "lucru" -> {
+                // Jarvis lucrează pe calculator și poate cere acordul oricând: pagina rămâne trează și cu altă aplicație în față.
+                val lucreaza = d.optBoolean("activ")
+                ServiciuLucru.lucruPc(ctx, lucreaza)
+                if (lucreaza) treaz(true)
+                raspunde(id, null)
+            }
             "actiune" -> scop.launch {
                 // Cererea vine de la Jarvis de pe calculator: aplicația rămâne trează cât ține lucrul, și când altă aplicație e în față.
                 ServiciuLucru.atinge(act.applicationContext)
-                eveniment(JSONObject().put("ev", "treaz").put("v", true))
+                treaz(true)
                 raspunde(id, Executor.executa(d, "calculator"))
             }
             "raport" -> raspunde(id, JSONObject().put("raport", Colector.ultimul(act) ?: JSONObject.NULL).put("trimis", Colector.eTrimis(act)))
@@ -81,6 +103,17 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
         }
     }
 
+    /** O pagină nouă începe să se încarce: până spune „gata”, evenimentele nu au cui să fie trimise. */
+    fun paginaIncepe() { seIncarca = true }
+
+    private fun acordArata(id: Int, d: JSONObject) {
+        val arata = { AcordNotificare.arata(ctx, d.optString("id"), d.optString("titlu"), d.optString("detalii")) }
+        val r = arata()
+        // Fără permisiunea de notificări: se cere o singură dată, cu aplicația în față, și răspunsul ține cont de ce alegi.
+        if (r.optString("motiv") == "fara-permisiune" && act.cereNotificari { raspunde(id, arata()) }) return
+        raspunde(id, r)
+    }
+
     private fun info(): JSONObject = JSONObject()
         .put("versiune", BuildConfig.VERSION_NAME)
         .put("telefon", Intentii.info(act))
@@ -90,6 +123,23 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
             .put("utilizare", Colector.areAccesUtilizare(act)))
         .put("model", ModelLocal.stareJson(act))
         .put("offline", act.eOffline())
+        .put("acorduri", AcordNotificare.permise(ctx))
 
-    fun inchide() { voce.inchide(); ServiciuLucru.laOprire = null; raspuns = null }
+    fun inchide() { (web as? PaginaWeb)?.tineTreaza(false); voce.inchide(); ServiciuLucru.laOprire = null; AcordNotificare.catrePagina = null; raspuns = null }
+}
+
+/**
+ * Pagina Jarvis. Cât Jarvis lucrează și aplicația e în spate, WebView-ul trebuie să creadă că e încă pe ecran:
+ * altfel, după câteva secunde, ceasurile paginii mai bat doar o dată pe minut și cererile ajung cu întârziere.
+ */
+class PaginaWeb(c: android.content.Context) : WebView(c) {
+    private var treaza = false
+
+    fun tineTreaza(v: Boolean) {
+        if (treaza == v) return
+        treaza = v
+        super.onWindowVisibilityChanged(if (v) VISIBLE else windowVisibility)
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(if (treaza) VISIBLE else visibility) }
 }

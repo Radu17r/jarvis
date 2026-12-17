@@ -55,6 +55,8 @@ Setări, **Aplicații**, cele trei puncte, **Acces special**, **Acces la datele 
 
 Notificări, telefon, SMS, fotografii și video se cer cu un dialog obișnuit, la butonul lor din listă.
 
+Cu notificările permise, cererile de acord din conversație (când Jarvis vrea să facă ceva pe calculator și are nevoie de un da) apar și ca notificare cu butoanele **Da** și **Nu**, și când ești în altă aplicație. **Da** merge doar cu telefonul deblocat. Cât o astfel de cerere așteaptă, Jarvis nu atinge ecranul telefonului.
+
 Ca Jarvis să nu fie oprit când lucrează în alte aplicații: Setări, Aplicații, Jarvis, **Baterie**, alege **Nerestricționat**.
 
 ## 5. Spune-i ce să facă în locul tău

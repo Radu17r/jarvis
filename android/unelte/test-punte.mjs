@@ -18,7 +18,7 @@ const ultimul = (tip) => trimise.filter((m) => m.tip === tip).at(-1);
 const asteapta = () => new Promise((r) => setTimeout(r, 20));
 
 assert.equal(ultimul('gata').tip, 'gata');
-assert.equal(window.JarvisAndroid.versiune, 1);
+assert.equal(window.JarvisAndroid.versiune, 2);
 
 // cereri și răspunsuri
 const p = window.JarvisAndroid.cere('actiune', { actiune: 'ecran.citeste' });
@@ -26,6 +26,16 @@ const c = ultimul('actiune'); assert.deepEqual(c.date, { actiune: 'ecran.citeste
 dinNativ({ r: c.id, ok: true, date: { ok: true } }); assert.deepEqual(await p, { ok: true });
 const q = window.JarvisAndroid.cere('ceva'); dinNativ({ r: ultimul('ceva').id, ok: false, eroare: 'nu' }); await assert.rejects(q, /nu/);
 const primite = []; const opreste = window.JarvisAndroid.laEveniment((m) => primite.push(m.ev)); dinNativ({ ev: 'x' }); opreste(); dinNativ({ ev: 'y' }); assert.deepEqual(primite, ['x']);
+
+// cererile de acord de pe calculator, ca notificări pe telefon: cererea pleacă întreagă, răspunsul din notificare ajunge la pagină
+const pa = window.JarvisAndroid.cere('acord-arata', { id: 'c-1', titlu: 'Îmi dai voie?', detalii: 'dir' });
+const ca = ultimul('acord-arata'); assert.deepEqual(ca.date, { id: 'c-1', titlu: 'Îmi dai voie?', detalii: 'dir' });
+dinNativ({ r: ca.id, ok: true, date: { arata: true } }); assert.deepEqual(await pa, { arata: true });
+const pi = window.JarvisAndroid.cere('acord-inchide-tot'); assert.equal(ultimul('acord-inchide-tot').date, null);
+dinNativ({ r: ultimul('acord-inchide-tot').id, ok: true, date: null }); assert.equal(await pi, null);
+const acorduri = []; const stop = window.JarvisAndroid.laEveniment((m) => { if (m.ev === 'acord-raspuns') acorduri.push(m); });
+dinNativ({ ev: 'acord-raspuns', id: 'c-1', da: true }); dinNativ({ ev: 'acord-raspuns', id: 'c-2', da: false }); stop();
+assert.deepEqual(acorduri, [{ ev: 'acord-raspuns', id: 'c-1', da: true }, { ev: 'acord-raspuns', id: 'c-2', da: false }]);
 
 // starea legăturii, din răspunsurile releului
 const rasp = (status, j) => ({ status, clone: () => ({ json: async () => j }) });
