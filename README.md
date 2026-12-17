@@ -15,6 +15,9 @@ Asistent personal pentru Windows, cu voce, scris și telefon. Vorbești cu un si
 - Când abonamentul Claude e plin, trece singur pe creditul API și spune până când; îi poți spune și cu vorba din ce să plătească („folosește creditul”, „treci pe abonament”). Sub fiecare răspuns vezi modelul, portofelul și costul.
 - Caută pe internet când are nevoie, și în conversația obișnuită.
 - Setări pe toate ecranele: limba (română, engleză), tema (întunecat, luminos), vocea, unde rulează (Automat, Internet, Local), din ce se plătește (Automat, Credit API, Abonament), aplicații blocate, memorie, notificări.
+- Inelul sferei arată starea (ascultă, gândește, vorbește, așteaptă acordul, eroare, fără internet), cu sunete scurte la trezire, la final, la acord și la eroare.
+- Panou de costuri: pe zi, pe agent, pe model, pe portofel și pe proiect, cu estimarea lunii.
+- „Nu deranja”: pornit de mână, după un program zilnic sau cât ține o filmare din calendar (adresa iCal sau un fișier .ics); fără sunete, notificări și voce, în afară de acordurile urgente.
 
 ## Instalare rapidă (din sursă)
 

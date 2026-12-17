@@ -16,7 +16,7 @@ import * as R from './raport.mjs';
 import { creeazaReleu } from './releu-pc.mjs';
 import { coada, iaCoada, online, scoateDinCoada, urmaresteNet, verificaNet } from './retea.mjs';
 import { setari } from './setari.mjs';
-import { COMENZI_MICI, dePeTelefon } from './mici-server.mjs';
+import { COMENZI_MICI, dePeTelefon, pornesteMici } from './mici-server.mjs';
 import { MEMORIE } from './unelte.mjs';
 import { detaliiAgent, grafAgenti } from './graf.mjs';
 import { acord, actiuneRaport, anunta, istoric, mesajVechi, opresteTot, pasTelefon, puneAgent, puneAutonom, schimbaSetari, semnaleaza, sesiune, stareTelefon, telefon, trimite, urmareste } from './sesiune.mjs';
@@ -25,7 +25,7 @@ const AICI = dirname(fileURLToPath(import.meta.url)), PACHET = JSON.parse(readFi
 const TIPURI = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
 const WEB = new Set(['index.html', 'app.mjs', 'android.mjs', 'raport.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs',
   // Funcțiile mici (inelul, sunetele, costurile, „nu deranja”, copia de siguranță, fișierele trase în chat).
-  'mici.mjs', 'inel.mjs', 'mici.css', 'panou-costuri.mjs', 'sunete.mjs', 'texte-mici.mjs', 'setari-mici.mjs',
+  'mici.mjs', 'inel.mjs', 'mici.css', 'panou-costuri.mjs', 'sunete.mjs', 'texte-mici.mjs', 'setari-mici.mjs', 'nu-deranja.mjs',
   // Cuvântul de trezire: detectorul, rularea lui și modelele, toate de pe acest calculator.
   'trezire.mjs', 'trezire-nucleu.mjs', 'trezire-lucrator.mjs', 'trezire-sunet.mjs', ...['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm', 'melspectrogram.onnx', 'embedding_model.onnx', 'hey_jarvis_v0.1.onnx'].map((f) => 'trezire/' + f)]);
 // 'wasm-unsafe-eval' lasă doar rularea modelelor de trezire (WebAssembly din fișierele proprii), nu și eval.
@@ -59,6 +59,7 @@ const stareCompleta = async () => ({ versiune: VERSIUNE, proprii: { proiecte: !!
 
 /* ---------- Setările, internetul și coada ---------- */
 leagaAnunturile((t) => anunta(t));
+pornesteMici({ semnaleaza }); // „nu deranja” după program și calendar
 // Ce arată ecranul Setări. Telefonul primește aceleași date, fără căile de pe calculator.
 const paginaSetari = async (dePe = 'calculator') => {
   const c = config(), s = setari(), st = await stare(), t = telefon.stare();

@@ -56,8 +56,8 @@ test('textele funcțiilor mici: aceleași chei în română și engleză, niciun
 });
 test('Setări › Notificări: rândurile pentru sunete apar sub notificări', async () => {
   const { PARTI_MICI } = await import('../web/setari-mici.mjs'), randuri = [];
-  const u = { h: (...a) => a, rand: (titlu) => (randuri.push(titlu), titlu), comutator: () => null, glisor: () => null, buton: () => null, pune: () => {} };
-  PARTI_MICI.notificari(setari(), u); assert.ok(randuri.includes(TEXTE.ro['m.sunete']) && randuri.includes(TEXTE.ro['m.sunete.volum']));
+  const u = { h: (...a) => a, rand: (titlu) => (randuri.push(titlu), titlu), comutator: () => null, glisor: () => null, buton: () => null, semn: () => null, campText: () => null, doarPC: (x) => x, pePC: true, pune: () => {} };
+  PARTI_MICI.notificari(setari(), u); assert.ok(randuri.includes(TEXTE.ro['m.sunete']) && randuri.includes(TEXTE.ro['m.sunete.volum'])); assert.ok(randuri.includes(TEXTE.ro['m.nd.manual']) && randuri.includes(TEXTE.ro['m.nd.sursa']));
   assert.match(sursa('setari.mjs'), /\.\.\.PARTI_MICI\.notificari\(s, u\)/); assert.match(sursa('app.mjs'), /mici\.trezit\(\)/); assert.match(sursa('app.mjs'), /mici\.eveniment\(e\)/);
 });
 
@@ -89,12 +89,60 @@ test('costuri: pe zi, pe agent, pe model, pe portofel și pe proiect; doar credi
   assert.ok(c.peModel.some((x) => x.cheie === 'Local (gemma)'));
   assert.deepEqual(c.peProiect.map((x) => [x.cheie, x.cereri, x.cost]), [['nunta', 2, 0.75]]);
 });
-test('costuri: ajung la pagină pe calculator și pe telefon, iar panoul folosește doar culorile temei', () => {
+test('costuri: ajung la pagină pe calculator și pe telefon, iar panoul folosește doar culorile temei', async () => {
   const srv = readFileSync(join(AICI, 'server.mjs'), 'utf8'); assert.match(srv, /COMENZI_MICI/); assert.match(srv, /await dePeTelefon\(c, emite\)/);
-  assert.match(sursa('legatura-telefon.mjs'), /async costuri\(\)/); assert.match(sursa('index.html'), /href="mici\.css"/);
+  // Releul lasă să treacă de pe telefon doar cererile din contract: fiecare cerere a funcțiilor mici trebuie să fie acolo.
+  const { CERERI_TELEFON_MICI } = await import('../setari-mici.mjs'); assert.match(readFileSync(join(AICI, 'releu-pc.mjs'), 'utf8'), /\}, CERERI_TELEFON_MICI\)/);
+  for (const [, tip] of readFileSync(join(AICI, 'mici-server.mjs'), 'utf8').matchAll(/c\.tip === '([\w-]+)'/g)) assert.ok(tip in CERERI_TELEFON_MICI, tip + ' nu trece de releu');
+  assert.match(sursa('legatura-telefon.mjs'), /async mici\(tip, date\)/); assert.match(sursa('index.html'), /href="mici\.css"/);
   assert.deepEqual(sursa('mici.css').match(/#[0-9a-f]{3,8}\b/gi) ?? [], [], 'nicio culoare scrisă direct');
-  for (const f of ['mici.css', 'panou-costuri.mjs']) { assert.ok(srv.includes(`'${f}'`), f + ' nu e servit'); assert.ok(sursa('sw.js').includes(`'${f}'`), f + ' lipsește din sw.js'); }
-  const constr = readFileSync(join(AICI, '..', 'construire', 'construieste.mjs'), 'utf8'); for (const f of ['costuri.mjs', 'mici-server.mjs', 'setari-mici.mjs']) assert.ok(constr.includes(`'${f}'`), f);
+  for (const f of ['mici.mjs', 'inel.mjs', 'mici.css', 'panou-costuri.mjs', 'sunete.mjs', 'texte-mici.mjs', 'setari-mici.mjs', 'nu-deranja.mjs']) { assert.ok(srv.includes(`'${f}'`), f + ' nu e servit'); assert.ok(sursa('sw.js').includes(`'${f}'`), f + ' lipsește din sw.js'); }
+  const constr = readFileSync(join(AICI, '..', 'construire', 'construieste.mjs'), 'utf8'); for (const f of ['costuri.mjs', 'mici-server.mjs', 'setari-mici.mjs', 'liniste.mjs', 'nu-deranja.mjs', 'texte-mici.mjs']) assert.ok(constr.includes(`'${f}'`), f);
+});
+
+/* ---------- „Nu deranja” ---------- */
+const L = await import('../liniste.mjs'), nd = await import('../web/nu-deranja.mjs');
+const ICS = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'DTSTART:20261218T080000Z', 'DTEND:20261218T120000Z', 'SUMMARY:Filmare nuntă\\, Cluj', 'END:VEVENT',
+  'BEGIN:VEVENT', 'DTSTART;TZID=Europe/Bucharest:20261218T150000', 'DTEND;TZID=Europe/Bucharest:20261218T160000', 'SUMMARY:Ședință cu clientul', 'CATEGORIES:Shoot', 'END:VEVENT',
+  'BEGIN:VEVENT', 'DTSTART;VALUE=DATE:20261220', 'SUMMARY:Zi liberă cu un titlu foarte', '  lung pe două rânduri', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+test('nu deranja: programul merge și peste miezul nopții; setările se verifică', () => {
+  const la = (o, m = 0) => new Date(2026, 11, 17, o, m);
+  assert.equal(L.inProgram('22:00', '07:00', la(23)), true); assert.equal(L.inProgram('22:00', '07:00', la(6, 59)), true); assert.equal(L.inProgram('22:00', '07:00', la(7)), false); assert.equal(L.inProgram('22:00', '07:00', la(12)), false);
+  assert.equal(L.inProgram('09:00', '17:30', la(17, 29)), true); assert.equal(L.inProgram('09:00', '09:00', la(9)), false);
+  assert.equal(puneSetari({ nuDeranja: { de: '9:05', program: true } }).nuDeranja.de, '09:05');
+  assert.equal(verificaSetari({ nuDeranja: { manual: true } }, { dePe: 'telefon' }).nuDeranja.manual, true, 'de pe telefon se poate porni');
+  for (const rau of [{ nuDeranja: { de: '25:00' } }, { nuDeranja: { pana: 'mâine' } }, { nuDeranja: { manual: 'da' } }, { nuDeranja: { calendar: 'https://x' } }, { nuDeranja: { sursa: 1 } }]) assert.throws(() => puneSetari(rau), Error, JSON.stringify(rau));
+  puneSetari({ nuDeranja: { program: false, manual: false } });
+});
+test('nu deranja: calendarul .ics se citește (rânduri împărțite, ore UTC și locale, toată ziua), iar filmarea se recunoaște după cuvinte', () => {
+  const ev = L.citesteIcs(ICS); assert.equal(ev.length, 3);
+  assert.equal(ev[0].titlu, 'Filmare nuntă, Cluj'); assert.equal(ev[0].de, Date.UTC(2026, 11, 18, 8)); assert.equal(ev[1].de, new Date(2026, 11, 18, 15).getTime());
+  assert.equal(ev[2].titlu, 'Zi liberă cu un titlu foarte lung pe două rânduri'); assert.equal(ev[2].pana - ev[2].de, 864e5);
+  assert.equal(L.filmareAcum(ev, undefined, Date.UTC(2026, 11, 18, 9))?.titlu, 'Filmare nuntă, Cluj');
+  assert.equal(L.filmareAcum(ev, undefined, new Date(2026, 11, 18, 15, 30).getTime())?.titlu, 'Ședință cu clientul', 'categoria Shoot');
+  assert.equal(L.filmareAcum(ev, undefined, new Date(2026, 11, 20, 12).getTime()), null, 'ziua liberă nu e filmare');
+  assert.equal(L.filmareAcum(ev, 'nunta', Date.UTC(2026, 11, 18, 9))?.titlu, 'Filmare nuntă, Cluj', 'fără diacritice merge la fel');
+});
+test('nu deranja: de mână, după program sau cât ține filmarea din calendar; calendarul se pune doar de pe calculator', async () => {
+  const { writeFileSync } = await import('node:fs'), f = join(D, 'test.ics'); writeFileSync(f, ICS);
+  const s = { manual: false, program: false, de: '22:00', pana: '07:00', calendar: true };
+  assert.equal(L.stareLiniste({ s, acum: new Date(2026, 11, 18, 15, 30) }).activ, false, 'fără calendar pus');
+  await assert.rejects(L.puneCalendar({ calendar: 'http://nesigur.ro/x.ics' })); await assert.rejects(L.puneCalendar({ calendar: 'C:\\nu-exista.ics' }));
+  const r = await L.puneCalendar({ calendar: f }); assert.equal(r.calendar, f); assert.equal(r.areCalendar, true);
+  const x = L.stareLiniste({ s, acum: new Date(2026, 11, 18, 15, 30) }); assert.deepEqual([x.activ, x.motiv, x.eveniment], [true, 'calendar', 'Ședință cu clientul']); assert.equal(x.calendar, undefined, 'pe telefon nu ajunge sursa');
+  assert.equal(L.stareLiniste({ s: { ...s, calendar: false }, acum: new Date(2026, 11, 18, 15, 30) }).activ, false);
+  assert.equal(L.stareLiniste({ s: { ...s, program: true }, acum: new Date(2026, 11, 18, 23) }).motiv, 'program');
+  assert.equal(L.stareLiniste({ s: { ...s, manual: true }, acum: new Date(2026, 11, 18, 12) }).motiv, 'manual');
+  assert.ok(!('nuDeranjaCalendar' in setari()) && !JSON.stringify(setari()).includes('test.ics'), 'sursa nu stă în setări');
+  await L.puneCalendar({ calendar: '' }); assert.equal(L.stareLiniste({ s }).areCalendar, false);
+});
+test('nu deranja în pagină: tace sunetele, notificările și vocea; acordul urgent trece', () => {
+  nd.primeste({ activ: false }, () => ({})); assert.equal(nd.poate(), true); assert.equal(nd.poateVorbi(), true);
+  nd.primeste({ activ: true, motiv: 'manual' }, () => ({})); assert.equal(nd.poate(), false); assert.equal(nd.poate(true), true); assert.equal(nd.poateVorbi(), false);
+  nd.marcheazaUrgent(); assert.equal(nd.poateVorbi(), true, 'vocea acordului urgent');
+  assert.equal(nd.motivText(), TEXTE.ro['m.nd.motiv.manual']); nd.primeste({ activ: false }, () => ({}));
+  const app = sursa('app.mjs'); assert.match(app, /if \(!mici\.poateVorbi\(\)\) return/); assert.match(app, /mici\.poateNotifica\(\) && globalThis\.Notification/);
+  assert.match(readFileSync(join(AICI, 'sesiune.mjs'), 'utf8'), /\.\.\.\(o\.urgent \? \{ urgent: true \} : \{\}\)/);
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

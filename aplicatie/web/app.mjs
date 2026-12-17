@@ -218,7 +218,7 @@ function aplica(e) {
     const text = e.raspuns ?? e.mesaj; incheie(t, text, e.tip === 'eroare', t.decizie && { ...t.decizie, cost: e.cost }); jos(); arataOcupat(); arataStarea(); mele.delete(e.id);
     if (a && a === tura) spune(text, a);
     // Fereastra e ascunsă: o notificare Windows spune că a terminat, dacă a fost cerută din Setări.
-    if (a && document.hidden && S.notificari?.sistem && globalThis.Notification?.permission === 'granted') { try { new Notification('Jarvis', { body: text.slice(0, 160), tag: 'jarvis-' + e.id }); } catch {} }
+    if (a && document.hidden && S.notificari?.sistem && mici.poateNotifica() && globalThis.Notification?.permission === 'granted') { try { new Notification('Jarvis', { body: text.slice(0, 160), tag: 'jarvis-' + e.id }); } catch {} }
   }
 }
 const pentruVoce = (t) => t.split(/\n\s*\n/)[0].replace(/```[\s\S]*?```/g, '').replace(/https?:\/\/\S+/g, 'link').replace(/[*_#`|>]/g, '').slice(0, 700);
@@ -313,6 +313,7 @@ function marcheazaVocea() { const b = $$('#voci button'), are = b.some((x) => x.
 speechSynthesis.addEventListener('voiceschanged', citesteVoci); citesteVoci();
 function taci() { speechSynthesis.cancel(); vl?.taci(); }
 function vorbeste(text, a) {
+  if (!mici.poateVorbi()) return pauza(300); // „nu deranja”: răspunsul rămâne scris
   if (vocea && ttsLocal()) return vl.spune(text, { viteza: S.voce.viteza, laStart: () => { if (a === tura) pune('vorbesc'); } }).catch(() => vorbesteBrowser(text, a));
   return vorbesteBrowser(text, a);
 }
@@ -513,5 +514,5 @@ if (PC) {
     if (android) { android.laConectare(); setInterval(() => android.laConectare(), 4 * 60_000); } // calculatorul socotește telefonul conectat 10 minute de la ultimul semn
   }
 }
-mici.porneste({ scena, setari: () => S, pePC: PC, leg: () => leg, local });
+mici.porneste({ scena, setari: () => S, pePC: PC, leg: () => leg, local, redeseneaza: () => setari.redeseneaza(), puneSetari: (x) => leg.setari(x).then((r) => aplicaSetari(r.setari), (e) => anunta(e.message)) });
 traieste();

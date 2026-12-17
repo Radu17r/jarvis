@@ -7,6 +7,8 @@ export const IMPLICITE_MICI = {
   nuDeranja: { manual: false, program: false, de: '22:00', pana: '07:00', calendar: true },
 };
 export const DE_PE_TELEFON_MICI = ['sunete', 'nuDeranja'];
+// Cererile funcțiilor mici pe care le poate face telefonul prin releu, cu câmpurile lor (releu-pc.mjs lasă să treacă doar ce e aici).
+export const CERERI_TELEFON_MICI = { costuri: {}, liniste: {} };
 
 const eObiect = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const bool = (v, nume) => { if (typeof v !== 'boolean') throw new Error(`„${nume}” poate fi doar pornit sau oprit.`); return v; };

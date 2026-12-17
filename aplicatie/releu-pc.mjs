@@ -3,6 +3,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as C from './web/cripto.mjs';
+import { CERERI_TELEFON_MICI } from './setari-mici.mjs';
 
 const VALABIL = 5 * 60_000, IMPERECHERE = 10 * 60_000, TTL = 10 * 60_000, CLAR_MAX = 180_000, TEXT_MAX = 40_000, PAUZE = [1, 2, 4, 8, 15, 30];
 const marime = (x) => Buffer.byteLength(JSON.stringify(x));
@@ -12,7 +13,7 @@ const SCURTE = Object.assign(Object.create(null), { stare: {}, stop: {}, sesiune
   // Raportul săptămânal: citirea lui, o acțiune din el (PC-ul cere mereu acordul) și rezumatul strâns de telefon, ca text JSON.
   raport: { id: 'string', vazut: 'boolean' }, raportActiune: { raport: 'string', id: 'string' }, 'telefon-raport': { id: 'string', parte: 'number', din: 'number', date: 'string' },
   // Aplicația Android: rezultatul unui pas cerut de Jarvis și starea telefonului, tot ca text JSON (android/INTEGRARE_PC.md).
-  'telefon-rezultat': { id: 'string', date: 'string' }, 'telefon-stare': { info: 'string' } });
+  'telefon-rezultat': { id: 'string', date: 'string' }, 'telefon-stare': { info: 'string' } }, CERERI_TELEFON_MICI); // și funcțiile mici
 export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, fetch: cerereHttp = globalThis.fetch, acum = Date.now }) {
   const baza = String(url).replace(/\/+$/, ''), fisier = join(dosar, 'telefoane.json'), vii = new Map();
   let oprit = false, date = { v: 1, telefoane: [], deSters: [] }, ceasSalvare = null, ceasSters = null;
