@@ -10,6 +10,7 @@ import { creeazaVoceJarvis } from './voce-jarvis.mjs';
 import { creeazaPaznic, eOprire } from './intrerupere.mjs';
 import { creeazaAcorduriTelefon, notificariWeb } from './acorduri-telefon.mjs';
 import * as mici from './mici.mjs';
+import './texte-flux.mjs';
 const PC = ['127.0.0.1', 'localhost'].includes(location.hostname), tactil = matchMedia('(pointer: coarse)').matches;
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const h = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text != null) e.textContent = text; return e; };
@@ -133,6 +134,7 @@ let leg = {
   trimite: (m) => local('/api/trimite', m), istoric: async (inainte) => (await local('/api/istoric', { inainte })).lista,
   agenti: () => local('/api/agenti'), agent: (id) => local('/api/agent', { id }), comutaAgent: (id, pornit) => local('/api/agent/comuta', { id, pornit }),
   punte: (ce, date) => local('/api/punte', { ce, date }),
+  flux: (ce, date) => local('/api/flux', { ce, date }),
   raport: (id, vazut) => local('/api/raport', { id, vazut }), raportActiune: (raport, id) => local('/api/raport/actiune', { raport, id }), raportAcum: () => local('/api/raport/acum', {}), raportSetari: (s) => local('/api/raport/setari', s),
   setari: (pune, alt) => local('/api/setari', { ...(pune ? { pune } : {}), ...(alt ?? {}) }), memorie: () => local('/api/memorie', {}),
   // Vocea lui Jarvis: sunetul unei fraze, cu vocea aleasă de calculator după limbă. Ce a învățat despre vorbire: citire și ștergere.
@@ -145,7 +147,7 @@ let leg = {
   },
 };
 // Pagina Agenți vorbește cu calculatorul prin legătura de acum (pe telefon ea se schimbă după pornire).
-const graf = creeazaGraf({ leg: { agenti: () => leg.agenti(), agent: (id) => leg.agent(id), comutaAgent: (id, p) => leg.comutaAgent(id, p) }, scena, anunta: null, laDiscutie: () => arataVederea(null), laRaport: () => arataVederea('raport'), laSetari: () => arataVederea('setari') });
+const graf = creeazaGraf({ leg: { agenti: () => leg.agenti(), agent: (id) => leg.agent(id), comutaAgent: (id, p) => leg.comutaAgent(id, p) }, scena, anunta: null, laDiscutie: () => arataVederea(null), laRaport: () => arataVederea('raport'), laSetari: () => arataVederea('setari'), laClaudeCode: () => deschideFluxul('cc') });
 function punctRaport(v) { $('#raport-punct').hidden = !v; $('#b-raport').setAttribute('aria-label', v ? T('b.raport.nou') : T('b.raport')); }
 const raport = creeazaRaport({ leg: { raport: (id, v) => leg.raport(id, v), raportActiune: (r, id) => leg.raportActiune(r, id), raportAcum: () => leg.raportAcum(), raportSetari: (s) => leg.raportSetari(s) }, pePC: PC, laDiscutie: () => arataVederea(null), laPunct: punctRaport, nativ: window.JarvisAndroid });
 let liber = false;
@@ -210,7 +212,7 @@ function arataOcupat() {
 let acorduriTel = null; // cardurile de acord ca notificări, doar pe telefon
 let android = null; // legătura cu aplicația Jarvis pentru Android; rămâne null în orice browser obișnuit
 function aplica(e) {
-  graf.eveniment(e); raport.eveniment(e); setari.eveniment(e); acorduriTel?.aplica(e); mici.eveniment(e);
+  graf.eveniment(e); raport.eveniment(e); setari.eveniment(e); acorduriTel?.aplica(e); mici.eveniment(e); foaieFlux?.eveniment(e);
   if (e.tip === 'setari') return aplicaSetari(e.setari);
   if (e.tip === 'retea') { if (stareJ) stareJ.online = e.online; puneRetea(); arataStarea(); if (e.online) recCazut = false; return; }
   if (android?.aplica(e)) return; // un pas cerut de Jarvis pe acest telefon: îl execută aplicația
@@ -251,6 +253,7 @@ function anunt(id, e, inainteDe = null) {
   const t = turaNoua(id, { text: '', la: e.la, anunt: true }, inainteDe); incheie(t, e.text);
   if (e.raport) { const b = h('button', 'legatura', T('raport.deschide')); b.type = 'button'; b.onclick = () => arataVederea('raport'); t.el.append(b); }
   if (e.panou === 'noapte' || e.panou === 'brief') { const b = h('button', 'legatura', e.panou === 'brief' ? T('n.deschide.brief') : T('n.deschide')); b.type = 'button'; b.onclick = () => deschideNoaptea(e.panou); t.el.append(b); }
+  if (e.panou === 'flux-cc') { const b = h('button', 'legatura', T('f.anunt.cc')); b.type = 'button'; b.onclick = () => deschideFluxul('cc'); t.el.append(b); }
 }
 function refa(s) {
   const ramase = [...turele.values()].filter((t) => t.netrimisa); turele.clear(); $('#ture').replaceChildren(); auzit = null; graf.sesiune(s);
@@ -543,6 +546,11 @@ const panouri = () => import('./panouri.mjs');
 // Noaptea: tura de noapte, briefingul și legătura cu Claude Code, în aceeași foaie ca proiectele.
 async function deschideNoaptea(la) { inchidePanourile(); (await import('./noaptea.mjs')).noaptea({ leg, pePC: PC, la, spune: (t) => { const a = ++tura; vorbeste(pentruVoce(t), a).then(() => a === tura && linisteste()); } }); }
 $('#b-noaptea').onclick = () => deschideNoaptea();
+// Rețetele, „Fă tu în Claude Code” și cronologia pe proiect: aceeași foaie, cu trei file.
+let foaieFlux = null;
+async function deschideFluxul(la) { inchidePanourile(); foaieFlux ??= await import('./flux.mjs'); foaieFlux.flux({ leg, pePC: PC, la }); }
+$('#b-retete').onclick = () => deschideFluxul('retete');
+$('#b-cronologie').onclick = () => deschideFluxul('cronologie');
 $('#b-proiecte').onclick = async () => { inchidePanourile(); (await panouri()).proiecte({ leg, pePC: PC, intreaba: (t) => { puneText(t); camp.focus(); } }); };
 $('#b-conversatii').onclick = async () => { inchidePanourile(); (await panouri()).conversatii({ leg, continua, pePC: PC, adu: () => local('/api/conversatii/adu', {}) }); };
 

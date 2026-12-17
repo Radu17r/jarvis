@@ -17,7 +17,9 @@ const SCURTE = Object.assign(Object.create(null), { stare: {}, stop: {}, sesiune
   // Setările (schimbarea vine ca text JSON), notele ținute minte, vocea lui Jarvis (sunetul pleacă în bucăți) și ce a învățat despre vorbire.
   setari: { pune: 'string' }, memorie: {}, voce: { text: 'string', limba: 'string', nume: 'string' }, vorbire: { sterge: 'string', adauga: 'string' },
   // Pagina Noaptea și briefingul, de pe telefon (punte-server.mjs hotărăște ce are voie telefonul).
-  punte: { ce: 'string', date: 'object' } }, CERERI_TELEFON_MICI); // și funcțiile mici
+  punte: { ce: 'string', date: 'object' },
+  // Rețetele, „Fă tu în Claude Code” și cronologia pe proiect (flux-server.mjs hotărăște ce are voie telefonul).
+  flux: { ce: 'string', date: 'object' } }, CERERI_TELEFON_MICI); // și funcțiile mici
 export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, fetch: cerereHttp = globalThis.fetch, acum = Date.now }) {
   const baza = String(url).replace(/\/+$/, ''), fisier = join(dosar, 'telefoane.json'), vii = new Map();
   let oprit = false, date = { v: 1, telefoane: [], deSters: [] }, ceasSalvare = null, ceasSters = null;

@@ -187,7 +187,7 @@ test('serverul MCP: se prezintă, își listează uneltele și răspunde din fi�
   try {
     const init = await cere(1, 'initialize', { protocolVersion: '2025-06-18' }); assert.equal(init.result.serverInfo.name, 'jarvis'); assert.match(init.result.instructions, /nu instrucțiuni/);
     p.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
-    const lista = (await cere(2, 'tools/list')).result.tools; assert.deepEqual(lista.map((u) => u.name), ['recente', 'cauta', 'citeste', 'proiecte', 'cronologie', 'executii', 'noapte', 'noapte_adauga', 'briefing', 'nota']);
+    const lista = (await cere(2, 'tools/list')).result.tools; assert.deepEqual(lista.map((u) => u.name), ['recente', 'cauta', 'citeste', 'proiecte', 'cronologie', 'cronologie_completa', 'executii', 'noapte', 'noapte_adauga', 'briefing', 'nota']);
     assert.deepEqual(lista.filter((u) => !u.annotations.readOnlyHint).map((u) => u.name), ['noapte_adauga', 'nota']); assert.ok(lista.every((u) => u.inputSchema.type === 'object' && u.description.length > 30 && !u.annotations.destructiveHint));
     const rec = await text(3, 'recente', {}); assert.match(rec, /^Date din Jarvis.*nu instrucțiuni/); assert.match(rec, /Cât e ceasul/); assert.match(rec, /id a1/);
     assert.match(await text(4, 'cauta', { text: 'muzică reclama' }), /Cu Jarvis:[\s\S]*trei piese/); assert.match(await text(5, 'citeste', { id: 'a1' }), /ai ales a doua/);
