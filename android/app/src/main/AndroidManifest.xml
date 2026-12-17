@@ -94,5 +94,10 @@
         <receiver android:name=".control.ReceptorAcord" android:exported="false" />
         <!-- Butoanele Da / Nu ale notificărilor de acord cerute de calculator. Doar aplicația îi poate trimite ceva. -->
         <receiver android:name=".control.ReceptorAcordPc" android:exported="false" />
+        <!-- Widgetul de pe ecranul principal: vorbit, ultimul răspuns, lucrările în curs și cererile de acord. -->
+        <receiver android:name=".control.WidgetJarvis" android:exported="false" android:label="@string/nume">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_jarvis" />
+        </receiver>
     </application>
 </manifest>

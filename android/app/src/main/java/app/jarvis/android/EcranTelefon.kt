@@ -103,6 +103,12 @@ class EcranTelefon : Activity() {
         col.addView(c)
 
         /* ---------- Restul ---------- */
+        col.addView(Ui.titlu(this, "Widgetul de pe ecranul principal"))
+        col.addView(Ui.text(this, "Butonul „Vorbește”, ultimul răspuns, lucrările în curs și cererile de acord, cu Da și Nu, fără să deschizi aplicația.", true))
+        col.addView(Ui.cuSpatiu(Ui.buton(this, if (app.jarvis.android.control.WidgetJarvis.ePus(this)) "Mai pune un widget" else "Pune widgetul pe ecranul principal") {
+            if (!app.jarvis.android.control.WidgetJarvis.cerePunerea(this)) android.widget.Toast.makeText(this, "Ține apăsat pe ecranul principal, alege Widgeturi, apoi Jarvis.", android.widget.Toast.LENGTH_LONG).show()
+        }, 6))
+
         col.addView(Ui.titlu(this, "Verificarea telefonului"))
         col.addView(Ui.buton(this, "Deschide verificarea") { startActivity(Intent(this, EcranVerificare::class.java)) })
 

@@ -38,9 +38,9 @@ test('releul lasă să treacă cererile tuturor ecranelor de pe telefon și nimi
   // Și serverul are un răspuns pentru fiecare.
   for (const c of ['punte', 'vorbire', 'setari', 'memorie']) assert.match(server, new RegExp(`c\\.tip === '${c}'`), c);
 });
-test('versiunea 1.6.0 pe calculator, 1.1.0 pe telefon', () => {
+test('versiunea 1.6.0 pe calculator, 1.2.0 pe telefon', () => {
   assert.equal(JSON.parse(citeste('package.json')).version, '1.6.0');
-  const gradle = citeste('..', 'android', 'app', 'build.gradle.kts'); assert.match(gradle, /versionName = "1\.1\.0"/); assert.match(gradle, /versionCode = 2\b/);
+  const gradle = citeste('..', 'android', 'app', 'build.gradle.kts'); assert.match(gradle, /versionName = "1\.2\.0"/); assert.match(gradle, /versionCode = 3\b/);
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok    ' + n); } catch (e) { rele++; console.log('  PICAT ' + n + '\n        ' + String(e.stack ?? e).split('\n').slice(0, 4).join('\n        ')); } }

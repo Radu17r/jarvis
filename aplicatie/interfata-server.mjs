@@ -10,7 +10,7 @@ import { lucrareProprie, pasPC, schimbaSetari, semnaleaza } from './sesiune.mjs'
 import { setari } from './setari.mjs';
 
 /** Fișierele paginilor HUD și paletă, pe lângă cele ale paginii principale. */
-export const WEB_INTERFATA = ['hud.html', 'hud.mjs', 'hud-nucleu.mjs', 'paleta.html', 'paleta.mjs', 'paleta-nucleu.mjs', 'legatura-mica.mjs', 'interfata.css', 'texte-interfata.mjs', 'interfata-butoane.mjs', 'setari-interfata.mjs'];
+export const WEB_INTERFATA = ['hud.html', 'hud.mjs', 'hud-nucleu.mjs', 'paleta.html', 'paleta.mjs', 'paleta-nucleu.mjs', 'legatura-mica.mjs', 'interfata.css', 'texte-interfata.mjs', 'interfata-butoane.mjs', 'setari-interfata.mjs', 'widget-telefon.mjs'];
 
 let I = null;
 /** @param d { stare, online, graf, versiune, port } de la server */

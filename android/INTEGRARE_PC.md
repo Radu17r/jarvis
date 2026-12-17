@@ -11,7 +11,7 @@ Fără ele, aplicația rămâne utilă (pagină, voce, mod offline, comenzi loca
 Pagina primește `window.JarvisAndroid` (din `android/app/src/main/assets/punte.js`, pus înaintea paginii, doar pe adresa ei și doar în fereastra principală):
 
 ```js
-JarvisAndroid.versiune            // 2 (de la aplicația 1.1.0; tipurile din §1.1 cer versiune >= 2)
+JarvisAndroid.versiune            // 3 (de la aplicația 1.2.0; tipurile din §1.1 cer versiune >= 2, cel din §1.2 versiune >= 3)
 await JarvisAndroid.cere(tip, date) // întoarce datele sau aruncă Error (cu .cod)
 JarvisAndroid.laEveniment(f)      // evenimente de la aplicație; întoarce funcția de oprire
 ```
@@ -53,6 +53,22 @@ Eveniment către pagină, la apăsarea unui buton: `{ ev:'acord-raspuns', id, da
 - `lucru` cu `activ:true`: Jarvis lucrează pe calculator și poate cere acordul oricând. Aplicația rămâne trează în spate (același serviciu și același eveniment `{ev:'treaz', v}` ca la lucrul pe telefon), ca pagina să primească cererea și să o arate ca notificare. Se retrimite la cel mult 15 minute (bine: la 4 minute); fără o chemare nouă, aplicația se eliberează singură. `activ:false` o eliberează pe loc, dacă nu o mai ține o acțiune pe telefon. Pornirea merge doar cu aplicația în față (regulă Android); odată pornită, se prelungește și din spate.
 - **Cât o cerere arătată cu `acord-arata` își așteaptă răspunsul, Jarvis nu atinge ecranul telefonului.** `ecran.apasa`, `ecran.apasa-lung`, `ecran.scrie`, `ecran.tasta`, `ecran.deruleaza`, `ecran.inapoi`, `ecran.recente`, `ecran.notificari`, `ecran.setari-rapide`, `notificare.raspunde` și `notificare.inchide` sunt refuzate cu codul `asteapta-acord`, ca Jarvis să nu își poată apăsa singur „Da” (nici în notificare, nici pe cardul din pagină). Regula ține și când notificarea nu a putut fi arătată. De aceea pagina trebuie să cheme `acord-inchide` de îndată ce cardul s-a rezolvat pe alt ecran; altfel acțiunile pe ecran rămân oprite până la 10 minute.
 - Notificările aplicației Jarvis nu apar în `notificari.citeste` și nu pot primi `notificare.raspunde` / `notificare.inchide`.
+- Pe un ceas legat de telefon (Galaxy Watch, Wear OS) notificarea apare cu aceleași două butoane, puse ca acțiuni de ceas. Regulile rămân cele de mai sus: **Nu** merge oricând, **Da** doar cu telefonul deblocat. Nu există o aplicație separată pentru ceas.
+
+### 1.2 Widgetul de pe ecranul principal (versiune 3)
+
+Widgetul arată butonul „Vorbește”, starea, ultimul răspuns, lucrările în curs și prima cerere de acord, cu **Da** și **Nu**. Pagina îi trimite ce să arate, gata scris în limba ei (`aplicatie/web/widget-telefon.mjs`).
+
+| `tip` | `date` | răspuns |
+|---|---|---|
+| `widget` | `{ stare, raspuns, lucrari: [text], acorduri: [{ id, titlu }] }` | `{ pus: true / false }` (e vreun widget pe ecran?) |
+
+Eveniment către pagină, la apăsarea pe „Vorbește”: `{ ev:'vorbeste' }` (aplicația se deschide; dacă pagina nu e încă încărcată, evenimentul vine după ce spune `gata`).
+
+- `stare` e tăiată la 40 de caractere, `raspuns` la 400, fiecare rând din `lucrari` la 80 (cel mult 6 rânduri primite, 3 arătate), `titlu` la 120 (cel mult 5 cereri primite, una arătată, restul ca număr).
+- Cererile din `acorduri` intră în același registru ca la `acord-arata`: aceleași 10 minute, un singur răspuns (din widget sau din notificare, care apasă primul), **Da** doar cu telefonul deblocat, același eveniment `acord-raspuns` și aceeași păstrare până se încarcă pagina. O cerere închisă cu `acord-inchide` dispare și din widget.
+- Fără veste de la pagină 15 minute, widgetul nu mai arată lucrări și scrie „actualizat la HH:mm” în locul stării. Ultimul răspuns rămâne.
+- `info` are în plus `widget: true / false`.
 
 ## 2. În pagină (`aplicatie/web/`)
 

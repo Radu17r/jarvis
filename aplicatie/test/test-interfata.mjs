@@ -225,6 +225,34 @@ test('paleta: după o pană află din sesiune dacă cererea ei mai merge sau s-a
   P.dinSesiune(s, { lucrari: [], istoric: [{ id: 'eu-12345', raspuns: 'Pe ecran e un tabel.' }] }); assert.deepEqual([s.faza, P.vedere(s).text, P.vedere(s).acorduri.length], ['raspuns', 'Pe ecran e un tabel.', 0]);
 });
 
+/* ---------- Widgetul de pe telefon ---------- */
+const Wd = await import('../web/widget-telefon.mjs');
+test('widgetul telefonului: starea, ultimul răspuns, lucrările în curs și cererile de acord, în texte scurte', () => {
+  const s = Wd.stareNoua(); assert.deepEqual(Wd.pentruWidget(s), { stare: 'în așteptare', raspuns: '', lucrari: [], acorduri: [] });
+  assert.equal(Wd.aplica(s, { tip: 'text', id: 'c1', bucata: 'x' }), false, 'bucățile de text nu trimit nimic widgetului');
+  Wd.aplica(s, { tip: 'cerere', id: 'c1', text: 'Trimite oferta către client' });
+  Wd.aplica(s, { tip: 'lucrari', lista: [{ id: 'r', fel: 'randare', titlu: 'Reclamă 4K', stare: 'ruleaza', progres: 0.62 }, { id: 'e', fel: 'export', titlu: 'Reel', stare: 'gata', progres: 1 }, { id: 'c', fel: 'claude-code', titlu: 'Site client', stare: 'ruleaza', progres: null }] });
+  let w = Wd.pentruWidget(s); assert.deepEqual(w.lucrari, ['Cerere: Trimite oferta către client', 'Randare: Reclamă 4K · 62%', 'Rulare Claude Code: Site client']); assert.equal(w.stare, 'mă gândesc');
+  Wd.aplica(s, { tip: 'acord', id: 'c1', acord: { id: 'q1', titlu: 'Trimit e-mailul?' } }); w = Wd.pentruWidget(s); assert.deepEqual(w.acorduri, [{ id: 'q1', titlu: 'Trimit e-mailul?' }]); assert.equal(w.stare, 'așteaptă acordul tău');
+  assert.equal(Wd.aplica(s, { tip: 'acord-inchis', id: 'c1', acord: 'q1' }), true); assert.equal(Wd.aplica(s, { tip: 'acord-inchis', id: 'c1', acord: 'q1' }), false);
+  Wd.aplica(s, { tip: 'gata', id: 'c1', raspuns: '**Am trimis** oferta.\n\n```\ncod\n```' }); w = Wd.pentruWidget(s); assert.equal(w.raspuns, 'Am trimis oferta.'); assert.equal(w.lucrari.length, 2);
+  const r = Wd.dinSesiune(Wd.stareNoua(), { lucrari: [{ id: 'c2', text: 'Caută', acorduri: [{ id: 'q2', titlu: 'Deschid?' }] }], istoric: [{ raspuns: 'Vechi' }, { raspuns: 'Ultimul', anunt: true }] });
+  assert.deepEqual([Wd.pentruWidget(r).raspuns, Wd.pentruWidget(r).acorduri[0].id, Wd.pentruWidget(r).lucrari[0]], ['Ultimul', 'q2', 'Cerere: Caută']);
+});
+test('widgetul telefonului: starea pleacă la aplicație o dată, după ce s-a liniștit; „Vorbește” pornește ascultarea; aplicațiile vechi nu primesc nimic', async () => {
+  assert.equal(Wd.creeazaWidgetTelefon({ A: null }), null); assert.equal(Wd.creeazaWidgetTelefon({ A: { versiune: 2 } }), null);
+  const cereri = [], ceasuri = []; let asculta = null, vorbit = 0;
+  const A = { versiune: 3, cere: (tip, o) => { cereri.push([tip, o]); return Promise.resolve({ pus: true }); }, laEveniment: (f) => { asculta = f; return () => { asculta = null; }; } };
+  const w = Wd.creeazaWidgetTelefon({ A, vorbeste: () => vorbit++, cereLucrari: async () => ({ lista: [{ id: 'r', fel: 'randare', titlu: 'Reclamă', stare: 'ruleaza', progres: 0.5 }] }), laCeas: (f) => { ceasuri.push(f); return ceasuri.length; } });
+  await new Promise((r) => setTimeout(r, 5)); assert.equal(ceasuri.length, 1, 'tabla de lucrări cerută la pornire');
+  w.aplica({ tip: 'cerere', id: 'c1', text: 'Salut' }); w.aplica({ tip: 'text', id: 'c1', bucata: 'Bu' }); w.aplica({ tip: 'gata', id: 'c1', raspuns: 'Bună!' }); assert.equal(ceasuri.length, 1, 'un singur ceas pentru mai multe schimbări');
+  ceasuri.shift()(); assert.equal(cereri.length, 1); assert.deepEqual(cereri[0], ['widget', { stare: 'mă gândesc', raspuns: 'Bună!', lucrari: ['Randare: Reclamă · 50%'], acorduri: [] }]);
+  w.aplica({ tip: 'anunt', id: 'n', text: 'Bună!' }); ceasuri.shift()(); assert.equal(cereri.length, 1, 'aceeași stare nu pleacă de două ori');
+  w.sesiune({ lucrari: [], istoric: [{ raspuns: 'Altceva' }] }); ceasuri.shift()(); assert.equal(cereri[1][1].raspuns, 'Altceva');
+  asculta({ ev: 'vorbeste' }); asculta({ ev: 'altceva' }); assert.equal(vorbit, 1);
+  w.opreste(); assert.equal(asculta, null);
+});
+
 /* ---------- Paginile și legăturile ---------- */
 const { TEXTE } = await import('../web/i18n.mjs');
 test('hud.html și paleta.html: fiecare text are cheie de traducere, la literă, și niciun stil sau script scris în pagină', () => {

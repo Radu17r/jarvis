@@ -29,7 +29,7 @@ const ECRANE = {
   'Nu deranja': ['nu-deranja.mjs'],
   'copia de siguranță': ['copie-ui.mjs'],
   'fișierele din chat': ['fisiere-chat.mjs'],
-  'modul HUD, paleta de comenzi și „Ce e pe ecran”': ['hud.mjs', 'hud-nucleu.mjs', 'paleta.mjs', 'paleta-nucleu.mjs', 'legatura-mica.mjs', 'interfata-butoane.mjs', 'setari-interfata.mjs'],
+  'modul HUD, paleta de comenzi și „Ce e pe ecran”': ['hud.mjs', 'hud-nucleu.mjs', 'paleta.mjs', 'paleta-nucleu.mjs', 'legatura-mica.mjs', 'interfata-butoane.mjs', 'setari-interfata.mjs', 'widget-telefon.mjs'],
   'pagina de pe telefon (împerecherea, legătura, acordurile, aplicația Android)': ['telefon.mjs', 'legatura-telefon.mjs', 'acorduri-telefon.mjs', 'android.mjs', 'cripto.mjs'],
 };
 const DIN_ECRANE = Object.values(ECRANE).flat();
