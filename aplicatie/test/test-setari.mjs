@@ -122,7 +122,7 @@ test('fiecare cheie folosită în pagină există în tabel', () => {
     for (const m of sursa(f).matchAll(/\b[tT]\(\s*(?:[\w.]+ \? )?'([a-z0-9][\w.]*[\w])'(?: : '([\w.]+)')?/g)) { folosite.add(m[1]); if (m[2]) folosite.add(m[2]); }
     for (const m of sursa(f).matchAll(/\btn\(\s*[^,()]+,\s*'([a-z0-9][\w.]*[\w])'/g)) { folosite.add(m[1] + '.1'); folosite.add(m[1] + '.n'); } // textele cu număr: forma pentru unu și cea pentru mai mulți
   }
-  for (const k of [...folosite]) if (k.startsWith('m.')) folosite.delete(k);
+  for (const k of [...folosite]) if (k.startsWith('m.') || k.startsWith('md.')) folosite.delete(k); // cele cu „md.” (Studio) au testul lor în test-media.mjs
   for (const m of sursa('setari.mjs').matchAll(/'(s\.lic\.\w+)'/g)) folosite.add(m[1]);
   // Textele fixe venite de la calculator („srv.”) se caută după textul românesc, nu după cheie: dinServer() din i18n.mjs. Că fiecare mai există în sursele calculatorului verifică test-i18n.mjs.
   assert.match(sursa('i18n.mjs'), /k\.startsWith\('srv\.'\)/); for (const k of Object.keys(TEXTE.ro)) if (k.startsWith('srv.')) folosite.add(k);

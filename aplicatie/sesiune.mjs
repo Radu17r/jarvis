@@ -91,6 +91,19 @@ export function actiuneRaport({ raport, id: propunere }, deLa) {
   return { tip: 'primit', id };
 }
 
+/** O întrebare pusă de Jarvis din proprie inițiativă (de exemplu „Fac o previzualizare pentru telefon?”). Nu trece prin model: apare cu același card de acord pe toate ecranele (pe telefon, ca notificare cu Da și Nu), iar `fa()` rulează doar după Da și întoarce răspunsul. */
+export function intreabaSiFa({ text, titlu, detalii = '', motiv = 'întrebare de la Jarvis', unealta = '', fa, altfel = 'Bine, las așa.' }) {
+  const id = randomUUID(), l = { id, text: String(text).slice(0, 400), deLa: 'calculator', la: new Date().toISOString(), decizie: null, agent: null, unealta: null, curent: '', tampon: '', ceas: null, intrebari: [], opreste: new AbortController() };
+  lucrari.set(id, l); publica(id, { tip: 'cerere', text: l.text, deLa: l.deLa, la: l.la });
+  executa(l, { lucru: async ({ emite, cereAcord }) => {
+    emite({ tip: 'decizie', model: 'Fără model', effort: null, nivel: 0, motiv, portofel: 'gratuit', dece: '' });
+    const r = await cereAcord('jarvis', { text: detalii }, { signal: l.opreste.signal, intrebare: titlu });
+    if (r.behavior !== 'allow') return emite({ tip: 'gata', raspuns: altfel });
+    if (unealta) emite({ tip: 'unealta', nume: unealta }); emite({ tip: 'gata', raspuns: await fa() });
+  } });
+  return id;
+}
+
 async function executa(l, { autonom, conversatie, lucru }) {
   const { id } = l; let gata = false; l.autonom = autonom === true; l.telefon = { permis: false };
   // Textul vine literă cu literă; îl adunăm puțin, ca telefonul să nu primească sute de mesaje.
