@@ -405,7 +405,8 @@ static class Nucleu
             if (ch == '\n') { Tasta(0x10, false, true); Tasta(0x0D, false, true); Tasta(0x0D, true, true); Tasta(0x10, true, true); }
             else if (ch == '\t') { Tasta(0x09, false, true); Tasta(0x09, true, true); }
             else Litera(ch);
-            if ((++scrise & 7) == 0) Thread.Sleep(8);
+            // Câte o literă pe rând, cu răgaz: trimise prea repede, unele aplicații (Notepad nou) dublează o literă și pierd alta.
+            Thread.Sleep((++scrise & 7) == 0 ? 12 : 5);
         }
         r["cum"] = "taste"; r["scrise"] = scrise; return r;
     }
