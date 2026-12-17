@@ -186,7 +186,7 @@ test('omul pune mâna: Jarvis pune pauză pe loc, pasul următor așteaptă, „
   w.emite({ ev: 'preluare', fel: 'mouse' }); assert.equal(w.intrebari.length, 0, 'fără lucru pe ecran, mișcarea mouse-ului nu înseamnă nimic'); assert.equal(w.pc.inPauza(), false); assert.equal(w.pc.continua(), false);
   await w.pas({ actiune: 'ecran.citeste' }); await w.pas({ actiune: 'ecran.apasa', i: I('MenuItem „File”') });
   w.emite({ ev: 'preluare', fel: 'mouse' }); await pauza(5);
-  assert.equal(w.pc.inPauza(), true); assert.equal(w.intrebari.length, 1); assert.equal(w.intrebari[0].titlu, 'Am pus pauză, fiindcă ai mișcat mouse-ul. Continui?'); assert.match(w.intrebari[0].detalii, /„continuă”/);
+  assert.equal(w.pc.inPauza(), true); assert.equal(w.intrebari.length, 1); assert.equal(w.intrebari[0].titlu, 'Am pus pauză, fiindcă ai pus mâna pe mouse în fereastra în care lucrez. Continui?'); assert.match(w.intrebari[0].detalii, /„continuă”/);
   assert.deepEqual(w.publicate.at(-1), ['L1', { tip: 'pc-pauza', lucrare: 'L1', fel: 'mouse' }]); assert.equal(w.de('pilula').at(-1).text, 'Jarvis e în pauză · spune „continuă”');
   w.emite({ ev: 'preluare', fel: 'tastatura' }); await pauza(5); assert.equal(w.intrebari.length, 1, 'o singură pauză odată');
   let gata = false; const p = w.pas({ actiune: 'ecran.apasa', i: I('MenuItem „Edit”') }).then((r) => { gata = true; return r; }); await pauza(20); assert.equal(gata, false, 'pasul așteaptă cât e pauză'); assert.equal(w.de('clic').length, 1);
@@ -194,7 +194,7 @@ test('omul pune mâna: Jarvis pune pauză pe loc, pasul următor așteaptă, „
   assert.deepEqual(w.de('armeaza').at(-1), { dupa: 1500 }, 'urmărirea repornește cu un răgaz, ca omul să apuce să ia mâna'); assert.equal(w.pc.inPauza(), false); assert.match(w.de('pilula').at(-1).text, /Jarvis lucrează/);
   assert.equal((await w.pas({ actiune: 'ecran.apasa', i: I('MenuItem „Edit”') })).cod, 'ecran-schimbat', 'numerele vechi nu mai sunt bune'); await w.pas({ actiune: 'ecran.citeste' }); assert.equal((await w.pas({ actiune: 'ecran.apasa', i: I('MenuItem „Edit”') })).ok, true);
   // Pauză la tastatură, răspuns cu „Da” din card, cât pasul e o simplă citire.
-  w.emite({ ev: 'preluare', fel: 'tastatura' }); await pauza(5); assert.match(w.intrebari.at(-1).titlu, /ai scris la tastatură/); const q = w.pas({ actiune: 'ecran.citeste' }); await pauza(5); raspunde({ behavior: 'allow' }); assert.equal((await q).ok, true, 'o citire merge mai departe după reluare');
+  w.emite({ ev: 'preluare', fel: 'tastatura' }); await pauza(5); assert.match(w.intrebari.at(-1).titlu, /ai scris în fereastra în care lucrez/); const q = w.pas({ actiune: 'ecran.citeste' }); await pauza(5); raspunde({ behavior: 'allow' }); assert.equal((await q).ok, true, 'o citire merge mai departe după reluare');
   // „Nu”: lucrul se oprește de tot.
   w.emite({ ev: 'preluare', fel: 'mouse' }); await pauza(5); const z = w.pas({ actiune: 'ecran.apasa', i: I('MenuItem „File”') }); await pauza(5); raspunde({ behavior: 'deny' });
   const n = await z; assert.equal(n.cod, 'refuzat'); assert.match(n.mesaj, /a oprit lucrul/); assert.equal((await w.pas({ actiune: 'ecran.citeste' })).cod, 'oprit'); assert.ok(w.de('sfarsit').length >= 1, 'pastila dispare');
@@ -332,6 +332,43 @@ test('programul adevărat: se construiește din sursă și răspunde la ce doar 
     const f = await e.cere('ferestre'); assert.equal(f.ok, true); assert.ok(Array.isArray(f.lista)); assert.equal(typeof f.blocat, 'boolean'); for (const x of f.lista) assert.ok(Number.isInteger(x.hwnd) && typeof x.titlu === 'string' && typeof x.proc === 'string' && x.r.length === 4);
     const c = await e.cere('cursor'); assert.equal(c.ok, true); assert.ok(Number.isFinite(c.x) && Number.isFinite(c.y));
     assert.equal((await e.cere('inventata')).cod, 'necunoscut'); assert.equal((await e.cere('arbore', { hwnd: 1 })).cod, 'lipsa'); assert.equal((await e.cere('clic', { s: -5, idx: 0, hwnd: 1 })).cod, 'ecran-schimbat');
+  } finally { e.opreste(); await pauza(500); }
+});
+
+test('nume prietenoase: pe carduri și în pastilă apare pagina din Setări pe numele ei, nu adresa „ms-settings:…”', async () => {
+  assert.equal(P.numeSetare('ms-settings:about'), 'Setări › Sistem › Despre'); assert.equal(P.numeSetare('ms-settings:'), 'Setări'); assert.equal(P.numeSetare('MS-Settings:WindowsUpdate'), 'Setări › Windows Update');
+  assert.equal(P.numeSetare('ms-settings:privacy-ceva-nou'), 'Setări › Confidențialitate și securitate', 'o pagină necunoscută ia numele grupei'); assert.equal(P.numeSetare('ms-settings:cevanou'), 'o pagină din Setări');
+  assert.equal(P.descrie({ actiune: 'aplicatie.deschide', adresa: 'ms-settings:about' }), 'deschid Setări › Sistem › Despre'); assert.equal(P.descrie({ actiune: 'aplicatie.deschide', nume: 'Notepad' }), 'deschid Notepad');
+  assert.equal(P.acordPentru({ actiune: 'aplicatie.deschide', adresa: 'ms-settings:signinoptions' }, {}).detalii, 'Deschid Setări › Conturi › Opțiuni de conectare.');
+  const w = lume(); await w.pas({ actiune: 'aplicatie.deschide', adresa: 'ms-settings:about' });
+  assert.match(w.intrebari[0].detalii, /Primul pas: deschid Setări › Sistem › Despre\./); assert.equal(w.pasi()[0].ce, 'deschid Setări › Sistem › Despre');
+  for (const x of [...w.intrebari.map((q) => q.titlu + q.detalii), ...w.pasi().map((p) => p.ce)]) assert.doesNotMatch(x, /ms-settings/);
+  await w.pas({ actiune: 'aplicatie.deschide', adresa: 'ms-settings:windowsupdate' }); assert.equal(w.intrebari.at(-1).detalii, 'Deschid Setări › Windows Update.');
+});
+
+test('scrisul verificat: când câmpul nu are exact textul scris, modelul află și corectează', async () => {
+  const w = lume({ nivel: 'autonom' }); await w.pas({ actiune: 'ecran.citeste' });
+  w.raspunsuri.scrie = () => ({ ok: true, cum: 'taste', scrise: 2, verificat: true }); const bun = await w.pas({ actiune: 'ecran.scrie', text: '17' }); assert.equal(bun.ok, true); assert.equal(bun.verificat, true); assert.equal(bun.nota, undefined);
+  w.raspunsuri.scrie = () => ({ ok: true, cum: 'taste', scrise: 2, verificat: false, rescris: true }); const rauScris = await w.pas({ actiune: 'ecran.scrie', text: '17' }); assert.equal(rauScris.ok, true); assert.match(rauScris.nota, /nu e exact cel scris/);
+  w.raspunsuri.scrie = () => ({ ok: true, cum: 'taste', scrise: 2 }); const nestiut = await w.pas({ actiune: 'ecran.scrie', text: '17' }); assert.equal(nestiut.nota, undefined); assert.equal(nestiut.verificat, undefined);
+  const E = await import('../pc-executor.mjs'), sursa = readFileSync(E.SURSA, 'utf8'); assert.match(sursa, /Trimis\(new\[\] \{ jos \}\); Thread\.Sleep\(1\); Trimis\(new\[\] \{ sus \}\)/, 'apăsarea și ridicarea pleacă pe rând'); assert.match(sursa, /TextFocalizat\(\)/);
+});
+
+test('pauza doar în fereastra în care lucrează Jarvis: programul adevărat nu ia drept preluare ce face omul în altă parte', async () => {
+  if (process.platform !== 'win32') return;
+  const E = await import('../pc-executor.mjs'), sursa = readFileSync(E.SURSA, 'utf8'); if (!existsSync(E.csc())) return;
+  assert.match(sursa, /if \(!InTinta\(m\.pt\.x, m\.pt\.y\)\) mt0 = 0;/, 'mișcarea în altă fereastră nu se numără'); assert.match(sursa, /&& InTinta\(m\.pt\.x, m\.pt\.y\)\) Preluat\("mouse"\)/, 'clicul și rotița doar în fereastra țintă');
+  assert.match(sursa, /OprireCeruta\("esc"\); else if \(TastaInTinta\(\)\) Preluat\("tastatura"\)/, 'Esc oprește de oriunde; restul tastelor doar în fereastra țintă');
+  const e = E.creeazaExecutor({ dosar: join(D, 'control') });
+  try {
+    // Fără niciun pas făcut încă nu există fereastră țintă: nimic din ce face omul nu e preluare.
+    const c = await e.cere('cursor'); assert.deepEqual([(await e.cere('ar-prelua', { x: c.x, y: c.y })).preia, (await e.cere('ar-prelua', { fel: 'tasta' })).preia], [false, false]);
+    // O fereastră de pe ecran devine țintă la citire: un punct din ea e preluare, unul din afara ecranului nu.
+    const f = (await e.cere('ferestre')).lista.find((x) => !x.min && x.r[2] > 200 && x.r[3] > 200 && x.proc !== 'JarvisControl');
+    if (f) {
+      const a = await e.cere('arbore', { hwnd: f.hwnd, max: 5 }); assert.equal(a.ok, true);
+      const p = await e.cere('ar-prelua', { x: -30000, y: -30000 }); assert.equal(p.preia, false); assert.equal(p.tinta, f.hwnd);
+    }
   } finally { e.opreste(); await pauza(500); }
 });
 

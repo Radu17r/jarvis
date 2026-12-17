@@ -81,6 +81,9 @@ static class Nucleu
     public static volatile bool armat, anulat, cuOverlay; public static int armatDe;
     static IntPtr carligMouse = IntPtr.Zero, carligTaste = IntPtr.Zero; static W.HookProc fMouse, fTaste;
     static int mx0, my0, mt0; static bool tastaPusa;
+    // Unde lucrează Jarvis acum: fereastra ultimului pas și locul din ea. Doar ce face omul acolo înseamnă că a pus mâna; în altă fereastră își vede de treabă.
+    static IntPtr tinta = IntPtr.Zero; static Rectangle zona = Rectangle.Empty; static readonly object lacatTinta = new object();
+    static readonly HashSet<string> CU_TINTA = new HashSet<string> { "focus", "arbore", "clic", "scrie", "taste", "deruleaza", "trage" };
     // Ultimul arbore citit: pașii următori aleg elementele după locul lor în lista aceasta.
     static List<AutomationElement> ultime = new List<AutomationElement>(); static int instantaneu;
 
@@ -146,8 +149,11 @@ static class Nucleu
 
     static Dictionary<string, object> Executa(string cmd, Dictionary<string, object> c)
     {
+        if (cmd != null && CU_TINTA.Contains(cmd) && Are(c, "hwnd")) { var h = new IntPtr(L(c, "hwnd", 0)); if (W.IsWindow(h)) { var rad = Radacina(h); lock (lacatTinta) { if (rad != tinta) zona = Rectangle.Empty; tinta = rad; } } }
         switch (cmd)
         {
+            // Pentru probe: ar însemna „omul a pus mâna” un clic la punctul acesta sau o tastă apăsată acum? Nu schimbă nimic.
+            case "ar-prelua": { var r = R(true); r["preia"] = S(c, "fel") == "tasta" ? TastaInTinta() : InTinta((int)L(c, "x", 0), (int)L(c, "y", 0)); r["tinta"] = tinta.ToInt64(); return r; }
             case "salut": { var r = R(true); r["versiune"] = 1; return r; }
             case "ferestre": return Ferestre();
             case "focus": { var h = Hwnd(c); if (!AduInFata(h)) throw new Refuz("esuat", "Nu am putut aduce fereastra în față."); return R(true); }
@@ -318,11 +324,12 @@ static class Nucleu
         var i = new W.INPUT { type = 1 }; i.u.ki = new W.KEYBDINPUT { wVk = vk, dwFlags = (sus ? 2u : 0u) | (EXTINSE.Contains(vk) ? 1u : 0u), dwExtraInfo = W.SEMN };
         if (verifica) Trimis(new[] { i }); else W.SendInput(1, new[] { i }, Marshal.SizeOf(typeof(W.INPUT)));
     }
+    // Apăsarea și ridicarea pleacă pe rând, nu la pachet: două litere sosite deodată ajung la unele aplicații ca aceeași literă de două ori („17” ieșea „77”).
     static void Litera(char c)
     {
         var jos = new W.INPUT { type = 1 }; jos.u.ki = new W.KEYBDINPUT { wScan = c, dwFlags = 4, dwExtraInfo = W.SEMN };
         var sus = new W.INPUT { type = 1 }; sus.u.ki = new W.KEYBDINPUT { wScan = c, dwFlags = 4 | 2, dwExtraInfo = W.SEMN };
-        Trimis(new[] { jos, sus });
+        Trimis(new[] { jos }); Thread.Sleep(1); Trimis(new[] { sus });
     }
     static readonly Dictionary<string, ushort> TASTE = new Dictionary<string, ushort> {
         { "ctrl", 0x11 }, { "shift", 0x10 }, { "alt", 0x12 }, { "win", 0x5B }, { "enter", 0x0D }, { "tab", 0x09 }, { "esc", 0x1B }, { "space", 0x20 }, { "backspace", 0x08 }, { "delete", 0x2E }, { "insert", 0x2D },
@@ -357,8 +364,9 @@ static class Nucleu
             System.Windows.Point p; if (e.TryGetClickablePoint(out p)) { x = (int)p.X; y = (int)p.Y; } else { x = (int)(rect.X + rect.Width / 2); y = (int)(rect.Y + rect.Height / 2); }
         }
         else { x = (int)L(c, "x", 0); y = (int)L(c, "y", 0); peste.Arata(Rectangle.Empty, x, y); }
-        CereFata(c); var tinta = Hwnd(c); var sub = W.WindowFromPoint(new W.POINT { x = x, y = y });
-        if (Radacina(sub) != tinta && Pid(sub) != Pid(tinta) && W.GetAncestor(sub, 3) != tinta) throw new Refuz("acoperit", "Locul acela e acoperit de altă fereastră.");
+        PuneZona(new Rectangle(x - 90, y - 90, 180, 180));
+        CereFata(c); var fer = Hwnd(c); var sub = W.WindowFromPoint(new W.POINT { x = x, y = y });
+        if (Radacina(sub) != fer && Pid(sub) != Pid(fer) && W.GetAncestor(sub, 3) != fer) throw new Refuz("acoperit", "Locul acela e acoperit de altă fereastră.");
         if (cuOverlay) Thread.Sleep(160); Oprit();
         uint jos = buton == "dreapta" ? 0x0008u : buton == "mijloc" ? 0x0020u : 0x0002u, sus = buton == "dreapta" ? 0x0010u : buton == "mijloc" ? 0x0040u : 0x0004u;
         Muta(x, y); Thread.Sleep(40);
@@ -387,7 +395,7 @@ static class Nucleu
         {
             var e = Element(c); var i = e.Current;
             if (i.IsPassword) throw new Refuz("secret", "E un câmp de parolă. Acolo scrie doar utilizatorul.");
-            var rect = i.BoundingRectangle; if (!rect.IsEmpty && rect.Width > 0 && !double.IsInfinity(rect.Width)) peste.Arata(new Rectangle((int)rect.X, (int)rect.Y, (int)rect.Width, (int)rect.Height), (int)(rect.X + 12), (int)(rect.Y + rect.Height / 2));
+            var rect = i.BoundingRectangle; if (!rect.IsEmpty && rect.Width > 0 && !double.IsInfinity(rect.Width)) { var loc = new Rectangle((int)rect.X, (int)rect.Y, (int)rect.Width, (int)rect.Height); peste.Arata(loc, (int)(rect.X + 12), (int)(rect.Y + rect.Height / 2)); loc.Inflate(40, 40); PuneZona(loc); }
             object p;
             if (B(c, "inlocuieste") && e.TryGetCurrentPattern(ValuePattern.Pattern, out p) && !((ValuePattern)p).Current.IsReadOnly) { ((ValuePattern)p).SetValue(text); r["cum"] = "valoare"; return r; }
             CereFata(c); try { e.SetFocus(); } catch { } Thread.Sleep(120);
@@ -396,19 +404,51 @@ static class Nucleu
         // A doua apărare: oricum ar fi ajuns focusul acolo, într-un câmp de parolă nu se scrie.
         try { if (AutomationElement.FocusedElement.Current.IsPassword) throw new Refuz("secret", "E un câmp de parolă. Acolo scrie doar utilizatorul."); } catch (Refuz) { throw; } catch { }
         if (B(c, "inlocuieste")) { Tasta(0x11, false, true); Tasta(0x41, false, true); Tasta(0x41, true, true); Tasta(0x11, true, true); Thread.Sleep(40); }
-        var tinta = Hwnd(c); int scrise = 0;
-        foreach (char ch in text.Replace("\r\n", "\n"))
+        var fer = Hwnd(c); text = text.Replace("\r\n", "\n").Replace('\r', '\n');
+        // Ce era în câmp înainte, ca la sfârșit să se vadă dacă a ajuns exact ce s-a scris (unde aplicația lasă câmpul citit).
+        string inainte = B(c, "inlocuieste") ? null : TextFocalizat(); bool citibil = B(c, "inlocuieste") ? TextFocalizat() != null : inainte != null;
+        int scrise = Tasteaza(text, fer, 5); r["cum"] = "taste"; r["scrise"] = scrise;
+        if (citibil && text.Length > 0 && text.Length <= 20000 && text.IndexOf('\t') < 0)
+        {
+            Thread.Sleep(90); string dupa = TextFocalizat(); bool bun = dupa != null && dupa.Contains(text);
+            // O literă dublată sau pierdută pe drum: dacă s-a adăugat exact cât s-a scris, șterg bucata și o scriu încă o dată, mai rar.
+            if (!bun && dupa != null && inainte != null && dupa.Length - inainte.Length == text.Length && text.IndexOf('\n') < 0)
+            {
+                for (int k = 0; k < text.Length; k++) { if (anulat) throw new Refuz("oprit", "Oprit de utilizator."); if ((k & 15) == 0 && !EInFata(fer)) throw new Refuz("alta-fereastra", "Fereastra s-a schimbat în timp ce corectam."); Tasta(0x08, false, true); Tasta(0x08, true, true); Thread.Sleep(4); }
+                Thread.Sleep(60); Tasteaza(text, fer, 25); Thread.Sleep(120); dupa = TextFocalizat(); bun = dupa != null && dupa.Contains(text); r["rescris"] = true;
+            }
+            if (dupa != null) r["verificat"] = bun;
+        }
+        return r;
+    }
+    /// Scrie textul literă cu literă în fereastra din față. `ragaz` = milisecunde între litere.
+    static int Tasteaza(string text, IntPtr fer, int ragaz)
+    {
+        int scrise = 0;
+        foreach (char ch in text)
         {
             if (anulat) throw new Refuz("oprit", "Oprit de utilizator.");
-            if ((scrise & 15) == 0 && !EInFata(tinta)) throw new Refuz("alta-fereastra", "Fereastra s-a schimbat în timp ce scriam. M-am oprit după " + scrise + " caractere.");
+            if ((scrise & 15) == 0 && !EInFata(fer)) throw new Refuz("alta-fereastra", "Fereastra s-a schimbat în timp ce scriam. M-am oprit după " + scrise + " caractere.");
             // Rând nou cu Shift+Enter: în aplicațiile de mesaje Enter simplu ar trimite.
             if (ch == '\n') { Tasta(0x10, false, true); Tasta(0x0D, false, true); Tasta(0x0D, true, true); Tasta(0x10, true, true); }
             else if (ch == '\t') { Tasta(0x09, false, true); Tasta(0x09, true, true); }
             else Litera(ch);
             // Câte o literă pe rând, cu răgaz: trimise prea repede, unele aplicații (Notepad nou) dublează o literă și pierd alta.
-            Thread.Sleep((++scrise & 7) == 0 ? 12 : 5);
+            Thread.Sleep((++scrise & 7) == 0 ? ragaz + 7 : ragaz);
         }
-        r["cum"] = "taste"; r["scrise"] = scrise; return r;
+        return scrise;
+    }
+    /// Textul din câmpul în care e cursorul, cu rânduri „\n”; null dacă aplicația nu îl lasă citit sau e parolă.
+    static string TextFocalizat()
+    {
+        try
+        {
+            var e = AutomationElement.FocusedElement; if (e == null || e.Current.IsPassword) return null; object p; string t = null;
+            if (e.TryGetCurrentPattern(TextPattern.Pattern, out p)) t = ((TextPattern)p).DocumentRange.GetText(200000);
+            else if (e.TryGetCurrentPattern(ValuePattern.Pattern, out p)) t = ((ValuePattern)p).Current.Value;
+            return t == null ? null : t.Replace("\r\n", "\n").Replace('\r', '\n');
+        }
+        catch { return null; }
     }
 
     static Dictionary<string, object> Taste(Dictionary<string, object> c)
@@ -515,6 +555,18 @@ static class Nucleu
     public static void OprireCeruta(string cum) { anulat = true; armat = false; Trimite(new Dictionary<string, object> { { "ev", "oprire" }, { "cum", cum } }); }
     static void Preluat(string fel) { armat = false; Trimite(new Dictionary<string, object> { { "ev", "preluare" }, { "fel", fel } }); }
     static bool Urmarit() { return armat && Environment.TickCount - armatDe >= 0; }
+    static void PuneZona(Rectangle z) { lock (lacatTinta) zona = z; }
+    /// Punctul e în fereastra în care lucrează Jarvis (sau într-un meniu ori dialog al ei) ori chiar lângă locul pasului curent?
+    static bool InTinta(int x, int y)
+    {
+        IntPtr t; Rectangle z; lock (lacatTinta) { t = tinta; z = zona; }
+        if (t == IntPtr.Zero || !W.IsWindow(t)) return false;
+        if (!z.IsEmpty && z.Contains(x, y)) return true;
+        var sub = W.WindowFromPoint(new W.POINT { x = x, y = y }); if (sub == IntPtr.Zero) return false;
+        var rad = Radacina(sub); return rad == t || W.GetAncestor(rad, 3) == W.GetAncestor(t, 3);
+    }
+    /// Tastele omului ajung în fereastra în care lucrează Jarvis?
+    static bool TastaInTinta() { IntPtr t; lock (lacatTinta) t = tinta; return t != IntPtr.Zero && W.IsWindow(t) && EInFata(t); }
     static IntPtr CarligMouse(int cod, IntPtr w, IntPtr l)
     {
         try
@@ -526,11 +578,13 @@ static class Nucleu
                 {
                     int msg = w.ToInt32();
                     if (msg == 0x0200)
-                    {   // o atingere a mesei nu e preluare: abia o mișcare adevărată, de peste 30 de pixeli în mai puțin de o secundă
-                        int acum = Environment.TickCount; if (mt0 == 0 || acum - mt0 > 800) { mx0 = m.pt.x; my0 = m.pt.y; mt0 = acum == 0 ? 1 : acum; }
+                    {   // o atingere a mesei nu e preluare: abia o mișcare adevărată, de peste 30 de pixeli în mai puțin de o secundă, și doar în fereastra în care lucrez
+                        int acum = Environment.TickCount;
+                        if (!InTinta(m.pt.x, m.pt.y)) mt0 = 0;
+                        else if (mt0 == 0 || acum - mt0 > 800) { mx0 = m.pt.x; my0 = m.pt.y; mt0 = acum == 0 ? 1 : acum; }
                         else if (Math.Abs(m.pt.x - mx0) + Math.Abs(m.pt.y - my0) > 30) Preluat("mouse");
                     }
-                    else if (msg == 0x0201 || msg == 0x0204 || msg == 0x0207 || msg == 0x020A || msg == 0x020E) Preluat("mouse");
+                    else if ((msg == 0x0201 || msg == 0x0204 || msg == 0x0207 || msg == 0x020A || msg == 0x020E) && InTinta(m.pt.x, m.pt.y)) Preluat("mouse");
                 }
             }
         }
@@ -544,7 +598,7 @@ static class Nucleu
             if (cod >= 0 && Urmarit() && (w.ToInt32() == 0x0100 || w.ToInt32() == 0x0104))
             {
                 var k = (W.KBDLL)Marshal.PtrToStructure(l, typeof(W.KBDLL));
-                if ((k.flags & 0x10) == 0 && k.dwExtraInfo != W.SEMN) { if (k.vkCode == 0x1B) OprireCeruta("esc"); else Preluat("tastatura"); }
+                if ((k.flags & 0x10) == 0 && k.dwExtraInfo != W.SEMN) { if (k.vkCode == 0x1B) OprireCeruta("esc"); else if (TastaInTinta()) Preluat("tastatura"); }
             }
         }
         catch { }

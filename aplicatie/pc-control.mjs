@@ -133,15 +133,34 @@ export function acordPentru(c, m = {}) {
     return null;
   }
   if (c.actiune === 'fereastra.inchide') return m.deschisaDeJarvis ? null : { titlu: 'Îmi dai voie să închid fereastra aceasta?', detalii: `${scurt(m.fereastra?.titlu ?? '', 80)}\n\nNu am deschis-o eu. Dacă are ceva nesalvat, te întreabă ea.` };
-  if (c.actiune === 'aplicatie.deschide' && c.adresa && SETARI_SECURITATE.test(c.adresa.toLowerCase())) return { titlu: 'Îmi dai voie să deschid o setare de sistem sau de securitate?', detalii: `Pagina din Setări: ${scurt(c.adresa, 60)}` };
+  if (c.actiune === 'aplicatie.deschide' && c.adresa && SETARI_SECURITATE.test(c.adresa.toLowerCase())) return { titlu: 'Îmi dai voie să deschid o setare de sistem sau de securitate?', detalii: `Deschid ${numeSetare(c.adresa)}.` };
   return null;
 }
+
+// Paginile din Setări pe numele lor de pe ecran: pe carduri și în pastilă apare „Setări › Sistem › Despre”, nu „ms-settings:about”.
+const PAGINI_SETARI = { '': '', about: 'Sistem › Despre', display: 'Sistem › Afișaj', nightlight: 'Sistem › Lumină de noapte', sound: 'Sistem › Sunet', 'apps-volume': 'Sistem › Mixer de volum', notifications: 'Sistem › Notificări', quiethours: 'Sistem › Nu deranja', powersleep: 'Sistem › Alimentare', batterysaver: 'Sistem › Baterie', storagesense: 'Sistem › Stocare', multitasking: 'Sistem › Multitasking', clipboard: 'Sistem › Clipboard', project: 'Sistem › Proiectare', remotedesktop: 'Sistem › Desktop la distanță', activation: 'Sistem › Activare', recovery: 'Sistem › Recuperare', troubleshoot: 'Sistem › Depanare',
+  bluetooth: 'Bluetooth și dispozitive', connecteddevices: 'Bluetooth și dispozitive', printers: 'Imprimante și scanere', mousetouchpad: 'Mouse', 'devices-touchpad': 'Touchpad', pen: 'Stilou', autoplay: 'Redare automată', usb: 'USB', camera: 'Camere',
+  network: 'Rețea și internet', 'network-status': 'Rețea și internet', 'network-wifi': 'Rețea › Wi-Fi', 'network-ethernet': 'Rețea › Ethernet', 'network-vpn': 'Rețea › VPN', 'network-proxy': 'Rețea › Proxy', 'network-mobilehotspot': 'Rețea › Hotspot mobil', 'network-airplanemode': 'Rețea › Mod avion', datausage: 'Rețea › Utilizarea datelor',
+  personalization: 'Personalizare', 'personalization-background': 'Personalizare › Fundal', 'personalization-colors': 'Personalizare › Culori', colors: 'Personalizare › Culori', themes: 'Personalizare › Teme', lockscreen: 'Personalizare › Ecran de blocare', 'personalization-start': 'Personalizare › Start', taskbar: 'Personalizare › Bara de activități', fonts: 'Personalizare › Fonturi',
+  appsfeatures: 'Aplicații › Aplicații instalate', defaultapps: 'Aplicații › Aplicații implicite', startupapps: 'Aplicații › Pornire', optionalfeatures: 'Aplicații › Funcții opționale', maps: 'Aplicații › Hărți offline', videoplayback: 'Aplicații › Redare video',
+  yourinfo: 'Conturi › Informațiile tale', signinoptions: 'Conturi › Opțiuni de conectare', emailandaccounts: 'Conturi › E-mail și conturi', otherusers: 'Conturi › Alți utilizatori', workplace: 'Conturi › Serviciu sau școală', sync: 'Conturi › Copie de rezervă Windows', backup: 'Conturi › Copie de rezervă Windows',
+  dateandtime: 'Oră și limbă › Dată și oră', regionlanguage: 'Oră și limbă › Limbă și regiune', regionformatting: 'Oră și limbă › Limbă și regiune', typing: 'Oră și limbă › Tastare', keyboard: 'Oră și limbă › Tastare', speech: 'Oră și limbă › Vorbire',
+  'gaming-gamebar': 'Jocuri › Game Bar', 'gaming-gamemode': 'Jocuri › Mod joc', easeofaccess: 'Accesibilitate', 'easeofaccess-display': 'Accesibilitate › Dimensiunea textului', 'easeofaccess-narrator': 'Accesibilitate › Narator',
+  privacy: 'Confidențialitate și securitate', 'privacy-microphone': 'Confidențialitate › Microfon', 'privacy-webcam': 'Confidențialitate › Cameră', 'privacy-location': 'Confidențialitate › Locație', 'privacy-notifications': 'Confidențialitate › Notificări', windowsdefender: 'Confidențialitate › Securitate Windows', findmydevice: 'Confidențialitate › Găsire dispozitiv', deviceencryption: 'Confidențialitate › Criptarea dispozitivului', developers: 'Sistem › Pentru dezvoltatori',
+  windowsupdate: 'Windows Update', 'windowsupdate-history': 'Windows Update › Istoric', 'windowsupdate-options': 'Windows Update › Opțiuni avansate', windowsinsider: 'Windows Update › Programul Insider' };
+/** Numele de pe ecran al unei pagini din Setări. Pentru una necunoscută rămâne grupa ei, dacă se recunoaște, altfel doar „Setări”. */
+export function numeSetare(adresa) {
+  let p = String(adresa ?? '').trim().toLowerCase().replace(/^ms-settings:/, '');
+  for (;;) { if (Object.hasOwn(PAGINI_SETARI, p)) return PAGINI_SETARI[p] ? 'Setări › ' + PAGINI_SETARI[p] : 'Setări'; const i = p.lastIndexOf('-'); if (i < 0) return 'o pagină din Setări'; p = p.slice(0, i); }
+}
+/** Numele prietenos al unei aplicații sau pagini de deschis. */
+export const numeDeschis = (c) => (c?.adresa ? numeSetare(c.adresa) : c?.nume || 'o aplicație');
 
 /** Pasul pe scurt, pentru ecrane și pentru pastila de pe ecran. */
 export function descrie(c, el) {
   const pe = el?.n ? ` pe „${scurt(el.n, 40)}”` : c.i !== undefined ? ` pe elementul ${c.i}` : c.x !== undefined ? ' pe ecran' : '', D = { jos: 'în jos', sus: 'în sus', stanga: 'la stânga', dreapta: 'la dreapta' };
   return ({ 'ecran.citeste': 'citesc fereastra', 'ecran.captura': 'mă uit la ecran', 'ecran.asteapta': 'aștept ecranul', 'ferestre.lista': 'văd ce ferestre sunt deschise', cursor: 'văd unde e mouse-ul', 'fereastra.focus': 'aduc fereastra în față',
-    'fereastra.inchide': 'închid fereastra', 'aplicatie.deschide': 'deschid ' + scurt(c.nume ?? c.adresa ?? 'o aplicație', 40), 'ecran.apasa': (c.buton === 'dreapta' ? 'apăs cu butonul drept' : c.dublu ? 'apăs de două ori' : 'apăs') + pe, 'ecran.scrie': 'scriu text',
+    'fereastra.inchide': 'închid fereastra', 'aplicatie.deschide': 'deschid ' + scurt(numeDeschis(c), 60), 'ecran.apasa': (c.buton === 'dreapta' ? 'apăs cu butonul drept' : c.dublu ? 'apăs de două ori' : 'apăs') + pe, 'ecran.scrie': 'scriu text',
     'ecran.taste': 'apăs ' + scurt(combinatie(c.taste)?.nume ?? 'taste', 24), 'ecran.deruleaza': ('derulez ' + (D[c.directie] ?? 'în jos')), 'ecran.trage': 'trag cu mouse-ul', 'clipboard.citeste': 'citesc clipboardul', 'clipboard.scrie': 'pun text în clipboard' })[c.actiune].trim();
 }
 
@@ -202,8 +221,8 @@ export function creeazaPC({ publica, executor, setari, deschide, laOprire = () =
   function puneInPauza(fel) {
     const l = curenta; if (!l || l.pc.pauza || l.semnal?.aborted) return;
     const ctl = new AbortController(), inceput = acum();
-    const titlu = `Am pus pauză, fiindcă ${fel === 'tastatura' ? 'ai scris la tastatură' : 'ai mișcat mouse-ul'}. Continui?`;
-    l.pc.pauza = { ctl, raspuns: Promise.resolve(l.cereAcord('pc', { text: 'Lucrez pe calculatorul tău și m-am oprit ca să nu ne încurcăm. Spune „continuă” sau apasă Da când pot relua; Nu oprește lucrul.' }, { signal: l.semnal ? AbortSignal.any([l.semnal, ctl.signal]) : ctl.signal, intrebare: titlu, voce: `Am pus pauză, fiindcă ${fel === 'tastatura' ? 'ai scris la tastatură' : 'ai mișcat mouse-ul'}. Spune „continuă” când pot relua.` }))
+    const titlu = `Am pus pauză, fiindcă ${fel === 'tastatura' ? 'ai scris' : 'ai pus mâna pe mouse'} în fereastra în care lucrez. Continui?`;
+    l.pc.pauza = { ctl, raspuns: Promise.resolve(l.cereAcord('pc', { text: 'Lucrez pe calculatorul tău și m-am oprit ca să nu ne încurcăm. Spune „continuă” sau apasă Da când pot relua; Nu oprește lucrul.' }, { signal: l.semnal ? AbortSignal.any([l.semnal, ctl.signal]) : ctl.signal, intrebare: titlu, voce: `Am pus pauză, fiindcă ${fel === 'tastatura' ? 'ai scris' : 'ai pus mâna pe mouse'} în fereastra în care lucrez. Spune „continuă” când pot relua.` }))
       .then((r) => r?.behavior === 'allow' || ctl.signal.reason === 'continua', () => false).finally(() => { l.pc.asteptat += acum() - inceput; }) };
     publica(l.id, { tip: 'pc-pauza', lucrare: l.id, fel });
     if (setari().overlay) ex('pilula', { text: PAUZA_PILULA });
@@ -389,7 +408,9 @@ export function creeazaPC({ publica, executor, setari, deschide, laOprire = () =
     if (r.ok && c.actiune === 'ecran.taste' && TRIMITERE.has(combinatie(c.taste).nume)) l.pc.scris.delete(f.hwnd);
     const dupa = l.semnal?.aborted ? {} : await ecranulNou(c.actiune === 'fereastra.inchide' ? null : f);
     if (c.actiune === 'fereastra.inchide' && r.ok) { const mai = (await ferestre()).lista?.some((x) => x.hwnd === f.hwnd); return { ok: true, inchisa: !mai, ...(mai ? { nota: 'Fereastra e încă deschisă: probabil întreabă ceva (de exemplu dacă salvezi).' } : {}), ...dupa }; }
-    return r.ok ? { ok: true, ...(r.cum ? { cum: r.cum } : {}), ...dupa } : { ...r, ...dupa };
+    // Unde câmpul se lasă citit, programul compară ce a ajuns acolo cu ce a scris; dacă nici a doua încercare nu a ieșit, modelul află și corectează.
+    const nota = r.ok && c.actiune === 'ecran.scrie' && r.verificat === false ? { nota: 'Textul din câmp nu e exact cel scris. Citește câmpul (ecran.citeste) și corectează-l înainte de pasul următor.' } : {};
+    return r.ok ? { ok: true, ...(r.cum ? { cum: r.cum } : {}), ...(r.verificat === true ? { verificat: true } : {}), ...nota, ...dupa } : { ...r, ...dupa };
   }
 
   return {
