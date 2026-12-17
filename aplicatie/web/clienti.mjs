@@ -5,9 +5,9 @@ import { limba, loc, t as T, tn } from './i18n.mjs';
 import './texte-studio.mjs';
 
 const $ = (s) => document.querySelector(s);
-const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.flat(Infinity).filter((x) => x != null && x !== false)); return e; };
-const nota = (t, cls = '') => h('p', { className: 'nota' + (cls ? ' ' + cls : ''), textContent: t });
-const buton = (text, onclick, cls = 'buton mic') => h('button', { type: 'button', className: cls, textContent: text, onclick });
+export const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.flat(Infinity).filter((x) => x != null && x !== false)); return e; };
+export const nota = (t, cls = '') => h('p', { className: 'nota' + (cls ? ' ' + cls : ''), textContent: t });
+export const buton = (text, onclick, cls = 'buton mic') => h('button', { type: 'button', className: cls, textContent: text, onclick });
 /** „2.500 RON”, în scrierea limbii alese. */
 export const bani = (n, moneda) => `${new Intl.NumberFormat(loc(), { maximumFractionDigits: 2 }).format(n)} ${moneda}`;
 const ziua = (d) => new Date(d + 'T12:00:00').toLocaleDateString(loc(), { day: 'numeric', month: 'long', year: 'numeric' });
@@ -33,7 +33,7 @@ function camp(eticheta, p = {}, optiuni = null) {
   return { el: h('label', { className: 'st-camp' + (p.type === 'checkbox' ? ' bifa' : '') }, h('span', { textContent: eticheta }), i), i };
 }
 /** Un formular mic: câmpuri pe un rând, apoi butonul. `trimite(valori)` primește valorile după nume. */
-function formular(campuri, textButon, trimite, extra = []) {
+export function formular(campuri, textButon, trimite, extra = []) {
   const c = campuri.map(([nume, eticheta, p, optiuni]) => ({ nume, ...camp(eticheta, p ?? {}, optiuni) }));
   const valori = () => Object.fromEntries(c.map((x) => [x.nume, x.i.type === 'checkbox' ? x.i.checked : x.i.value.trim()]));
   const f = h('form', { className: 'st-formular', onsubmit: (e) => { e.preventDefault(); trimite(valori()); } }, c.map((x) => x.el), h('div', { className: 'butoane' }, h('button', { type: 'submit', className: 'buton mic', textContent: textButon }), extra));

@@ -31,7 +31,7 @@ const AICI = dirname(fileURLToPath(import.meta.url)), PACHET = JSON.parse(readFi
 const TIPURI = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
 const WEB = new Set(['index.html', 'app.mjs', 'android.mjs', 'raport.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'voce-jarvis.mjs', 'intrerupere.mjs', 'acorduri-telefon.mjs', 'setari-voce.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs', 'noaptea.mjs',
   // Funcțiile mici (inelul, sunetele, costurile, „nu deranja”, copia de siguranță, fișierele trase în chat).
-  'mici.mjs', 'inel.mjs', 'mici.css', 'panou-costuri.mjs', 'sunete.mjs', 'texte-mici.mjs', 'setari-mici.mjs', 'nu-deranja.mjs', 'copie-ui.mjs', 'fisiere-chat.mjs', 'studio.mjs', 'studio.css', 'texte-studio.mjs', 'clienti.mjs',
+  'mici.mjs', 'inel.mjs', 'mici.css', 'panou-costuri.mjs', 'sunete.mjs', 'texte-mici.mjs', 'setari-mici.mjs', 'nu-deranja.mjs', 'copie-ui.mjs', 'fisiere-chat.mjs', 'studio.mjs', 'studio.css', 'texte-studio.mjs', 'clienti.mjs', 'bugete.mjs',
   // Cuvântul de trezire: detectorul, rularea lui și modelele, toate de pe acest calculator.
   'trezire.mjs', 'trezire-nucleu.mjs', 'trezire-lucrator.mjs', 'trezire-sunet.mjs', ...['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm', 'melspectrogram.onnx', 'embedding_model.onnx', 'hey_jarvis_v0.1.onnx'].map((f) => 'trezire/' + f)]);
 // 'wasm-unsafe-eval' lasă doar rularea modelelor de trezire (WebAssembly din fișierele proprii), nu și eval.

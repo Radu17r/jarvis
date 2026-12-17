@@ -5,7 +5,8 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PRIVAT, areCheie, cheia, config, ps } from './config.mjs';
 import { agent, agenti, agentiActivi, promptAgent } from './agenti.mjs';
-import { raspunsDirect, unelteClienti } from './clienti.mjs';
+import { raspunsDirect } from './clienti.mjs';
+import { unelteStudio } from './studio-server.mjs';
 import { ultimele } from './istoric.mjs';
 import { cont, conectat, exe, incarca, instalat, mediuCurat } from './motoare.mjs';
 import { alegeMotor, aplicaPlata, areNevoieDeNet, cerePlata, clasificaEroare, laPlanPlin } from './alegeri.mjs';
@@ -280,7 +281,7 @@ async function unelteLocale({ lucrare, text, deLa }) {
   let conv = null, rezumate = [];
   if (p.conversatii) { try { conv = await import('./conversatii.mjs'); rezumate = (await import('./rezumate.mjs')).unelteRezumate({ proiecte: p.proiecte ?? '', taskuri: p.taskuri ?? '' }); } catch (e) { console.error(e); } }
   const telefon = [...(lucrare && telefonViu() ? [unealtaTelefon({ port: legTelefon.port(), cheie: legTelefon.cheie, lucrare })] : []), ...unealtaLocalaPC(lucrare)]; // unealta pc, fără capturi: modelul local nu are vedere
-  return [...lista, ...unelte([], conv, rezumate, unelteRaport({ cuCuratare: false }), telefon, unelteClienti()).filter((u) => !['prognoza', 'verifica_site'].includes(u.nume))];
+  return [...lista, ...unelte([], conv, rezumate, unelteRaport({ cuCuratare: false }), telefon, unelteStudio()).filter((u) => !['prognoza', 'verifica_site'].includes(u.nume))];
 }
 function despreLocal(areTelefon, arePC) {
   const c = config(), m = citesteMemoria().slice(-1500), b = blocate();

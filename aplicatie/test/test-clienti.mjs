@@ -185,7 +185,7 @@ test('uneltele lui Jarvis: citesc evidența și notează ce spune omul (o rundă
   assert.match(citeste.ruleaza({ actiune: 'ciorna', nume: 'Studio Exemplu', fel: 'runde' }, null, ACUM), /^Ciornă, netrimisă \(pentru maria@example\.com\)\. O trimite el, dacă vrea:\n\nBună ziua, Maria,/);
   assert.throws(() => citeste.ruleaza({ actiune: 'client', nume: 'Nimeni' }, null, ACUM), /Nu găsesc clientul/);
   K.schimba('client-pune', { nume: 'Exemplu Doi' }, opt); assert.throws(() => citeste.ruleaza({ actiune: 'client', nume: 'exemplu' }, null, ACUM), /Sunt mai mulți/); assert.match(citeste.ruleaza({ actiune: 'client', nume: 'Studio Exemplu' }, null, ACUM), /^Studio Exemplu/);
-  assert.match(sursa('unelte-mcp.mjs'), /import\('\.\/clienti\.mjs'\)\)\.unelteClienti\(\)/); assert.match(sursa('creier.mjs'), /telefon, unelteClienti\(\)\)\.filter/);
+  assert.match(sursa('unelte-mcp.mjs'), /import\('\.\/studio-server\.mjs'\)\)\.unelteStudio\(\)/); assert.match(sursa('creier.mjs'), /telefon, unelteStudio\(\)\)\.filter/); assert.ok(S.unelteStudio().some((u) => u.nume === 'clienti_noteaza'));
   assert.match(citeste.descriere, /nu o trimiți/); assert.match(citeste.descriere, /Nu dai sfaturi fiscale sau juridice/);
   void c;
 });

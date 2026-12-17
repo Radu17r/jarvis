@@ -24,3 +24,7 @@
 #sertar .st-ciorna h3 { margin-top: 12px; }
 /* Semnul din fața titlului arată starea fiecărei secțiuni, nu a clientului în care stă. */
 #sertar details.st-client details:not([open]) > summary::before { content: "+"; }
+
+/* ---------- Bugetele din Costuri ---------- */
+#sertar .st-rand { grid-column: 1 / -1; color: var(--stins); font-size: 14px; }
+#sertar .st-rand.st-urgent { color: var(--alarma); }

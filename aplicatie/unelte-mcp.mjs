@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { unelte } from './unelte.mjs';
 
 const proprii = !!process.env.JARVIS_CONVERSATII; let cai = {}; try { cai = JSON.parse(process.env.JARVIS_REGISTRE || '{}'); } catch {}
-const lista = unelte(JSON.parse(process.env.JARVIS_SITEURI || '[]'), proprii ? await import('./conversatii.mjs') : null, proprii ? (await import('./rezumate.mjs')).unelteRezumate(cai) : [], (await import('./raport.mjs')).unelteRaport({ cuCuratare: !!process.env.JARVIS_CURATARE }), [...await telefon(), ...await pc()], [...(await import('./noapte.mjs')).unelteNoapte(), ...(await import('./brief.mjs')).unelteBrief(), ...(await import('./clienti.mjs')).unelteClienti()]);
+const lista = unelte(JSON.parse(process.env.JARVIS_SITEURI || '[]'), proprii ? await import('./conversatii.mjs') : null, proprii ? (await import('./rezumate.mjs')).unelteRezumate(cai) : [], (await import('./raport.mjs')).unelteRaport({ cuCuratare: !!process.env.JARVIS_CURATARE }), [...await telefon(), ...await pc()], [...(await import('./noapte.mjs')).unelteNoapte(), ...(await import('./brief.mjs')).unelteBrief(), ...(await import('./studio-server.mjs')).unelteStudio()]);
 // Unealta telefon există doar dacă serverul a spus unde să ducă pașii: portul lui, cheia acestei porniri și lucrarea din care vine cererea.
 async function telefon() { let t; try { t = JSON.parse(process.env.JARVIS_TELEFON || 'null'); } catch { t = null; } return t?.port && t.cheie && t.lucrare ? [(await import('./telefon-pc.mjs')).unealtaTelefon(t)] : []; }
 // La fel unealta pc, pentru lucrul pe ecranul calculatorului.
