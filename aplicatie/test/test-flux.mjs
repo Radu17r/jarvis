@@ -33,7 +33,8 @@ const motorFals = { exe: 'claude-fals', env: { PROBA: '1' }, query: ({ prompt, o
 
 /* ---------- Conversația adevărată, cu fluxul legat ca în server.mjs ---------- */
 const cont = { claude: true, abonament: true }, semnale = [];
-const flux = creeazaFlux({ lucrareProprie: S.lucrareProprie, opresteLucrare: S.opresteLucrare, semnaleaza: (e) => { semnale.push(e); S.semnaleaza(e); }, anunta: S.anunta, intreaba: null, ruleaza: null, motorPentru: async () => motorFals, cont: async () => cont });
+const { creeazaLucrari } = await import('../lucrari.mjs'), tabla = creeazaLucrari(); // tabla de lucrări: rulările Claude Code apar pe ea
+const flux = creeazaFlux({ lucrari: tabla, lucrareProprie: S.lucrareProprie, opresteLucrare: S.opresteLucrare, semnaleaza: (e) => { semnale.push(e); S.semnaleaza(e); }, anunta: S.anunta, intreaba: null, ruleaza: null, motorPentru: async () => motorFals, cont: async () => cont });
 S.leagaFluxul({ prinde: flux.prinde, laAcord: flux.laAcord });
 const loc = () => { const { epoca, n } = S.sesiune(); return { epoca, de: n }; };
 /** Urmărește conversația până se încheie lucrarea; la fiecare card de acord răspunde cu `raspuns(titlu, detalii)`. */
@@ -244,6 +245,8 @@ test('„fă tu în Claude Code” din conversație: brief, nod în graf, pași,
   assert.match(r.sfarsit.raspuns, /^Claude Code a terminat: repară titlul din index\./); assert.match(r.sfarsit.raspuns, /Folderul build a rămas\./); assert.ok(r.sfarsit.raspuns.includes(`claude --resume ${sesiune}`)); assert.match(r.sfarsit.raspuns, /Opus 5\.5 · \d+ s · 2 pași · un acord refuzat/); assert.equal(r.sfarsit.cost, 0);
   const anunt = r.l.find((e) => e.tip === 'anunt'); assert.equal(anunt.panou, 'flux-cc'); assert.match(anunt.text, /^Claude Code a terminat: repară titlul din index\. O poți continua de unde a rămas\.$/);
   assert.ok(semnale.filter((e) => e.tip === 'flux' && e.ce === 'cc' && e.lucrare === r.id).length >= 3);
+  // Pe tabla de lucrări (HUD, paletă, widgetul de pe telefon): o rulare Claude Code, terminată, cu proiectul ei.
+  { const pe = tabla.lista().find((l) => l.id === 'cc:' + r.id); assert.deepEqual([pe.fel, pe.titlu, pe.stare, pe.progres, pe.detalii, pe.sursa], ['claude-code', 'repară titlul din index', 'gata', 1, '2 pași', 'Site cabinet avocat Ionescu']); }
   // Urmele: istoricul, jurnalul, cronologia punții (ca următoarea sesiune să știe) și brieful păstrat.
   const u = ultimele(2).find((x) => x.id === r.id); assert.equal(u.agent, '@claude-code'); assert.equal(u.portofel, 'abonament'); assert.equal(u.proiect, 'Site cabinet avocat Ionescu'); assert.equal(u.cost, 0);
   const j = K.jurnal().find((x) => x.fel === 'cc' && x.lucrare === r.id); assert.equal(j.sesiune, sesiune); assert.equal(j.folder, LUCRU); assert.equal(j.stare, 'gata'); assert.equal(j.echivalent, 0.1234); assert.equal(j.cost, undefined); assert.deepEqual(j.refuzate, ['Bash: rm -rf build']); assert.equal(readFileSync(j.brief, 'utf8'), apeluri[0].prompt);
@@ -349,7 +352,7 @@ test('fișierele noi sunt servite, puse în pachet și în pagina de telefon; te
   for (const f of ['flux.mjs', 'texte-flux.mjs']) { assert.ok(srv.includes(`'${f}'`), f + ' nu e servit'); assert.ok(sw.includes(`'${f}'`), f + ' lipsește din sw.js'); assert.equal(constr.split(`'${f}'`).length, 3, f + ' trebuie în pachet și în pagina de telefon'); assert.ok(existsSync(join(APP, 'web', f))); }
   for (const f of ['cc-lucrare.mjs', 'retete.mjs', 'cronologie-proiect.mjs', 'flux-server.mjs']) assert.ok(constr.includes(`'${f}'`), f + ' lipsește din pachet');
   assert.match(releu, /flux: \{ ce: 'string', date: 'object' \}/); assert.match(srv, /c\.tip === 'flux'\)[^\n]*'telefon'\)/); assert.match(srv, /'\/api\/flux'[^\n]*'calculator'\)/); assert.match(srv, /claudeCode: fluxul\.pentruGraf\(\)/);
-  assert.match(readFileSync(join(APP, 'web', 'legatura-telefon.mjs'), 'utf8'), /async flux\(ce, date\)/); assert.equal(JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')).version, '1.6.0');
+  assert.match(readFileSync(join(APP, 'web', 'legatura-telefon.mjs'), 'utf8'), /async flux\(ce, date\)/); assert.equal(JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')).version, '1.7.0');
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

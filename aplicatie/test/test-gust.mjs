@@ -10,7 +10,7 @@ const GUST = join(D, 'gustul-meu.md'), pune = (personal = null) => writeFileSync
 pune();
 const AICI = join(dirname(fileURLToPath(import.meta.url)), '..'), sursa = (f) => readFileSync(join(AICI, f), 'utf8');
 const teste = [], test = (n, f) => teste.push([n, f]);
-const G = await import('../gust.mjs'), S = await import('../studio-server.mjs'), { config } = await import('../config.mjs');
+const G = await import('../gust.mjs'), S = await import('../evidenta-server.mjs'), { config } = await import('../config.mjs');
 const personal = (p) => { config().personal = p; }; // configurarea proprietarului se scrie de mână; aici o punem direct
 const acum = new Date(2026, 2, 16, 10).getTime(), opt = { acum }, zi = (n) => new Date(2026, 2, n, 9).toISOString();
 const gol = () => { rmSync(G.FISIER, { force: true }); rmSync(join(D, 'istoric.jsonl'), { force: true }); };
@@ -59,7 +59,7 @@ test('calea fișierului e a omului: din configurarea proprietarului sau aleasă 
   assert.throws(() => G.schimba('fisier-pune', { cale: join(D, 'nu-exista.md') }, opt), /Nu găsesc fișierul/); assert.throws(() => G.schimba('fisier-pune', { cale: join(D, 'config.json') }, opt), /\.md sau \.txt/);
   assert.throws(() => G.schimba('fisier-pune', { cale: GUST }, { acum, pePC: false }), /doar de pe calculator/);
   G.schimba('fisier-pune', { cale: GUST }, opt); rmSync(GUST); assert.deepEqual(G.reguli(), []); const pg = G.pagina(opt); assert.deepEqual([pg.areFisier, pg.fisierGasit, pg.propunere.length], [true, false, 0]);
-  assert.doesNotMatch(sursa('gust.mjs') + sursa('studio-server.mjs'), /[A-Z]:[\\/]/, 'nicio cale de pe un calculator anume nu stă în cod');
+  assert.doesNotMatch(sursa('gust.mjs') + sursa('evidenta-server.mjs'), /[A-Z]:[\\/]/, 'nicio cale de pe un calculator anume nu stă în cod');
 });
 
 test('ce spune omul în Jarvis: văzut o dată, repetat, spus explicit; regulile care spun același lucru se adună', () => {
@@ -162,7 +162,7 @@ test('uneltele și serverul: gust / gust_noteaza la ambele motoare; foaia pe cal
   assert.equal(noteaza.ruleaza({ text: 'A ales varianta fără slow motion', domeniu: 'video' }, null, acum), 'Am notat (văzut o dată, video): A ales varianta fără slow motion', 'fără „explicit”, unealta notează doar o observație');
   assert.equal(noteaza.ruleaza({ text: 'Fără muzică peste interviuri', explicit: true }, null, acum), 'Am notat (spus de el, video): Fără muzică peste interviuri');
   const tot = citeste.ruleaza({}); assert.match(tot, /^- \[spus de el; video\] /); assert.match(tot, /- \[văzut o dată; video\] A ales varianta fără slow motion/); assert.doesNotMatch(citeste.ruleaza({ domeniu: 'foto' }), /zoom/);
-  assert.ok(S.unelteStudio().some((u) => u.nume === 'gust_noteaza')); assert.match(noteaza.descriere, /fișierul lui de gust nu se atinge/);
+  assert.ok(S.unelteEvidenta().some((u) => u.nume === 'gust_noteaza')); assert.match(noteaza.descriere, /fișierul lui de gust nu se atinge/);
   const { COMENZI_MICI, dePeTelefon } = await import('../mici-server.mjs'), { CERERI_TELEFON_MICI } = await import('../setari-mici.mjs');
   let r; await COMENZI_MICI['/api/gust']({}, null, (_res, cod, o) => { r = o; }); assert.deepEqual([r.tip, r.pePC, r.fisier, r.reguli.length, r.propunere.length], ['gust', true, GUST, 6, 1]); assert.ok(COMENZI_MICI['/api/gust/alege']);
   const ev = [], emite = (e) => ev.push(e); assert.deepEqual(CERERI_TELEFON_MICI.gust, { ce: 'string', date: 'object' });
@@ -175,18 +175,18 @@ test('uneltele și serverul: gust / gust_noteaza la ambele motoare; foaia pe cal
 });
 
 test('foaia Gust: butonul din meniu, textele în ambele limbi, cardul cu diferența și butonul Aprob; fișierele în pagină și în pachet', async () => {
-  const { puneLimba } = await import('../web/i18n.mjs'), { TEXTE_STUDIO } = await import('../web/texte-studio.mjs'); globalThis.document = { querySelector: () => null, documentElement: {} };
+  const { puneLimba } = await import('../web/i18n.mjs'), { TEXTE_EVIDENTA } = await import('../web/texte-evidenta.mjs'); globalThis.document = { querySelector: () => null, documentElement: {} };
   const { incredere, sursa: deUnde } = await import('../web/gust.mjs'), r = { incredere: 'repetat', sursa: 'jarvis', vazuta: 3, stare: '' };
   puneLimba('ro'); assert.equal(incredere(r), 'repetată'); assert.equal(deUnde(r), 'din ce ai spus în Jarvis · văzută de 3 ori în Jarvis'); assert.equal(incredere({ incredere: 'explicit', stare: 'confirmata' }), 'confirmată de tine'); assert.equal(deUnde({ sursa: 'fisier', sectiune: 'Montaj video', vazuta: 0 }), 'din fișierul tău, Montaj video');
   puneLimba('en'); assert.equal(incredere(r), 'repeated'); assert.equal(deUnde(r), 'from what you told Jarvis · seen 3 times in Jarvis'); assert.equal(incredere({ incredere: 'o-data', stare: '' }), 'seen once'); puneLimba('ro'); delete globalThis.document;
-  const pagina = sursa('web/gust.mjs'), leg = sursa('web/studio.mjs');
+  const pagina = sursa('web/gust.mjs'), leg = sursa('web/evidenta.mjs');
   assert.match(leg, /\['b-gust', 'k\.g\.buton', deschideGust\]/); assert.match(pagina, /fa\('aproba', \{ chei, aprobat: true \}/); assert.match(pagina, /if \(!pePC \|\| !d\.propunere\.length\) return null/); assert.match(pagina, /textContent: '\+ ' \+ a\.linie/);
   for (const ce of ['confirma', 'sterge', 'reda', 'noteaza', 'fisier-pune']) assert.match(pagina, new RegExp(`fa\\('${ce}'`), ce);
-  assert.equal(TEXTE_STUDIO.ro['k.g.prop.aprob'], 'Aprob'); assert.match(TEXTE_STUDIO.ro['k.g.prop.nota'], /Nimic nu se scrie fără aprobarea ta/);
+  assert.equal(TEXTE_EVIDENTA.ro['k.g.prop.aprob'], 'Aprob'); assert.match(TEXTE_EVIDENTA.ro['k.g.prop.nota'], /Nimic nu se scrie fără aprobarea ta/);
   for (const f of ['server.mjs', 'web/sw.js']) assert.match(sursa(f), /'gust\.mjs'/, f); assert.equal(sursa('../construire/construieste.mjs').split("'gust.mjs'").length - 1, 3);
   // Fiecare text al foilor de studio e folosit undeva în pagină (cheile cu număr prin tn).
-  const web = ['clienti.mjs', 'studio.mjs', 'bugete.mjs', 'gust.mjs'].map((f) => sursa('web/' + f)).join('\n');
-  const nefolosite = Object.keys(TEXTE_STUDIO.ro).filter((k) => !web.includes(`'${k}'`) && !web.includes(`'${k.replace(/\.(1|n)$/, '')}'`)); assert.deepEqual(nefolosite, []);
+  const web = ['clienti.mjs', 'evidenta.mjs', 'bugete.mjs', 'gust.mjs'].map((f) => sursa('web/' + f)).join('\n');
+  const nefolosite = Object.keys(TEXTE_EVIDENTA.ro).filter((k) => !web.includes(`'${k}'`) && !web.includes(`'${k.replace(/\.(1|n)$/, '')}'`)); assert.deepEqual(nefolosite, []);
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

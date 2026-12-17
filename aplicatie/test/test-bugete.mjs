@@ -9,7 +9,7 @@ const D = mkdtempSync(join(tmpdir(), 'jarvis-bugete-')); process.env.JARVIS_DATE
 writeFileSync(join(D, 'config.json'), JSON.stringify({ nume: 'Ana', motor: 'claude', folder: D, gata: true }));
 const AICI = join(dirname(fileURLToPath(import.meta.url)), '..'), sursa = (f) => readFileSync(join(AICI, f), 'utf8');
 const teste = [], test = (n, f) => teste.push([n, f]);
-const B = await import('../bugete.mjs'), K = await import('../clienti.mjs'), S = await import('../studio-server.mjs'), { costuri } = await import('../costuri.mjs');
+const B = await import('../bugete.mjs'), K = await import('../clienti.mjs'), S = await import('../evidenta-server.mjs'), { costuri } = await import('../costuri.mjs');
 const ACUM = new Date(2026, 2, 16, 10), acum = ACUM.getTime(), opt = { acum }, zi = (n, luna = 2) => new Date(2026, luna, n, 9).toISOString();
 const gol = () => { rmSync(B.FISIER, { force: true }); rmSync(K.FISIER, { force: true }); rmSync(join(D, 'istoric.jsonl'), { force: true }); };
 const ISTORIC = [
@@ -68,7 +68,7 @@ test('avertizarea la 80%: o dată pe ciclu pentru fiecare prag, în conversație
   assert.equal(S.verificaBugete({ anunta, acum }), 'Buget: Clip de prezentare (Studio Exemplu) e aproape de bugetul lunii: $8.40 din $10.00, adică 84% ($3.00 din creditul API și $5.40 costuri din afară).');
   assert.deepEqual(spuse[0][1], { panou: 'costuri' }); assert.equal(S.verificaBugete({ anunta, acum }), null, 'a doua oară tace'); assert.equal(spuse.length, 1);
   // Costul trecut din foaie verifică pragul pe loc, fără să aștepte ceasul.
-  S.pornesteStudio({ anunta }); const r = S.cereBugete('extern-pune', { proiect: 'Clip de prezentare', suma: 2, pentru: 'placă video închiriată' }, acum);
+  S.pornesteEvidenta({ anunta }); const r = S.cereBugete('extern-pune', { proiect: 'Clip de prezentare', suma: 2, pentru: 'placă video închiriată' }, acum);
   assert.equal(r.tip, 'bugete'); assert.equal(r.costuri.bugete.proiecte[0].stare, 'depasit'); assert.equal(spuse.length, 2); assert.match(spuse[1][0], /a depășit bugetul lunii: \$10\.40 din \$10\.00, adică 104%/);
   assert.equal(S.verificaBugete({ anunta, acum }), null);
   // Luna următoare se judecă din nou; bugetul schimbat la fel.
@@ -98,7 +98,7 @@ test('uneltele lui Jarvis: „cât am cheltuit pe X” și „notează 12 dolari
   const tot = citeste.ruleaza({}); assert.match(tot, /reel: \$0\.50 luna asta \(\$0\.50 din creditul API\), fără buget pus\./); assert.match(tot, /\nPe client:\nStudio Exemplu: \$8\.40 din \$10\.00 \(84%\)$/);
   assert.throws(() => citeste.ruleaza({ proiect: 'Necunoscut' }), /Nu găsesc/); assert.throws(() => noteaza.ruleaza({ actiune: 'plateste', proiect: 'X', suma: 1 }, null, acum), /necunoscută/);
   assert.equal(noteaza.ruleaza({ actiune: 'buget', proiect: 'Clip de prezentare', suma: 0 }, null, acum), 'Am scos bugetul pentru Clip de prezentare.');
-  assert.ok(S.unelteStudio().some((u) => u.nume === 'buget') && S.unelteStudio().some((u) => u.nume === 'buget_noteaza')); assert.match(noteaza.descriere, /Nu plătește și nu cumpără nimic/);
+  assert.ok(S.unelteEvidenta().some((u) => u.nume === 'buget') && S.unelteEvidenta().some((u) => u.nume === 'buget_noteaza')); assert.match(noteaza.descriere, /Nu plătește și nu cumpără nimic/);
   gol(); assert.equal(B.unelteBugete(() => costuri({ acum: ACUM, istoric: [] }))[0].ruleaza({}), 'Nu e niciun buget pus și nicio cheltuială legată de un proiect luna asta.');
 });
 
@@ -108,7 +108,7 @@ test('secțiunea din panou: rândurile în ambele limbi, formularele, fișierele
   puneLimba('ro'); assert.equal(textRand(p), '$8.40 din $10.00 · 84%'); assert.equal(textRand({ total: 5, buget: 4, procent: null }), '$5.00 · bugete puse: $4.00'); assert.equal(textRand({ total: 0.5, buget: 0 }), '$0.50 · fără buget');
   puneLimba('en'); assert.equal(textRand(p), '$8.40 of $10.00 · 84%'); assert.equal(textRand({ total: 0.5, buget: 0 }), '$0.50 · no budget'); puneLimba('ro'); delete globalThis.document;
   const web = sursa('web/bugete.mjs'); for (const ce of ['buget-pune', 'extern-pune', 'extern-sterge']) assert.match(web, new RegExp(`fa\\('${ce}'`), ce);
-  assert.match(sursa('web/panou-costuri.mjs'), /continut\(d, bugete\?\.\(d, umple\) \?\? \[\]\)/); assert.match(sursa('web/mici.mjs'), /deschideCosturi\(\(\) => cere\('costuri', '\/api\/costuri'\), sectiuneBugete\)/); assert.match(sursa('web/studio.mjs'), /costuri: \[\(\) => o\.costuri\?\.\(\), 'k\.bg\.deschide'\]/);
+  assert.match(sursa('web/panou-costuri.mjs'), /continut\(d, bugete\?\.\(d, umple\) \?\? \[\]\)/); assert.match(sursa('web/mici.mjs'), /deschideCosturi\(\(\) => cere\('costuri', '\/api\/costuri'\), sectiuneBugete\)/); assert.match(sursa('web/evidenta.mjs'), /costuri: \[\(\) => o\.costuri\?\.\(\), 'k\.bg\.deschide'\]/);
   assert.match(sursa('server.mjs'), /'bugete\.mjs'/); assert.match(sursa('web/sw.js'), /'bugete\.mjs'/); assert.equal(sursa('../construire/construieste.mjs').split("'bugete.mjs'").length - 1, 3, 'serverul, pagina din pachet și cea de pe hosting');
   assert.match(sursa('costuri.mjs'), /\.\.\.proiecteleCuBuget\(\)\]/);
   writeFileSync(B.FISIER, '{ stricat'); assert.deepEqual(B.citeste().bugete, {}); assert.equal(readFileSync(join(D, 'bugete.stricat.json'), 'utf8'), '{ stricat');

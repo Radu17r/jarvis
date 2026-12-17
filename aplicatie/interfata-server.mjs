@@ -30,7 +30,7 @@ export function intreabaEcranul({ id, intrebare } = {}, deLa = 'calculator') {
   const q = String(intrebare ?? '').replace(/\s+/g, ' ').trim().slice(0, 2000);
   return lucrareProprie({ id, text: q || INTREBARE_ECRAN, deLa, doarPrivit: true, lucru: ({ emite, cereAcord, lucrare }) => lucruEcran({ intrebare: q, pas: (c) => pasPC(lucrare.id, c),
     atasaza: (cale, text) => leagaFisiere(lucrare.id, text, [primesteCale(cale).id]),
-    ruleaza: (text, o) => ruleaza(text, { autonom: false, ...o, opreste: lucrare.opreste, lucrare: lucrare.id, deLa }) })({ emite, cereAcord }) });
+    ruleaza: (text, o) => ruleaza(text, { autonom: false, ...o, doarPrivit: true, opreste: lucrare.opreste, lucrare: lucrare.id, deLa }) })({ emite, cereAcord }) });
 }
 
 /** Citirile (GET) ale paginilor HUD și paletă. */

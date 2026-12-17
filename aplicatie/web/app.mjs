@@ -257,7 +257,7 @@ function anunt(id, e, inainteDe = null) {
   if (e.panou === 'noapte' || e.panou === 'brief') { const b = h('button', 'legatura', e.panou === 'brief' ? T('n.deschide.brief') : T('n.deschide')); b.type = 'button'; b.onclick = () => deschideNoaptea(e.panou); t.el.append(b); }
   if (e.panou === 'flux-cc') { const b = h('button', 'legatura', T('f.anunt.cc')); b.type = 'button'; b.onclick = () => deschideFluxul('cc'); t.el.append(b); }
   media.laAnunt(e, t.el); // anunțurile Studioului deschid fila lor
-  { const b = mici.butonAnunt(e.panou); if (b) t.el.append(b); } // clienții și bugetele (studio.mjs)
+  { const b = mici.butonAnunt(e.panou); if (b) t.el.append(b); } // clienții și bugetele (evidenta.mjs)
 }
 function refa(s) {
   const ramase = [...turele.values()].filter((t) => t.netrimisa); turele.clear(); $('#ture').replaceChildren(); auzit = null; graf.sesiune(s);
@@ -534,7 +534,18 @@ addEventListener('keyup', (e) => {
 const inchidePanourile = (fara) => $$('[data-panou]').forEach((x) => { if (x === fara) return; x.setAttribute('aria-expanded', 'false'); $('#' + x.dataset.panou).classList.remove('deschis'); });
 $$('[data-panou]').forEach((b) => b.onclick = () => { inchidePanourile(b); const d = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', d); $('#' + b.dataset.panou).classList.toggle('deschis', d); });
 addEventListener('pointerdown', (e) => { if (!e.target.closest('aside, [data-panou]')) inchidePanourile(); });
-addEventListener('keydown', (e) => { if (e.key === 'Escape') { tura++; taci(); opresteAscultarea(); linisteste(); inchidePanourile(); if ((graf.deschis || raport.deschis || setari.deschis) && !$('#sertar').open && $('#panou').hidden) arataVederea(null); } });
+// Meniul de panouri: foile secundare (Rețete, Cronologie, Studio, Clienți, Gust, Noaptea, Costuri) stau sub un singur buton, ca antetul să încapă și pe telefon. Fiecare modul își pune singur butonul în listă.
+const bPanouri = $('#b-panouri'), listaPanouri = $('#lista-panouri');
+const meniuPanouri = (d) => { bPanouri.setAttribute('aria-expanded', d); listaPanouri.hidden = !d; };
+bPanouri.onclick = () => { const d = listaPanouri.hidden; inchidePanourile(); meniuPanouri(d); };
+listaPanouri.addEventListener('click', (e) => { if (e.target.closest('button')) meniuPanouri(false); });
+// Săgețile merg prin listă; din buton, săgeata în jos o deschide.
+$('#meniu-panouri').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return; e.preventDefault(); if (listaPanouri.hidden) meniuPanouri(true);
+  const b = [...listaPanouri.querySelectorAll('button:not([hidden])')], i = b.indexOf(document.activeElement); b[(i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length]?.focus();
+});
+addEventListener('pointerdown', (e) => { if (!e.target.closest('#meniu-panouri')) meniuPanouri(false); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!listaPanouri.hidden) { meniuPanouri(false); if (listaPanouri.contains(document.activeElement)) bPanouri.focus(); } tura++; taci(); opresteAscultarea(); linisteste(); inchidePanourile(); if ((graf.deschis || raport.deschis || setari.deschis) && !$('#sertar').open && $('#panou').hidden) arataVederea(null); } });
 /** O singură vedere odată peste discuție: 'agenti', 'raport', 'setari' sau niciuna. */
 function arataVederea(v) {
   inchidePanourile(); $('#b-agenti').setAttribute('aria-pressed', v === 'agenti'); $('#b-raport').setAttribute('aria-pressed', v === 'raport'); $('#b-setari').setAttribute('aria-pressed', v === 'setari');

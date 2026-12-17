@@ -109,6 +109,8 @@ function filaPreviz() {
     S.previz.length ? h('ul', { className: 'md-lista' }, S.previz.map(randPreviz)) : nota(t('md.p.gol')),
     o.pePC ? [h('h3', { textContent: t('md.p.setari') }),
       comutator(t('md.p.lan'), f.lan, (v) => pune({ previz: { lan: v } }), t('md.p.lan.nota')),
+      // Rețeaua nu are adrese private: legătura rămâne oprită până la al doilea acord, dat cu avertizarea în față.
+      S.retea?.are && !S.retea.privata ? [nota(t(f.lan && f.lanNeprivat ? 'md.p.lan.neprivat.pornit' : 'md.p.lan.neprivat'), 'nota alarma'), f.lan ? comutator(t('md.p.lan.oricum'), f.lanNeprivat, (v) => pune({ previz: { lanNeprivat: v } }), t('md.p.lan.oricum.nota')) : null] : null,
       comutator(t('md.p.notejarvis'), f.note === 'jarvis', (v) => pune({ previz: { note: v ? 'jarvis' : 'langa' } }), t('md.p.notejarvis.nota'))] : null,
   ];
 }
@@ -158,7 +160,7 @@ function deschidePlayer(p0) {
     aprob.hidden = !!p.aprobat;
     sub.replaceChildren(...[p.aprobat ? nota(t('md.p.aprobat', cand(Date.parse(p.aprobat))), 'stadiu') : null, p.fisierNote ? nota(t('md.pl.fisier', p.fisierNote)) : p.areNote ? nota(t('md.pl.fisier.tel')) : nota(t('md.pl.fisier.viitor'))].filter(Boolean));
   }
-  const lan = S.lan ? buton(t('md.pl.lan'), async () => { const r = await incearca(() => cere('previz-link', { id: p.id })); legatura.replaceChildren(...(r?.link ? [t('md.pl.lan.nota') + ' ', h('a', { href: r.link, target: '_blank', rel: 'noopener noreferrer', textContent: r.link })] : [t('md.pl.lan.fara')])); }, 'intreaba') : null;
+  const lan = S.lan ? buton(t('md.pl.lan'), async () => { const r = await incearca(() => cere('previz-link', { id: p.id })); legatura.replaceChildren(...(r?.link ? [...(S.retea?.privata === false ? [h('strong', { className: 'md-atentie', textContent: t('md.pl.lan.atentie') + ' ' })] : []), t('md.pl.lan.nota') + ' ', h('a', { href: r.link, target: '_blank', rel: 'noopener noreferrer', textContent: r.link })] : [t('md.pl.lan.fara')])); }, 'intreaba') : null;
   corp.replaceChildren(h('div', { className: 'butoane' }, buton(t('md.pl.inapoi'), () => { inchidePlayer(); deseneaza(); }, 'intreaba')), h('h3', { textContent: p.nume }), video, ceas, cursor,
     h('div', { className: 'md-forma' }, text, h('div', { className: 'butoane' }, semn, dicteaza, trimite, aprob)), sub, h('h3', { textContent: t('md.pl.note') }), note, lan ? h('div', { className: 'butoane' }, lan) : null, legatura);
   player = { id: p.id, aduLaZi, inchide() { rec?.abort?.(); video.pause(); video.removeAttribute('src'); video.load?.(); for (const u of adrese.values()) URL.revokeObjectURL(u); adrese.clear(); } };
@@ -219,11 +221,11 @@ function filaFilmare() {
 }
 
 /* ---------- Legăturile cu pagina ---------- */
-/** `pePC`: pagina e cea de pe calculator; `leg`: legătura de acum; `local`: cererea către serverul de pe calculator. Pune butonul „Studio” în capul paginii. */
+/** `pePC`: pagina e cea de pe calculator; `leg`: legătura de acum; `local`: cererea către serverul de pe calculator. Pune butonul „Studio” în meniul de panouri. */
 export function porneste(optiuni) {
   o = { ...o, ...optiuni };
-  const b = h('button', { type: 'button', id: 'b-studio', textContent: t('md.titlu'), onclick: () => deschide() }), loc0 = $('#butoane');
-  if (loc0 && !$('#b-studio')) loc0.insertBefore(b, $('#b-agenti') ?? null);
+  const b = h('button', { type: 'button', id: 'b-studio', textContent: t('md.titlu'), onclick: () => deschide() }), loc0 = $('#lista-panouri');
+  if (loc0 && !$('#b-studio')) loc0.insertBefore(b, $('#b-clienti') ?? $('#b-noaptea') ?? null); // în meniul de panouri, după Cronologie
 }
 /** Limba s-a schimbat. */
 export function laLimba() { const b = $('#b-studio'); if (b) b.textContent = t('md.titlu'); if (deschis() && !player) deschide(fila); }

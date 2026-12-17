@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { PRIVAT, areCheie, cheia, config, ps } from './config.mjs';
 import { agent, agenti, agentiActivi, promptAgent } from './agenti.mjs';
 import { raspunsDirect } from './clienti.mjs';
-import { gustPentruAgent, unelteStudio } from './studio-server.mjs';
+import { gustPentruAgent, unelteEvidenta } from './evidenta-server.mjs';
 import { ultimele } from './istoric.mjs';
 import { cont, conectat, exe, incarca, instalat, mediuCurat } from './motoare.mjs';
 import { alegeMotor, aplicaPlata, areNevoieDeNet, cerePlata, clasificaEroare, laPlanPlin } from './alegeri.mjs';
@@ -281,7 +281,7 @@ async function unelteLocale({ lucrare, text, deLa }) {
   let conv = null, rezumate = [];
   if (p.conversatii) { try { conv = await import('./conversatii.mjs'); rezumate = (await import('./rezumate.mjs')).unelteRezumate({ proiecte: p.proiecte ?? '', taskuri: p.taskuri ?? '' }); } catch (e) { console.error(e); } }
   const telefon = [...(lucrare && telefonViu() ? [unealtaTelefon({ port: legTelefon.port(), cheie: legTelefon.cheie, lucrare })] : []), ...unealtaLocalaPC(lucrare)]; // unealta pc, fără capturi: modelul local nu are vedere
-  return [...lista, ...unelte([], conv, rezumate, unelteRaport({ cuCuratare: false }), telefon, unelteStudio()).filter((u) => !['prognoza', 'verifica_site'].includes(u.nume))];
+  return [...lista, ...unelte([], conv, rezumate, unelteRaport({ cuCuratare: false }), telefon, unelteEvidenta()).filter((u) => !['prognoza', 'verifica_site'].includes(u.nume))];
 }
 function despreLocal(areTelefon, arePC) {
   const c = config(), m = citesteMemoria().slice(-1500), b = blocate();
@@ -348,11 +348,11 @@ const FARA_NET = { 'fara-internet': 'Nu am internet acum, deci nu pot face asta.
   'cere-internet': 'Pentru asta am nevoie de internet și acum nu am. Am păstrat cererea și o rulez când revine.',
   'cere-internet-local': 'Pentru asta am nevoie de internet, iar acum sunt pe modul Local. Am păstrat cererea: o rulez când treci pe Automat sau pe Internet, din Setări.' };
 
-/** Rulează o cerere și trimite evenimente prin `emite`. `testMediu` și `fortat` sunt folosite doar de teste. */
-export async function ruleaza(text, { autonom, emite, cereAcord, opreste, testMediu, conversatie, lucrare, deLa = 'calculator', fortat }) {
+/** Rulează o cerere și trimite evenimente prin `emite`. `testMediu` și `fortat` sunt folosite doar de teste. `doarPrivit`: o întrebare despre ecran la care doar se uită (interfata-server.mjs). */
+export async function ruleaza(text, { autonom, emite, cereAcord, opreste, testMediu, conversatie, lucrare, deLa = 'calculator', fortat, doarPrivit = false }) {
   const c = config(), S = { ...setari(), ...(fortat?.setari ?? {}) }, cerut = curata(text).match(/\b(?:cu|pe|intreaba(?:-l)?(?: pe)?) (chatgpt|claude)\b/)?.[1];
   const motor = cerut && cerut !== c.motor && await conectat(cerut) ? cerut : c.motor;
-  const s = testMediu ? { conectat: true, abonament: true, api: true, creditApi: 50, areCredit: true, zileRamase: 20, ore5: 10, ...(fortat?.stare ?? {}) } : await stare(), pentruRouter = { ...s, agenti: agentiActivi(), creditApi: s.api && s.areCredit ? s.creditApi : s.api ? undefined : 0 };
+  const s = testMediu ? { conectat: true, abonament: true, api: true, creditApi: 50, areCredit: true, zileRamase: 20, ore5: 10, ...(fortat?.stare ?? {}) } : await stare(), pentruRouter = { ...s, agenti: agentiActivi(), creditApi: s.api && s.areCredit ? s.creditApi : s.api ? undefined : 0, ...(doarPrivit ? { doarPrivit: true } : {}) }; // doarPrivit: „Ce e pe ecran”, treapta medie
   let d = ruteaza(text, conversatie ? { ...pentruRouter, agenti: [], nivelFix: 2 } : pentruRouter);
   const decizie = () => { vazut = { ...vazut, acum: eticheta(d) }; emite({ tip: 'decizie', ...d }); };
   const incheie = (raspuns, cost = 0) => emite({ tip: 'gata', raspuns, cost });

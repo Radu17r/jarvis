@@ -19,7 +19,7 @@ const arunca = async (f, re) => { await assert.rejects(async () => f(), re); };
 /* ---------- Setările ---------- */
 test('setările Studioului: valori implicite, verificare și scriere doar în folderul de date', async () => {
   const s = MS.setariMedia();
-  assert.deepEqual(s.randari, { pornit: true, foldere: [], stabilSec: 20, blocatMin: 10, intreaba: true }); assert.equal(s.previz.lan, false, 'legătura din rețea e oprită până o pornește omul'); assert.equal(s.disc.principal, '', 'niciun disc bătut în cuie');
+  assert.deepEqual(s.randari, { pornit: true, foldere: [], stabilSec: 20, blocatMin: 10, intreaba: true }); assert.equal(s.previz.lan, false, 'legătura din rețea e oprită până o pornește omul'); assert.equal(s.previz.lanNeprivat, false, 'iar pe o rețea fără adrese private cere încă un acord'); assert.equal(s.disc.principal, '', 'niciun disc bătut în cuie');
   assert.deepEqual(s.filmare.lista, MS.LISTA_IMPLICITA); assert.ok(s.filmare.lista.filter((x) => !x.startsWith('#')).length >= 15);
   await arunca(() => MS.verificaMedia({ randari: { foldere: ['C:\\'] } }), /nu tot discul/); await arunca(() => MS.verificaMedia({ randari: { foldere: [join(D, 'nu-exista')] } }), /Nu găsesc/); await arunca(() => MS.verificaMedia({ randari: { foldere: ['exporturi'] } }), /calea completă/);
   await arunca(() => MS.verificaMedia({ disc: { pragProcent: 0 } }), /între 1 și 50/); await arunca(() => MS.verificaMedia({ disc: { praguri: { 'disc': 5 } } }), /literă/); await arunca(() => MS.verificaMedia({ filmare: { seara: '25:00' } }), /ora/);
@@ -155,7 +155,17 @@ test('legătura din rețeaua de acasă: oprită din start; pornită, dă doar pr
   assert.equal(await P.legaturaLan(), null, 'cu setarea oprită nu ascultă nimic'); assert.equal(await P.linkLan(id), null);
   assert.equal(P.adresaLocala({ a: [{ family: 'IPv4', internal: true, address: '127.0.0.1' }], b: [{ family: 'IPv4', internal: false, address: '8.8.8.8' }, { family: 'IPv6', internal: false, address: 'fe80::1' }, { family: 'IPv4', internal: false, address: '192.168.1.20' }] }), '192.168.1.20', 'doar o adresă din rețeaua locală');
   assert.equal(P.adresaLocala({ b: [{ family: 'IPv4', internal: false, address: '8.8.8.8' }] }), null);
-  assert.equal(P.adresaLocala({ b: [{ family: 'IPv4', internal: false, address: '192.128.1.7', netmask: '255.255.255.0' }] }), '192.128.1.7', 'un router de acasă cu adrese neobișnuite'); assert.equal(P.adresaLocala({ b: [{ family: 'IPv4', internal: false, address: '86.1.2.3', netmask: '255.255.255.255' }, { family: 'IPv4', internal: false, address: '86.1.2.4', netmask: '255.0.0.0' }] }), null, 'o adresă dată direct de furnizor nu e rețea de acasă');
+  // O rețea cu adrese care nu sunt private (un router de acasă pus neobișnuit, dar la fel arată și una publică): nimic fără al doilea acord.
+  const neobisnuita = { b: [{ family: 'IPv4', internal: false, address: '192.128.1.7', netmask: '255.255.255.0' }] };
+  assert.equal(P.adresaLocala(neobisnuita), null, 'fără acordul anume, pe o rețea fără adrese private nu ascultă'); assert.equal(P.adresaLocala(neobisnuita, { siNeprivata: true }), '192.128.1.7');
+  assert.deepEqual(P.reteaLocala(neobisnuita), { are: true, privata: false }); assert.deepEqual(P.reteaLocala({ b: [{ family: 'IPv4', internal: false, address: '10.0.0.5', netmask: '255.0.0.0' }] }), { are: true, privata: true }); assert.deepEqual(P.reteaLocala({}), { are: false, privata: false });
+  for (const a of ['172.15.0.1', '172.32.0.1', '192.169.1.1', '11.0.0.1', '100.64.0.1']) assert.equal(P.adresaLocala({ b: [{ family: 'IPv4', internal: false, address: a, netmask: '255.255.255.0' }] }), null, a + ' nu e adresă privată');
+  for (const a of ['10.1.2.3', '172.16.0.1', '172.31.255.1', '192.168.0.9']) assert.equal(P.adresaLocala({ b: [{ family: 'IPv4', internal: false, address: a, netmask: '255.255.255.0' }] }), a);
+  assert.equal(P.adresaLocala({ b: [{ family: 'IPv4', internal: false, address: '86.1.2.3', netmask: '255.255.255.255' }, { family: 'IPv4', internal: false, address: '86.1.2.4', netmask: '255.0.0.0' }] }, { siNeprivata: true }), null, 'o adresă dată direct de furnizor nu e rețea de acasă, nici cu acord');
+  // Al doilea acord se poate da doar de pe calculator, se ține doar cât e pornită legătura și se șterge odată cu ea.
+  MS.puneSetariMedia({ previz: { lan: true, lanNeprivat: true } }); assert.equal(MS.setariMedia().previz.lanNeprivat, true); MS.puneSetariMedia({ previz: { lan: false } }); assert.deepEqual([MS.setariMedia().previz.lan, MS.setariMedia().previz.lanNeprivat], [false, false]);
+  MS.puneSetariMedia({ previz: { lanNeprivat: true } }); assert.equal(MS.setariMedia().previz.lanNeprivat, false, 'fără legătura pornită, acordul nu rămâne');
+  assert.match(sursa('web/media.mjs'), /md\.p\.lan\.neprivat/); assert.match(sursa('web/media.mjs'), /S\.retea\?\.are && !S\.retea\.privata/); assert.equal(typeof (await M.stareMedia('telefon')).retea.privata, 'boolean');
   const baza = await P.legaturaLan({ pornit: true, gazda: '127.0.0.1', port: 4794 }), cheie = 'ab'.repeat(18); assert.equal(baza, 'http://127.0.0.1:4794');
   try {
     for (const cale of ['/', '/v/', `/v/${'cd'.repeat(18)}/`, `/v/${cheie}/../lista.json`, `/v/${cheie}/s000.mp4`, '/api/stare']) assert.equal((await fetch(baza + cale)).status, 404, cale);
@@ -267,13 +277,16 @@ test('un export terminat: anunț pe toate ecranele și întrebarea despre previz
   const { setari } = await import('../setari.mjs'), { scrieSetari } = await import('../config.mjs');
   M._test.pune({ semnaleaza: (e) => semne.push(e), anunta: (t, x) => anunturi.push([t, x]), intreaba: (o) => intrebari.push(o) });
   M._test.laRandare({ fel: 'inceput', rand }); assert.deepEqual(semne, [{ tip: 'media', ce: 'randari', fel: 'inceput', id: 'r1' }]); assert.equal(anunturi.length, 0, 'începutul se vede doar în listă');
+  const { lucrari: tabla } = await import('../lucrari.mjs'), peTabla = () => tabla.lista().find((l) => l.id === 'randare:r1'); assert.deepEqual([peTabla().fel, peTabla().titlu, peTabla().stare, peTabla().detalii], ['randare', 'reel_v3.mp4', 'ruleaza', '3 MB'], 'exportul urmărit apare pe tabla de lucrări');
+  M._test.laRandare({ fel: 'blocat', rand }); assert.deepEqual([peTabla().stare, peTabla().detalii], ['ruleaza', 'stă pe loc']); anunturi.length = 0;
   M._test.laRandare({ fel: 'gata', rand }); await new Promise((g) => setTimeout(g, 400));
-  assert.deepEqual(anunturi, [['Exportul „reel_v3.mp4” e gata: 3 MB, durează 3:25.', { panou: 'media-randari' }]]);
+  assert.deepEqual(anunturi, [['Exportul „reel_v3.mp4” e gata: 3 MB, durează 3:25.', { panou: 'media-randari' }]]); assert.deepEqual([peTabla().stare, peTabla().progres], ['gata', 1]);
   if (await P.areFfmpeg()) { assert.equal(intrebari.length, 1); assert.equal(intrebari[0].titlu, 'Fac o previzualizare pentru telefon?'); assert.equal(intrebari[0].motiv, 'export terminat'); assert.match(intrebari[0].detalii, /reel_v3\.mp4\n3 MB, 3:25/); assert.match(intrebari[0].detalii, /rămân neatinse/); }
   scrieSetari({ ...setari(), nuDeranja: { ...setari().nuDeranja, manual: true } }); intrebari.length = 0;
   M._test.laRandare({ fel: 'gata', rand }); M._test.laRandare({ fel: 'gata', rand: { ...rand, cale: 'x.wav', nume: 'x.wav' } }); await new Promise((g) => setTimeout(g, 300)); assert.equal(intrebari.length, 0); assert.equal(anunturi.length, 3);
   scrieSetari({ ...setari(), nuDeranja: { ...setari().nuDeranja, manual: false } });
-  M._test.laRandare({ fel: 'esuat', rand: { ...rand, stare: 'esuat', motiv: 'gol' } }); assert.match(anunturi.at(-1)[0], /pare eșuat: fișierul a rămas gol/); await new Promise((g) => setTimeout(g, 200)); assert.equal(intrebari.length, 0, 'un export eșuat nu primește întrebarea');
+  M._test.laRandare({ fel: 'esuat', rand: { ...rand, stare: 'esuat', motiv: 'gol' } }); assert.match(anunturi.at(-1)[0], /pare eșuat: fișierul a rămas gol/); await new Promise((g) => setTimeout(g, 200)); assert.equal(intrebari.length, 0, 'un export eșuat nu primește întrebarea'); assert.deepEqual([peTabla().stare, peTabla().detalii], ['eroare', 'export eșuat']);
+  M._test.laRandare({ fel: 'anulat', rand: { ...rand, id: 'nestiut' } }); assert.equal(tabla.lista().some((l) => l.id === 'randare:nestiut'), false, 'un fișier dispărut despre care tabla nu știa nu apare pe ea');
   MS.puneSetariMedia({ randari: { intreaba: false } }); M._test.laRandare({ fel: 'gata', rand }); await new Promise((g) => setTimeout(g, 300)); assert.equal(intrebari.length, 0, 'întrebarea se poate opri din setări'); MS.puneSetariMedia({ randari: { intreaba: true } });
   M._test.pune({ semnaleaza: () => {}, anunta: () => {} });
 });

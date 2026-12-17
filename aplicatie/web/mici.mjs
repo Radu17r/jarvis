@@ -6,7 +6,7 @@ import { t } from './i18n.mjs';
 import { pornesteInel } from './inel.mjs';
 import * as nd from './nu-deranja.mjs';
 import { deschideCosturi } from './panou-costuri.mjs';
-import { butonAnunt, evenimentStudio, laLimbaStudio, pornesteStudio, sectiuneBugete } from './studio.mjs';
+import { butonAnunt, evenimentEvidenta, laLimbaEvidenta, pornesteEvidenta, sectiuneBugete } from './evidenta.mjs';
 import { suna } from './sunete.mjs';
 import './texte-mici.mjs';
 
@@ -33,17 +33,19 @@ export function porneste(optiuni) {
   // Butoanele „Costuri” și „Nu deranja” stau în panoul Model, sub conturi.
   const b = Object.assign(document.createElement('button'), { type: 'button', id: 'b-costuri', className: 'buton mic', textContent: t('m.cost.buton'), onclick: costuri });
   document.querySelector('#plata')?.append(b);
+  // Același panou se deschide și din meniul de panouri, ultimul din listă.
+  document.querySelector('#lista-panouri')?.append(Object.assign(document.createElement('button'), { type: 'button', id: 'b-costuri-meniu', textContent: t('m.cost.buton'), onclick: costuri }));
   liniste = nd.pornesteLiniste({ ia: () => cere('liniste', '/api/liniste'), setari: o.setari, laSchimbare: () => o.redeseneaza?.(), puneManual: (v) => o.puneSetari?.({ nuDeranja: { manual: v } }) });
-  pornesteStudio({ pePC: o.pePC, cere, local: o.local, inchide: o.inchide, costuri }); // foile Clienți și Gust
+  pornesteEvidenta({ pePC: o.pePC, cere, local: o.local, inchide: o.inchide, costuri }); // foile Clienți și Gust
   fisiere = pornesteFisiere({ pePC: o.pePC, local: o.local, leg: o.leg, laSchimbare: () => o.laFisiere?.() });
 }
 
 /** Limba s-a schimbat: textele puse de funcțiile mici se rescriu. */
-export function laLimba() { const b = document.querySelector('#b-costuri'); if (b) b.textContent = t('m.cost.buton'); liniste?.deseneaza(); fisiere?.deseneaza(); laLimbaStudio(); }
+export function laLimba() { for (const b of document.querySelectorAll('#b-costuri, #b-costuri-meniu')) b.textContent = t('m.cost.buton'); liniste?.deseneaza(); fisiere?.deseneaza(); laLimbaEvidenta(); }
 
 /** Un eveniment din conversația comună. Sunetul de final și cel de eroare se aud doar pe ecranul de pe care s-a cerut. */
 export function eveniment(e) {
-  evenimentStudio(e);
+  evenimentEvidenta(e);
   const alMeu = (id) => (cereri.get(id)?.deLa === 'telefon') === !o.pePC;
   if (e.tip === 'cerere') { cereri.set(e.id, { deLa: e.deLa, la: Date.now() }); if (cereri.size > 200) cereri.delete(cereri.keys().next().value); }
   else if (e.tip === 'acord') {

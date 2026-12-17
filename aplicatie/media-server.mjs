@@ -3,6 +3,7 @@
 import { ps } from './config.mjs';
 import * as D from './disc.mjs';
 import * as F from './filmare.mjs';
+import { lucrari } from './lucrari.mjs';
 import { linisteActiva, reincarcaCalendar, stareLiniste } from './liniste.mjs';
 import { puneSetariMedia, setariMedia } from './media-setari.mjs';
 import * as P from './previzualizare.mjs';
@@ -25,7 +26,7 @@ const eObiect = (x) => x && typeof x === 'object' && !Array.isArray(x);
 /** Tot ce arată Studioul. Căile de pe calculator ajung doar la pagina de pe calculator. */
 export async function stareMedia(dePe = 'calculator') {
   const s = setariMedia(), cuCai = pc(dePe);
-  return { tip: 'media', ffmpeg: await P.areFfmpeg(), lan: s.previz.lan && !!P.adresaLocala(),
+  return { tip: 'media', ffmpeg: await P.areFfmpeg(), lan: s.previz.lan && !!P.adresaLocala(undefined, { siNeprivata: s.previz.lanNeprivat }), retea: P.reteaLocala(),
     randari: { lista: R.randari({ cuCai }), programe: R.programeActive(), foldere: cuCai ? s.randari.foldere : s.randari.foldere.map((f) => ({ nume: f.nume })), pornit: s.randari.pornit },
     previz: P.previzualizari({ cuCai }), disc: { ...D.stareDisc({ s: s.disc }), propuneri: D.ultimelePropuneri() },
     filmare: { ...F.stareFilmare({ calendar }), nuDeranja: setari().nuDeranja.calendar === true },
@@ -79,7 +80,15 @@ export function rezumat(st) {
 }
 
 /* ---------- Ce se întâmplă când un export se termină ---------- */
+// Exporturile urmărite apar și pe tabla de lucrări (HUD, paletă, widgetul de pe telefon). Cât durează nu se știe dinainte, deci fără procent.
+const PE_TABLA = { inceput: 'ruleaza', reluat: 'ruleaza', blocat: 'ruleaza', gata: 'gata', esuat: 'eroare', anulat: 'oprit' };
+function peTabla(e) {
+  const stare = PE_TABLA[e.fel], id = 'randare:' + e.rand?.id; if (!stare || !e.rand?.id) return;
+  if (e.fel === 'anulat' && !lucrari.lista().some((l) => l.id === id)) return; // un fișier dispărut despre care tabla nu știa nimic
+  lucrari.pune({ id, fel: 'randare', titlu: e.rand.nume, stare, detalii: e.fel === 'blocat' ? 'stă pe loc' : e.fel === 'esuat' ? 'export eșuat' : e.rand.marime ? R.marimeText(e.rand.marime) : '' });
+}
 function laRandare(e) {
+  try { peTabla(e); } catch (x) { console.error(x); }
   semnaleaza({ tip: 'media', ce: 'randari', fel: e.fel, id: e.rand.id });
   const text = R.textEveniment(e); if (!text) return;
   anunta(text, { panou: 'media-randari' });

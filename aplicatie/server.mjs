@@ -23,6 +23,7 @@ import { setari } from './setari.mjs';
 import { leagaPC, oprestePC } from './pc-legatura.mjs';
 import { COMENZI_MICI, dePeTelefon, pornesteMici } from './mici-server.mjs';
 import { COMENZI_MEDIA, dePeTelefonMedia, pornesteMedia } from './media-server.mjs';
+import { lucrari } from './lucrari.mjs';
 import { CITIRI_INTERFATA, COMENZI_INTERFATA, WEB_INTERFATA, laSetariNoi, pornesteInterfata } from './interfata-server.mjs';
 import { MEMORIE } from './unelte.mjs';
 import { voce } from './voce.mjs';
@@ -35,7 +36,7 @@ const TIPURI = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/
 const WEB = new Set(['index.html', 'app.mjs', 'android.mjs', 'raport.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'voce-jarvis.mjs', 'intrerupere.mjs', 'acorduri-telefon.mjs', 'setari-voce.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs', 'noaptea.mjs', 'flux.mjs', 'texte-flux.mjs',
   // Funcțiile mici (inelul, sunetele, costurile, „nu deranja”, copia de siguranță, fișierele trase în chat).
   ...WEB_INTERFATA, // modul HUD și paleta de comenzi
-  'media.mjs', 'texte-media.mjs', 'media.css', 'mici.mjs', 'inel.mjs', 'mici.css', 'panou-costuri.mjs', 'sunete.mjs', 'texte-mici.mjs', 'setari-mici.mjs', 'nu-deranja.mjs', 'copie-ui.mjs', 'fisiere-chat.mjs', 'studio.mjs', 'studio.css', 'texte-studio.mjs', 'clienti.mjs', 'bugete.mjs', 'gust.mjs',
+  'media.mjs', 'texte-media.mjs', 'media.css', 'mici.mjs', 'inel.mjs', 'mici.css', 'panou-costuri.mjs', 'sunete.mjs', 'texte-mici.mjs', 'setari-mici.mjs', 'nu-deranja.mjs', 'copie-ui.mjs', 'fisiere-chat.mjs', 'evidenta.mjs', 'evidenta.css', 'texte-evidenta.mjs', 'clienti.mjs', 'bugete.mjs', 'gust.mjs',
   // Cuvântul de trezire: detectorul, rularea lui și modelele, toate de pe acest calculator.
   'trezire.mjs', 'trezire-nucleu.mjs', 'trezire-lucrator.mjs', 'trezire-sunet.mjs', ...['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm', 'melspectrogram.onnx', 'embedding_model.onnx', 'hey_jarvis_v0.1.onnx'].map((f) => 'trezire/' + f)]);
 // 'wasm-unsafe-eval' lasă doar rularea modelelor de trezire (WebAssembly din fișierele proprii), nu și eval.
@@ -70,7 +71,7 @@ const raportAcum = () => { col?.scrie(); R.fa(pentruRaport).catch((e) => { conso
 const punte = creeazaPunte({ conv, fise, intreaba: intreabaIeftin, stare, anunta, sesiune, proiecte, noteazaApi: noteazaCheltuiala, setari }, { ceasuri: !process.env.JARVIS_FARA_CEASURI });
 
 /* ---------- „Fă tu în Claude Code”, rețetele și cronologia pe proiect (flux-server.mjs) ---------- */
-const fluxul = creeazaFlux({ lucrareProprie, opresteLucrare, semnaleaza, anunta, intreaba: intreabaIeftin, ruleaza, motorPentru: punte.depsTura.motorPentru, cont: punte.depsTura.cont });
+const fluxul = creeazaFlux({ lucrari, lucrareProprie, opresteLucrare, semnaleaza, anunta, intreaba: intreabaIeftin, ruleaza, motorPentru: punte.depsTura.motorPentru, cont: punte.depsTura.cont });
 leagaFluxul({ prinde: fluxul.prinde, laAcord: fluxul.laAcord });
 
 // `proprii`: ce panouri are rost să arate pagina.

@@ -71,7 +71,7 @@ export function compune({ zi, noapte = [], idei = [], laTine = [], acorduri = []
     for (const x of dimineata.slice(0, 10)) p.push(`- Propunere din tura de noapte: ${curat(x.d, 260)}${x.din ? ` (${curat(x.din, 120)})` : ''}`);
     for (const t of laTine.slice(0, 10)) p.push(`- ${curat(t, 220)}`);
   }
-  for (const x of sectiuni) if (x?.linii?.length) p.push('\n## ' + x.titlu, ...x.linii); // clienții, bugetele (studio-server.mjs)
+  for (const x of sectiuni) if (x?.linii?.length) p.push('\n## ' + x.titlu, ...x.linii); // clienții, bugetele (evidenta-server.mjs)
   if (vreme) p.push('\n## Vremea', vreme.text, vreme.filmare);
   if (credit.length) p.push('\n## Credit și plan', ...credit);
   if (mailuri) p.push('\n## Mailuri', String(mailuri).trim().slice(0, 1500));

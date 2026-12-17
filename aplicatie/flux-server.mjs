@@ -12,7 +12,7 @@ const peRand = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); retu
 const minute = (sec) => (sec < 90 ? `${Math.max(1, Math.round(sec))} s` : `${Math.round(sec / 60)} min`);
 
 /**
- * `d`: { lucrareProprie(o, lucru), opresteLucrare(id), semnaleaza(e), anunta(text, extra), intreaba (modelul ieftin sau null), ruleaza (creierul, pentru pașii „cere”), motorPentru(portofel), cont() }.
+ * `d`: { lucrari (tabla de lucrări, lucrari.mjs; poate lipsi), lucrareProprie(o, lucru), opresteLucrare(id), semnaleaza(e), anunta(text, extra), intreaba (modelul ieftin sau null), ruleaza (creierul, pentru pașii „cere”), motorPentru(portofel), cont() }.
  * `d.portofel` e doar pentru probe: din ce se plătește sesiunea (altfel mereu abonamentul).
  */
 export function creeazaFlux(d) {
@@ -48,6 +48,8 @@ export function creeazaFlux(d) {
   async function disponibil() { try { const c = await d.cont(); return !c.claude ? { ok: false, motiv: 'fara-claude' } : !c.abonament && !d.portofel ? { ok: false, motiv: 'fara-abonament' } : { ok: true, motiv: '' }; } catch { return { ok: false, motiv: 'fara-claude' }; } }
 
   /** Lucrarea, ca funcție pentru conversația comună. Totul se vede acolo: modelul ales, pașii, cardurile de acord, rezumatul. */
+  // Rularea se vede și pe tabla de lucrări (HUD, paletă, widgetul de pe telefon), cu pasul de acum; cel mult o schimbare pe secundă.
+  const peTabla = (r, stare, detalii = '') => { try { d.lucrari?.pune({ id: 'cc:' + r.id, fel: 'claude-code', titlu: r.titlu, stare, detalii, sursa: r.proiect }); } catch (e) { console.error(e); } };
   const lucruCC = (cerut) => async ({ emite, cereAcord, opreste, id, autonom }) => {
     const ales = C.alegeModel(cerut), r = { id, titlu: peRand(cerut.cerere, 80), proiect: cerut.proiect ?? '', model: ales.model, stare: 'pregatesc', inceput: Date.now(), folder: '', pasi: [], nrPasi: 0 };
     emite({ tip: 'decizie', model: ales.model, effort: 'high', nivel: 5, motiv: 'lucrare dată lui Claude Code', portofel: d.portofel ?? 'abonament', dece: ales.motiv, agent: C.AGENT_CC, ...(r.proiect ? { proiect: r.proiect } : {}) });
@@ -55,19 +57,20 @@ export function creeazaFlux(d) {
     const lipsa = await disponibil();
     if (!lipsa.ok) return emite({ tip: 'eroare', mesaj: lipsa.motiv === 'fara-abonament' ? 'Lucrul în Claude Code merge pe abonamentul Claude, iar el nu e conectat pe acest calculator.' : 'Claude nu e instalat pe acest calculator. Îl pui din Setări, la pașii de configurare.' });
     if (inLucru().length >= 2) return emite({ tip: 'eroare', mesaj: 'Lucrează deja două sesiuni Claude Code. Așteaptă una sau oprește-o.' });
-    rulari.set(id, r); semn('cc', id);
-    let p; try { emite({ tip: 'unealta', nume: 'brief', agent: C.AGENT_CC }); p = await pregateste(cerut); } catch (e) { rulari.delete(id); semn('cc', id); return emite({ tip: 'eroare', mesaj: peRand(e.message, 300) }); }
-    if (inLucru().some((x) => x !== r && x.folder && x.folder.toLowerCase() === p.folder.toLowerCase())) { rulari.delete(id); semn('cc', id); return emite({ tip: 'eroare', mesaj: 'În folderul acesta lucrează deja o sesiune Claude Code. Așteapt-o sau oprește-o.' }); }
+    rulari.set(id, r); semn('cc', id); peTabla(r, 'ruleaza', 'scriu brieful'); let ultimaTabla = 0;
+    let p; try { emite({ tip: 'unealta', nume: 'brief', agent: C.AGENT_CC }); p = await pregateste(cerut); } catch (e) { rulari.delete(id); semn('cc', id); peTabla(r, 'eroare', peRand(e.message, 150)); return emite({ tip: 'eroare', mesaj: peRand(e.message, 300) }); }
+    if (inLucru().some((x) => x !== r && x.folder && x.folder.toLowerCase() === p.folder.toLowerCase())) { rulari.delete(id); semn('cc', id); peTabla(r, 'eroare', 'folderul e ocupat de altă sesiune'); return emite({ tip: 'eroare', mesaj: 'În folderul acesta lucrează deja o sesiune Claude Code. Așteapt-o sau oprește-o.' }); }
     Object.assign(r, { titlu: p.titlu, proiect: p.proiect, folder: p.folder, fisierBrief: C.pastreazaBrief(p.brief), stare: 'lucreaza' });
     if (p.proiect && !cerut.proiect) emite({ tip: 'decizie', model: ales.model, effort: 'high', nivel: 5, motiv: 'lucrare dată lui Claude Code', portofel: d.portofel ?? 'abonament', dece: ales.motiv, agent: C.AGENT_CC, proiect: p.proiect });
-    emite({ tip: 'text', bucata: `Am scris brieful și am pornit Claude Code (${ales.model}) în ${p.folder}.\n\n` }); semn('cc', id);
+    emite({ tip: 'text', bucata: `Am scris brieful și am pornit Claude Code (${ales.model}) în ${p.folder}.\n\n` }); semn('cc', id); peTabla(r, 'ruleaza', ales.model);
     let rez;
     try {
       const motor = await d.motorPentru(d.portofel ?? 'abonament'); if (!motor) throw new Error('Claude nu e instalat pe acest calculator.');
       rez = await C.ruleazaCC({ brief: p.brief, folder: p.folder, model: ales.model, titlu: p.titlu }, { motor, emite, cereAcord, opreste, autonom, buget: d.portofel === 'api' ? d.buget ?? 0.5 : 0,
-        laSesiune: (s) => { r.sesiune = s; semn('cc', id); }, laPas: (pas) => { r.pasi.push(pas.detaliu ? `${pas.unealta}: ${pas.detaliu}` : pas.unealta); if (r.pasi.length > 30) r.pasi.shift(); r.nrPasi++; } });
+        laSesiune: (s) => { r.sesiune = s; semn('cc', id); }, laPas: (pas) => { r.pasi.push(pas.detaliu ? `${pas.unealta}: ${pas.detaliu}` : pas.unealta); if (r.pasi.length > 30) r.pasi.shift(); r.nrPasi++; if (Date.now() - ultimaTabla > 1000) { ultimaTabla = Date.now(); peTabla(r, 'ruleaza', r.pasi.at(-1)); } } });
     } catch (e) { rez = { sesiune: r.sesiune, rezumat: '', cost: 0, durataSec: Math.round((Date.now() - r.inceput) / 1000), ture: 0, pasi: [], refuzate: [], eroare: peRand(e.message, 300), oprit: false }; }
     const stare = rez.oprit ? 'oprit' : rez.eroare ? 'eroare' : 'gata', pornita = rez.pasi.length > 0 || !!rez.rezumat;
+    peTabla(r, stare, stare === 'eroare' ? peRand(rez.eroare, 150) : r.nrPasi === 1 ? 'un pas' : r.nrPasi + ' pași');
     Object.assign(r, { stare, sfarsit: Date.now(), sesiune: pornita ? rez.sesiune : r.sesiune, rezumat: rez.rezumat, eroare: rez.eroare ?? '', durataSec: rez.durataSec, echivalent: rez.cost });
     K.noteaza({ fel: 'cc', lucrare: id, proiect: p.proiect, titlu: p.titlu, model: ales.model, sesiune: pornita ? rez.sesiune : '', folder: p.folder, brief: r.fisierBrief, rezumat: rez.rezumat || rez.eroare, stare, durataSec: rez.durataSec, pasi: r.nrPasi, ture: rez.ture, refuzate: rez.refuzate, ...(d.portofel === 'api' ? { cost: rez.cost } : { echivalent: rez.cost }) });
     // Sesiunea intră și în cronologia punții, ca următoarea sesiune Claude Code și predările să știe de ea.

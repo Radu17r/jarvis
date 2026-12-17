@@ -2,7 +2,7 @@
 // Datele stau pe calculator (clienti.mjs de acolo); pe telefon foaia arată la fel, fără căile contractelor și fără aducerea din tabel.
 // Mesajele sunt ciorne de copiat: de aici nu se trimite nimic.
 import { limba, loc, t as T, tn } from './i18n.mjs';
-import './texte-studio.mjs';
+import './texte-evidenta.mjs';
 
 const $ = (s) => document.querySelector(s);
 export const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.flat(Infinity).filter((x) => x != null && x !== false)); return e; };

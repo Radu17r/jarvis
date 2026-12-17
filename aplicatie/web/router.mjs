@@ -48,6 +48,9 @@ const PE_ECRAN = [
   /\b(apasa|deschide|scrie|cauta|arata|deruleaza|inchide|selecteaza|completeaza|lipeste|fa)\b.*\b(pe|de pe) (calculator(ul)?|pc|laptop)\b/,
   new RegExp('\\b(deschide|scrie|cauta|apasa|pune|lipeste|completeaza|selecteaza|tasteaza|citeste)\\b.+\\b(in|din) (aplicatia |programul )?' + IN_APLICATIE + '\\b'),
 ];
+// Întrebări la care Jarvis doar se uită la ecran și răspunde („ce e pe ecran?”, „ce scrie în fereastra asta?”): un singur pas, fără apăsat și fără scris.
+const DOAR_PRIVIT = /\bce (e|este|vezi|scrie|apare|am) (pe ecran|aici|in fata)\b|\bce e gresit aici\b|\buita.te (pe|la) (ecran|fereastra|ce)\b|\bunde e (mouse|cursor)|\bce (e|este|vezi|scrie|apare) (in|pe|din) (fereastra|ecranul|desktop|monitor)/;
+const SCHIMBA_CEVA = /\b(apasa|click|clic|deruleaza|tasteaza|bifeaza|debifeaza|muta|misca|deschide|inchide|porneste|completeaza|lipeste|selecteaza|trimite|sterge|salveaza|rezolva|repara|corecteaza|schimba|modifica|instaleaza)\b|(?<!\bce )\bscrie (in|pe)\b|\b(apoi|dupa aceea|si dupa|iar la final)\b/;
 
 const REGULI = [
   { nivel: 5, motiv: 'lucrare lungă, cu mulți pași', chei: ['de la zero', 'montaj complet', 'tot montajul', 'videoclipul intreg', 'tot videoclipul', 'construieste', 'pipeline', 'tot proiectul', 'aplicatie noua', 'site nou', 'refa tot'] },
@@ -93,8 +96,13 @@ export function ruteaza(text, stare = {}) {
   if (peTelefon && !stare.agentFix) agent = null;
 
   // Lucrul pe ecranul calculatorului („apasă pe…”, „ce e pe ecran”, „scrie în Notepad…”) îl face tot Jarvis, cu unealta pc.
-  const pePC = !peTelefon && PE_ECRAN.some((r) => r.test(t));
+  // `stare.doarPrivit`: cererea vine din butonul „Ce e pe ecran”, cu captura atașată și regula „doar privești” în text.
+  const pePC = !peTelefon && (stare.doarPrivit === true || PE_ECRAN.some((r) => r.test(t)));
+  const doarPrivit = pePC && (stare.doarPrivit === true || (cuvinte <= 30 && DOAR_PRIVIT.test(t) && !SCHIMBA_CEVA.test(t)));
   if (pePC && !stare.agentFix) agent = null;
+
+  // O privire la ecran e o singură întrebare cu o imagine: treapta medie, nu lucrul pas cu pas.
+  if (nivel === null && doarPrivit) { nivel = 2; motiv = 'doar se uită la ecran'; }
 
   // 3. Comenzi care nu au nevoie de niciun model.
   const deschide = !peTelefon && !pePC && /^(te rog )?(deschide|porneste|inchide)\b/.test(t) && cuvinte <= 6 && areUna(t, APLICATII);
@@ -118,7 +126,7 @@ export function ruteaza(text, stare = {}) {
   // Pe telefon se lucrează pas cu pas, cu ecrane scrise de alții: nu sub nivelul 3, dacă nu a cerut el alt model.
   if (peTelefon && nivel > 0 && nivel < 3 && !cerut && !stare.nivelFix) { nivel = 3; motiv = 'lucru pe telefon, pas cu pas'; sigur = true; }
 
-  if (pePC && nivel > 0 && nivel < 3 && !cerut && !stare.nivelFix) { nivel = 3; motiv = 'lucru pe ecranul calculatorului, pas cu pas'; sigur = true; }
+  if (pePC && !doarPrivit && nivel > 0 && nivel < 3 && !cerut && !stare.nivelFix) { nivel = 3; motiv = 'lucru pe ecranul calculatorului, pas cu pas'; sigur = true; }
 
   // Unele domenii cer judecată chiar și la întrebări scurte (mailurile vin de la străini).
   if (agent?.nivelMinim > nivel && nivel > 0 && !cerut) { nivel = agent.nivelMinim; motiv = 'domeniul cere atenție'; }

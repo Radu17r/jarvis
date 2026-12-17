@@ -9,7 +9,7 @@ const D = mkdtempSync(join(tmpdir(), 'jarvis-clienti-')); process.env.JARVIS_DAT
 writeFileSync(join(D, 'config.json'), JSON.stringify({ nume: 'Ana', motor: 'claude', folder: D, gata: true }));
 const AICI = join(dirname(fileURLToPath(import.meta.url)), '..'), sursa = (f) => readFileSync(join(AICI, f), 'utf8');
 const teste = [], test = (n, f) => teste.push([n, f]);
-const K = await import('../clienti.mjs'), S = await import('../studio-server.mjs');
+const K = await import('../clienti.mjs'), S = await import('../evidenta-server.mjs');
 const ACUM = new Date(2026, 2, 16, 10, 0).getTime(), peste = (zile, ora = 10) => new Date(2026, 2, 16 + zile, ora, 0).getTime(), opt = { acum: ACUM };
 const gol = () => rmSync(K.FISIER, { force: true });
 /** Un client de probă cu un proiect; întoarce id-urile. */
@@ -168,7 +168,7 @@ test('ciornele de mesaje: reamintire de plată, revenire la ofertă, rundele ră
   assert.match(K.ciorna({ fel: 'aprobare', client: c, proiect: p, limba: 'en' }, ACUM).text, /approve it with the "Aprob" button/);
   K.schimba('factura-pune', { client: c, id: f.id, platita: true }, opt); assert.throws(() => K.ciorna({ fel: 'factura', client: c, factura: f.id }, ACUM), /plătită/); assert.throws(() => K.ciorna({ fel: 'amenintare', client: c }, ACUM), /necunoscută/);
   // Foaia doar copiază textul; serverul nu are nicio cale care să trimită un mesaj.
-  assert.match(sursa('web/clienti.mjs'), /navigator\.clipboard\.writeText/); assert.doesNotMatch(sursa('web/clienti.mjs') + sursa('studio-server.mjs'), /mailto:|send_message|\/api\/trimite/);
+  assert.match(sursa('web/clienti.mjs'), /navigator\.clipboard\.writeText/); assert.doesNotMatch(sursa('web/clienti.mjs') + sursa('evidenta-server.mjs'), /mailto:|send_message|\/api\/trimite/);
 });
 
 test('uneltele lui Jarvis: citesc evidența și notează ce spune omul (o rundă, o factură încasată, un memento); ajung la ambele motoare și la modelul local', async () => {
@@ -185,7 +185,7 @@ test('uneltele lui Jarvis: citesc evidența și notează ce spune omul (o rundă
   assert.match(citeste.ruleaza({ actiune: 'ciorna', nume: 'Studio Exemplu', fel: 'runde' }, null, ACUM), /^Ciornă, netrimisă \(pentru maria@example\.com\)\. O trimite el, dacă vrea:\n\nBună ziua, Maria,/);
   assert.throws(() => citeste.ruleaza({ actiune: 'client', nume: 'Nimeni' }, null, ACUM), /Nu găsesc clientul/);
   K.schimba('client-pune', { nume: 'Exemplu Doi' }, opt); assert.throws(() => citeste.ruleaza({ actiune: 'client', nume: 'exemplu' }, null, ACUM), /Sunt mai mulți/); assert.match(citeste.ruleaza({ actiune: 'client', nume: 'Studio Exemplu' }, null, ACUM), /^Studio Exemplu/);
-  assert.match(sursa('unelte-mcp.mjs'), /import\('\.\/studio-server\.mjs'\)\)\.unelteStudio\(\)/); assert.match(sursa('creier.mjs'), /telefon, unelteStudio\(\)\)\.filter/); assert.ok(S.unelteStudio().some((u) => u.nume === 'clienti_noteaza'));
+  assert.match(sursa('unelte-mcp.mjs'), /import\('\.\/evidenta-server\.mjs'\)\)\.unelteEvidenta\(\)/); assert.match(sursa('creier.mjs'), /telefon, unelteEvidenta\(\)\)\.filter/); assert.ok(S.unelteEvidenta().some((u) => u.nume === 'clienti_noteaza'));
   assert.match(citeste.descriere, /nu o trimiți/); assert.match(citeste.descriere, /Nu dai sfaturi fiscale sau juridice/);
   void c;
 });
@@ -207,20 +207,20 @@ test('serverul: comenzile foii, aceleași de pe telefon prin releu; aducerea din
 });
 
 test('foaia Clienți: butonul din meniu, textele în ambele limbi, fișierele ajung în pagină, în aplicația de telefon și în pachet', async () => {
-  const { puneLimba } = await import('../web/i18n.mjs'), { TEXTE_STUDIO } = await import('../web/texte-studio.mjs');
+  const { puneLimba } = await import('../web/i18n.mjs'), { TEXTE_EVIDENTA } = await import('../web/texte-evidenta.mjs');
   globalThis.document = { querySelector: () => null, documentElement: {} }; const { amintire, textRunde, bani } = await import('../web/clienti.mjs');
   const x = { fel: 'factura-restanta', client: 'Studio Exemplu', numar: 'EX-001', suma: 2500, moneda: 'RON', zile: 6 };
   puneLimba('ro'); assert.equal(amintire(x), 'Factura EX-001 (Studio Exemplu), 2.500 RON: restantă de 6 zile.'); assert.equal(textRunde({ folosite: 1, total: 3, ramase: 2, extra: false }), '1 folosită din 3 · 2 rămase'); assert.equal(textRunde({ folosite: 4, total: 4, ramase: 0, extra: true }), '4 folosite din 4 · niciuna rămasă · cu runda în plus');
   puneLimba('en'); assert.equal(amintire(x), 'Invoice EX-001 (Studio Exemplu), 2,500 RON: overdue by 6 days.'); assert.equal(amintire({ fel: 'oferta', client: 'Studio Exemplu', proiect: 'Clip', zile: 8 }), 'The offer for Clip (Studio Exemplu) was sent 8 days ago and has no answer.'); assert.equal(textRunde({ folosite: 1, total: 3, ramase: 2, extra: false }), '1 used of 3 · 2 left'); assert.equal(bani(12.5, 'EUR'), '12.5 EUR');
   for (const fel of ['factura-scadenta', 'actiune', 'memento']) for (const zile of [0, 3]) assert.doesNotMatch(amintire({ fel, client: 'C', numar: 'N', text: 'T', suma: 1, moneda: 'RON', zile, data: '2026-03-10' }), /[ăâîșț]|k\.am/);
   puneLimba('ro'); delete globalThis.document;
-  assert.ok(Object.keys(TEXTE_STUDIO.ro).length >= 100); for (const k of ['k.buton', 'k.runde.extra.nota', 'k.ciorna.nota', 'k.subsol']) assert.ok(TEXTE_STUDIO.en[k], k);
-  const pagina = sursa('web/clienti.mjs'), leg = sursa('web/studio.mjs');
-  assert.match(leg, /\['b-clienti', 'k\.buton', deschideClienti\]/); assert.match(leg, /pePC: o\.pePC, alege: o\.pePC \?/); assert.match(sursa('web/mici.mjs'), /pornesteStudio\(\{ pePC: o\.pePC, cere, local: o\.local/); assert.match(sursa('web/app.mjs'), /mici\.butonAnunt\(e\.panou\)/);
+  assert.ok(Object.keys(TEXTE_EVIDENTA.ro).length >= 100); for (const k of ['k.buton', 'k.runde.extra.nota', 'k.ciorna.nota', 'k.subsol']) assert.ok(TEXTE_EVIDENTA.en[k], k);
+  const pagina = sursa('web/clienti.mjs'), leg = sursa('web/evidenta.mjs');
+  assert.match(leg, /\['b-clienti', 'k\.buton', deschideClienti\]/); assert.match(leg, /pePC: o\.pePC, alege: o\.pePC \?/); assert.match(sursa('web/mici.mjs'), /pornesteEvidenta\(\{ pePC: o\.pePC, cere, local: o\.local/); assert.match(sursa('web/app.mjs'), /mici\.butonAnunt\(e\.panou\)/);
   assert.match(pagina, /pePC \? \[\['contract'/, 'calea contractului se pune doar pe calculator'); assert.match(pagina, /if \(!pePC\) return nota\(T\('k\.adu\.pc'\)\)/);
-  for (const f of ['studio.mjs', 'studio.css', 'texte-studio.mjs', 'clienti.mjs']) { assert.match(sursa('server.mjs'), new RegExp(`'${f.replace('.', '\\.')}'`), f + ' în server'); assert.match(sursa('web/sw.js'), new RegExp(`'${f.replace('.', '\\.')}'`), f + ' în sw.js'); assert.equal(sursa('../construire/construieste.mjs').split(`'${f}'`).length - 1 >= 2, true, f + ' în pachet și pe hosting'); }
-  for (const f of ['studio-server.mjs', 'clienti.mjs']) assert.match(sursa('../construire/construieste.mjs').split('\n').find((l) => l.startsWith('const FISIERE')), new RegExp(`'${f.replace('.', '\\.')}'`), f);
-  assert.match(sursa('web/index.html'), /<link rel="stylesheet" href="studio\.css">/); assert.doesNotMatch(sursa('web/studio.css'), /#[0-9a-f]{3,8}\b|rgb\(/i, 'doar culorile temei');
+  for (const f of ['evidenta.mjs', 'evidenta.css', 'texte-evidenta.mjs', 'clienti.mjs']) { assert.match(sursa('server.mjs'), new RegExp(`'${f.replace('.', '\\.')}'`), f + ' în server'); assert.match(sursa('web/sw.js'), new RegExp(`'${f.replace('.', '\\.')}'`), f + ' în sw.js'); assert.equal(sursa('../construire/construieste.mjs').split(`'${f}'`).length - 1 >= 2, true, f + ' în pachet și pe hosting'); }
+  for (const f of ['evidenta-server.mjs', 'clienti.mjs']) assert.match(sursa('../construire/construieste.mjs').split('\n').find((l) => l.startsWith('const FISIERE')), new RegExp(`'${f.replace('.', '\\.')}'`), f);
+  assert.match(sursa('web/index.html'), /<link rel="stylesheet" href="evidenta\.css">/); assert.doesNotMatch(sursa('web/evidenta.css'), /#[0-9a-f]{3,8}\b|rgb\(/i, 'doar culorile temei');
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

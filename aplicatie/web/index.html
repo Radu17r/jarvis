@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="stil.css">
 <link rel="stylesheet" href="mici.css">
 <link rel="stylesheet" href="media.css">
-<link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="evidenta.css">
 <script type="module" src="app.mjs"></script>
 </head>
 <body data-st="repaus">
@@ -26,9 +26,14 @@
     <div id="butoane">
       <button id="b-proiecte" data-i18n="b.proiecte" hidden>Proiecte</button>
       <button id="b-conversatii" data-i18n="b.conversatii" hidden>Conversații</button>
-      <button id="b-noaptea" data-i18n="b.noaptea">Noaptea</button>
-      <button id="b-retete" data-i18n="f.buton.retete">Rețete</button>
-      <button id="b-cronologie" data-i18n="f.buton.cronologie">Cronologie</button>
+      <div id="meniu-panouri">
+        <button id="b-panouri" data-i18n="b.panouri" aria-haspopup="true" aria-expanded="false" aria-controls="lista-panouri">Meniu</button>
+        <div id="lista-panouri" hidden>
+          <button id="b-retete" data-i18n="f.buton.retete">Rețete</button>
+          <button id="b-cronologie" data-i18n="f.buton.cronologie">Cronologie</button>
+          <button id="b-noaptea" data-i18n="b.noaptea">Noaptea</button>
+        </div>
+      </div>
       <button id="b-agenti" data-i18n="b.agenti" aria-pressed="false">Agenți</button>
       <button id="b-raport" aria-pressed="false"><span data-i18n="b.raport">Raport</span><span id="raport-punct" class="punct" hidden></span></button>
       <button class="ingust" data-panou="decizie" data-i18n="b.model" aria-expanded="false">Model</button>

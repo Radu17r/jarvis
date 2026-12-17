@@ -268,10 +268,19 @@ test('setările: controlul e pornit pe „Mă întreabă”; valorile greșite s
 
 test('routerul: cererile de pe ecran merg la unealta pc, cele de pe telefon rămân la telefon, comenzile simple rămân fără model', async () => {
   const agenti = [{ id: 'windows', nume: 'Windows', chei: ['windows', 'calculator', 'deschide', 'inchide', 'porneste'], val: 1 }, { id: 'documente', nume: 'Documente', chei: ['word', 'excel'], val: 1 }];
-  for (const t of ['apasă pe butonul Salvează', 'ce e pe ecran?', 'Jarvis, ce e greșit aici?', 'dă click pe meniul File', 'scrie în Notepad o listă de cumpărături', 'deschide în Word documentul de ieri', 'ce scrie în fereastra asta', 'unde e mouse-ul',
-    'arată-mi setările de sunet pe calculator', 'derulează în jos', 'uită-te pe ecran și spune-mi ce vezi', 'bifează căsuța a doua', 'caută în Chrome rețeta de cozonac']) {
+  for (const t of ['apasă pe butonul Salvează', 'dă click pe meniul File', 'scrie în Notepad o listă de cumpărături', 'deschide în Word documentul de ieri',
+    'arată-mi setările de sunet pe calculator', 'derulează în jos', 'bifează căsuța a doua', 'caută în Chrome rețeta de cozonac', 'uită-te pe ecran și apasă pe Salvează', 'ce e pe ecran? apoi închide fereastra', 'ce scrie pe ecran? corectează greșelile']) {
     const d = ruteaza(t, { agenti }); assert.equal(d.pc, true, t); assert.equal(d.agent, null, t); assert.ok(d.nivel >= 3, t); assert.equal(d.telefon, undefined, t);
   }
+  // Întrebările la care doar se uită la ecran nu sunt lucru în mai mulți pași: treapta medie, tot cu unealta pc (pentru citit textul exact).
+  for (const t of ['ce e pe ecran?', 'Ce e pe ecranul meu acum?', 'Jarvis, ce e greșit aici?', 'ce scrie în fereastra asta', 'unde e mouse-ul', 'uită-te pe ecran și spune-mi ce vezi']) {
+    const d = ruteaza(t, { agenti }); assert.equal(d.pc, true, t); assert.equal(d.agent, null, t); assert.equal(d.nivel, 2, t); assert.equal(d.model, 'Sonnet 5.5', t); assert.equal(d.motiv, 'doar se uită la ecran', t); assert.equal(d.sigur, true, t);
+  }
+  assert.equal(ruteaza('ce e pe ecran? cu opus', { agenti }).nivel, 3, 'modelul cerut de el rămâne'); assert.equal(ruteaza('ce e pe ecran? cu haiku', { agenti }).nivel, 1);
+  // Butonul „Ce e pe ecran” trimite întrebarea cu regula „doar privești” lipită (text lung, cu „apăsa” și „scrie” în el): tot treapta medie.
+  { const { cerereEcran } = await import('../interfata.mjs');
+    for (const q of ['', 'ce eroare e asta?', 'explică-mi pe larg tabelul acesta și spune-mi ce coloană are cele mai mari valori']) { const d = ruteaza(cerereEcran(q), { agenti, doarPrivit: true }); assert.equal(d.nivel, 2, q); assert.equal(d.pc, true, q); assert.equal(d.motiv, 'doar se uită la ecran', q); assert.equal(d.agent, null, q); }
+    assert.ok(ruteaza(cerereEcran(''), { agenti }).nivel >= 3, 'fără semnul butonului, textul lung ar urca la lucrul pas cu pas'); }
   assert.equal(ruteaza('apasă pe butonul OK', { agenti }).motiv, 'lucru pe ecranul calculatorului, pas cu pas'); assert.equal(ruteaza('apasă pe OK cu sonnet', { agenti }).nivel, 2, 'modelul cerut de el rămâne');
   for (const t of ['apasă pe Trimite pe telefon', 'deschide setările pe telefon', 'ce e pe ecranul telefonului meu']) { const d = ruteaza(t, { agenti }); assert.equal(d.pc, undefined, t); assert.equal(d.telefon, true, t); }
   const n = ruteaza('deschide notepad', { agenti }); assert.equal(n.nivel, 0); assert.equal(n.aplicatie, 'notepad'); assert.equal(n.pc, undefined);

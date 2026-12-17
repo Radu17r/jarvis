@@ -152,11 +152,14 @@ export function aproba(id, dePe = 'calculator') {
 /* ---------- Legătura din rețeaua de acasă (opțională) ---------- */
 // Un server mic, doar pentru previzualizări: ascultă pe adresa din rețeaua locală, dă doar fișierul „complet.mp4” al unei previzualizări și doar cui are cheia ei lungă, primită prin releul criptat.
 const PRIVATA = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
-// Întâi o adresă din plajele private. Unele routere de acasă împart altfel de adrese: atunci se ia una dintr-o rețea mică (mască de cel puțin 255.255.0.0), nu o adresă dată direct de furnizor.
-export function adresaLocala(ni = networkInterfaces()) {
-  const toate = Object.values(ni).flat().filter((a) => a && a.family === 'IPv4' && !a.internal);
-  return (toate.find((a) => PRIVATA.test(a.address)) ?? toate.find((a) => /^255\.255\.\d+\.\d+$/.test(a.netmask ?? '') && a.netmask !== '255.255.255.255'))?.address ?? null;
+// Doar o adresă din plajele private (10.x, 172.16–31.x, 192.168.x). Unele routere de acasă împart altfel de adrese, care arată ca unele publice: pe o asemenea rețea
+// legătura pornește doar dacă omul a spus anume că e rețeaua lui (`siNeprivata`, setarea previz.lanNeprivat), și atunci tot numai într-o rețea mică (mască de cel puțin 255.255.0.0), nu pe o adresă dată direct de furnizor.
+export function adresaLocala(ni = networkInterfaces(), { siNeprivata = false } = {}) {
+  const toate = Object.values(ni ?? networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal);
+  return (toate.find((a) => PRIVATA.test(a.address)) ?? (siNeprivata ? toate.find((a) => /^255\.255\.\d+\.\d+$/.test(a.netmask ?? '') && a.netmask !== '255.255.255.255') : undefined))?.address ?? null;
 }
+/** Ce fel de rețea are calculatorul, pentru avertizarea din setări: { are, privata }. Adresa însăși nu pleacă nicăieri. */
+export function reteaLocala(ni) { const a = adresaLocala(ni, { siNeprivata: true }); return { are: !!a, privata: !!a && PRIVATA.test(a) }; }
 const PAGINA = (nume) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${nume.replace(/[<>&"]/g, '')}</title><style>html,body{margin:0;height:100%;background:#000}video{width:100%;height:100%}</style></head><body><video src="complet.mp4" controls playsinline autoplay></video></body></html>`;
 let lan = null;
 /** Răspunde unei cereri din rețeaua locală. Exportat pentru teste. */
@@ -171,7 +174,7 @@ export function raspundeLan(req, res) {
   createReadStream(f, { start: de, end: pana }).pipe(res);
 }
 /** Pornește sau oprește serverul din rețeaua locală, după setare. Întoarce adresa lui de bază sau null. */
-export async function legaturaLan({ pornit = setariMedia().previz.lan, port = Number(process.env.JARVIS_PORT_LAN) || 0, gazda = adresaLocala() } = {}) {
+export async function legaturaLan({ pornit = setariMedia().previz.lan, port = Number(process.env.JARVIS_PORT_LAN) || 0, gazda = adresaLocala(undefined, { siNeprivata: setariMedia().previz.lanNeprivat === true }) } = {}) {
   if (!pornit || !gazda) { lan?.server.close(); lan = null; return null; }
   if (lan?.gazda === gazda) return lan.baza;
   lan?.server.close();

@@ -26,7 +26,7 @@ function parseaza(css, foaie) {
   })(css, '');
   return reguli;
 }
-const REGULI = [...parseaza(sursa('stil.css'), 'stil.css'), ...parseaza(sursa('mici.css'), 'mici.css'), ...parseaza(sursa('media.css'), 'media.css'), ...parseaza(sursa('studio.css'), 'studio.css'), ...parseaza(sursa('interfata.css'), 'interfata.css')]; // și HUD-ul cu paleta
+const REGULI = [...parseaza(sursa('stil.css'), 'stil.css'), ...parseaza(sursa('mici.css'), 'mici.css'), ...parseaza(sursa('media.css'), 'media.css'), ...parseaza(sursa('evidenta.css'), 'evidenta.css'), ...parseaza(sursa('interfata.css'), 'interfata.css')]; // și HUD-ul cu paleta
 const variabile = (tema) => Object.assign({}, ...REGULI.filter((r) => r.sel === ':root' && !r.media && (!r.tema || r.tema === tema)).map((r) => Object.fromEntries(Object.entries(r.decl).filter(([k]) => k.startsWith('--')))));
 const VAR = { intunecat: variabile('intunecat'), luminos: variabile('luminos') };
 

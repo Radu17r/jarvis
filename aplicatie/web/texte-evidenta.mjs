@@ -1,7 +1,7 @@
 // Textele foilor Clienți și Gust și ale bugetelor din Costuri, în română și în engleză. Se adaugă la tabelul din i18n.mjs când se încarcă pagina; cheile încep cu „k.”.
 import { TEXTE } from './i18n.mjs';
 
-export const TEXTE_STUDIO = {
+export const TEXTE_EVIDENTA = {
   ro: {
     'k.buton': 'Clienți', 'k.titlu': 'Clienți', 'k.deschide': 'Deschide Clienți', 'k.sigur': 'Sigur? Apasă din nou', 'k.salveaza': 'Salvează', 'k.pune': 'Pune', 'k.adauga': 'Adaugă', 'k.copiaza': 'Copiază', 'k.copiat': 'Copiat.', 'k.copiaza.mana': 'Textul e selectat: copiază-l cu Ctrl+C.',
     'k.gol': 'Niciun client încă. Adaugă primul mai jos sau adu-i dintr-un tabel.', 'k.neincasat': 'De încasat: {0}.', 'k.neincasat.nimic': 'Nicio factură neîncasată.', 'k.facturi.1': '{0} factură', 'k.facturi.n': '{0} facturi', 'k.restante.1': '{0} e restantă.', 'k.restante.n': '{0} sunt restante.',
@@ -65,4 +65,4 @@ export const TEXTE_STUDIO = {
     'k.subsol': 'Everything stays on your computer. Contracts are never opened and never leave: only the file location is remembered. Jarvis keeps the records; it gives no tax or legal advice.',
   },
 };
-for (const l of Object.keys(TEXTE_STUDIO)) Object.assign(TEXTE[l], TEXTE_STUDIO[l]);
+for (const l of Object.keys(TEXTE_EVIDENTA)) Object.assign(TEXTE[l], TEXTE_EVIDENTA[l]);

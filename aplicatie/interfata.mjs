@@ -144,7 +144,7 @@ export function creeazaInterfata(d) {
   /** Tot ce arată HUD-ul la deschidere; apoi se ține la zi din evenimentele conversației comune. */
   async function stareHud() {
     const st = await d.stare(), q = d.coadaNoapte?.() ?? null;
-    return { tip: 'hud', versiune: d.versiune, lucrari: [...lucrariNoapte(q), ...lucrari.lista()], noapte: { ruleaza: d.turaNoapte?.().ruleaza === true, inCoada: (q?.taskuri ?? []).filter((t) => t.stare === 'asteapta' && !t.interzis).length },
+    return { tip: 'hud', versiune: d.versiune, lucrari: ((tabla) => [...lucrariNoapte(q).filter((n) => !tabla.some((l) => l.id === n.id)), ...tabla])(lucrari.lista()), noapte: { ruleaza: d.turaNoapte?.().ruleaza === true, inCoada: (q?.taskuri ?? []).filter((t) => t.stare === 'asteapta' && !t.interzis).length },
       credit: creditHud(st), online: d.online?.() !== false, vreme: await vreme(d.locVreme?.() ?? ''), agenti: d.graf?.() ?? null, anunturi: d.anunturi?.() ?? [], setari: d.setari() };
   }
   /** Ce are nevoie paleta la deschidere: setările de aspect și tasta ei. */

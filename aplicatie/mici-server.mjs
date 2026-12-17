@@ -6,7 +6,7 @@ import { LIMITE, pentruEcran, primesteBucata, primesteCale, primesteFlux } from 
 import { pornesteLiniste, puneCalendar, stareLiniste } from './liniste.mjs';
 import { stareMotoare } from './motoare.mjs';
 import { setari } from './setari.mjs';
-import { COMENZI_STUDIO, costuriCuBugete, dePeTelefonStudio, pornesteStudio } from './studio-server.mjs';
+import { COMENZI_EVIDENTA, costuriCuBugete, dePeTelefonEvidenta, pornesteEvidenta } from './evidenta-server.mjs';
 import { lucrari } from './lucrari.mjs';
 
 let anunta = () => {}; // semnul pentru toate ecranele, primit de la server în pornesteMici
@@ -20,7 +20,7 @@ async function dupaRestaurare() {
 
 /** Comenzile POST ale paginii de pe calculator: (corp, res, json, req) → răspuns. */
 export const COMENZI_MICI = {
-  ...COMENZI_STUDIO, // clienții, bugetele și gustul (studio-server.mjs)
+  ...COMENZI_EVIDENTA, // clienții, bugetele și gustul (evidenta-server.mjs)
   '/api/costuri': async (b, res, json) => json(res, 200, costuriCuBugete()),
   // Fără nimic: starea „nu deranja”. Cu `calendar` sau `cuvinte`: schimbă sursa filmărilor (doar de aici, de pe calculator).
   '/api/liniste': async (b, res, json) => json(res, 200, { tip: 'liniste', liniste: b.calendar !== undefined || b.cuvinte !== undefined ? await puneCalendar(b) : stareLiniste({ pc: true }) }),
@@ -47,12 +47,12 @@ export async function dePeTelefon(c, emite) {
   if (c.tip === 'lucrari') { emite({ tip: 'lucrari', lista: lucrari.lista() }); return true; } // tabla de lucrări, pentru widgetul de pe telefon
   if (c.tip === 'liniste') { emite({ tip: 'liniste', liniste: stareLiniste() }); return true; }
   if (c.tip === 'fisier') { emite({ tip: 'fisier', ...primesteBucata(c) }); return true; } // o bucată dintr-un fișier atașat de pe telefon
-  return dePeTelefonStudio(c, emite); // clienții, bugetele și gustul
+  return dePeTelefonEvidenta(c, emite); // clienții, bugetele și gustul
 }
 
 /** Ceasurile funcțiilor mici. Nu pornesc în teste (JARVIS_FARA_CEASURI). */
 export function pornesteMici({ semnaleaza, anunta: spune }) {
-  anunta = semnaleaza; pornesteStudio({ anunta: spune, semnaleaza });
+  anunta = semnaleaza; pornesteEvidenta({ anunta: spune, semnaleaza });
   if (process.env.JARVIS_FARA_CEASURI) return;
   pornesteLiniste(semnaleaza); pornesteCopie();
 }

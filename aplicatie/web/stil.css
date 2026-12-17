@@ -51,6 +51,13 @@ body[data-st="ascult"] #stare { color: var(--tu); }
 #butoane button { color: var(--stins); min-height: 44px; padding: 8px 12px; white-space: nowrap; }
 #butoane button:hover, #butoane button[aria-expanded="true"] { color: var(--text); }
 #butoane .ingust { display: none; }
+/* Meniul de panouri: foile secundare sub un singur buton. */
+#meniu-panouri { position: relative; display: flex; }
+#b-panouri::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 3px 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+#lista-panouri { position: absolute; z-index: 4; top: calc(100% + 4px); right: 0; min-width: 210px; display: grid; padding: 8px; background: var(--foaie); border: 1px solid var(--linie); border-radius: 14px; box-shadow: 0 18px 60px var(--umbra); }
+#lista-panouri[hidden] { display: none; }
+#butoane #lista-panouri button { color: var(--text2); text-align: left; padding: 8px 14px; border-radius: 9px; font-size: inherit; }
+#butoane #lista-panouri button:hover, #butoane #lista-panouri button:focus-visible { color: var(--text); background: var(--adanc); }
 #opreste { color: var(--alarma); min-height: 40px; padding: 4px 16px; border: 1px solid currentColor; border-radius: 20px; white-space: nowrap; }
 #legatura { grid-area: leg; color: var(--alarma); font-size: 14px; text-align: center; padding-bottom: 8px; }
 #legatura:empty { display: none; }
@@ -205,6 +212,8 @@ progress::-webkit-progress-value { background: var(--jarvis); }
   #nota:empty { display: none; }
   #butoane { gap: 0; }
   #butoane .ingust { display: block; }
+  #meniu-panouri { position: static; }
+  #lista-panouri { position: fixed; inset: calc(64px + env(safe-area-inset-top)) 12px auto; }
   #b-setari span { display: none; }
   #b-setari { padding: 8px 6px; }
   aside { display: none; }
@@ -223,6 +232,8 @@ progress::-webkit-progress-value { background: var(--jarvis); }
   #stare { font-size: 13px; }
   #nota { display: none; }
   #butoane button { padding: 8px 7px; font-size: 15px; }
+  #b-panouri::after { display: none; }
+  #b-hud { display: none; } /* modul HUD e pentru ecranul calculatorului; pe o fereastră atât de îngustă nu are loc */
   #opreste { padding: 4px 12px; font-size: 15px; }
   /* Cât lucrează, butonul Oprește are prioritate. */
   header:has(#opreste:not([hidden])) #b-conversatii { display: none; }
@@ -232,6 +243,7 @@ progress::-webkit-progress-value { background: var(--jarvis); }
   footer { gap: 4px 8px; margin-top: 6px; }
 }
 /* Ferestre scunde (telefon culcat, tastatură deschisă): sfera lasă locul textului. */
+@media (max-width: 380px) { #butoane button { padding-inline: 5px; } }
 @media (max-height: 560px) { main { grid-template-rows: auto auto 0 minmax(0, 1fr) auto; } #scena, #loc { display: none; } }
 
 /* Pagina Agenți: Jarvis în mijloc (sfera), agenții în jur. Auriu = lucrează, albastru = așteaptă după tine. */

@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { extname, isAbsolute, join, parse, resolve, sep } from 'node:path';
 import { PRIVAT, config, ps } from './config.mjs';
 import { adaugaCronologie, norm } from './punte.mjs';
+import { lucrari } from './lucrari.mjs';
 
 export const DOSAR = join(PRIVAT, 'noapte'), F_SETARI = join(DOSAR, 'setari.json'), F_COADA = join(DOSAR, 'coada.json'), F_JURNAL = join(DOSAR, 'jurnal.jsonl'), F_STARE = join(DOSAR, 'stare.json'), ARHIVA = join(DOSAR, 'rezultate');
 const MODELE = { 'Haiku 5.5': 'claude-haiku-5-5', 'Sonnet 5.5': 'claude-sonnet-5-5', 'Opus 5.5': 'claude-opus-5-5' };
@@ -315,6 +316,8 @@ let inCurs = null;
  *   motorPentru(portofel) → { query, exe, env } sau null; cont() → { claude, abonament, api }; masoara(); foldere() → folderele din care are voie să citească; noteazaApi(dolari); anunta(text).
  * Întoarce { rulate, oprit }.
  */
+// Lucrarea care rulează acum se vede pe tabla de lucrări (HUD, paletă, widgetul de pe telefon).
+const peTabla = (t, stare, detalii = '') => { try { lucrari.pune({ id: 'noapte:' + t.id, fel: 'noapte', titlu: t.ce, stare, detalii, sursa: t.proiect ?? '' }); } catch (e) { console.error(e); } };
 export function ruleazaTura(deps, { acum = () => Date.now(), semnal } = {}) {
   return (inCurs ??= (async () => {
     let rulate = 0, oprit = 'gata';
@@ -330,17 +333,17 @@ export function ruleazaTura(deps, { acum = () => Date.now(), semnal } = {}) {
       const motor = await deps.motorPentru(d.portofel); if (!motor) { oprit = 'fara-motor'; break; }
       const t = rand[0], nr = q.taskuri.filter((x) => ['gata', 'esuat'].includes(x.stare)).length + 1, dosar = join(dosarIesire(s), zi);
       t.stare = 'ruleaza'; t.pornit = new Date(acum()).toISOString(); scrieCoada(q); puneStare({ ultimulMotiv: '' });
-      scrieJurnal({ ce: 'pornit', id: t.id, text: t.ce, model: t.model, portofel: d.portofel }, acum());
+      scrieJurnal({ ce: 'pornit', id: t.id, text: t.ce, model: t.model, portofel: d.portofel }, acum()); peTabla(t, 'ruleaza', t.model ?? '');
       const r = await ruleazaTask(t, { motor, dosar, nr, portofel: d.portofel, buget: d.portofel === 'api' ? Math.max(0.05, s.plafonApi - st.cheltuitApi) : 0, foldere: deps.foldere?.() ?? [], semnal });
       const q2 = coada(acum(), s), t2 = q2.taskuri.find((x) => x.id === t.id) ?? t;
       if (d.portofel === 'api' && r.cost) { puneStare({ cheltuitApi: Math.round((stare().cheltuitApi + r.cost) * 1e4) / 1e4 }); try { deps.noteazaApi?.(r.cost); } catch {} }
       if (r.stare === 'limita') {
         // Limita planului: lucrarea rămâne în listă și tura reia după ora la care se reface limita, dacă mai e noapte.
-        t2.stare = 'asteapta'; delete t2.pornit; scrieCoada(q2); const pana = r.pana > acum() ? r.pana : acum() + PAUZA_LIMITA; puneStare({ pauzaPana: pana });
+        t2.stare = 'asteapta'; delete t2.pornit; scrieCoada(q2); lucrari.scoate('noapte:' + t.id); const pana = r.pana > acum() ? r.pana : acum() + PAUZA_LIMITA; puneStare({ pauzaPana: pana });
         scrieJurnal({ ce: 'limita', id: t.id, pana: new Date(pana).toISOString(), text: 'Limita planului e plină.' }, acum()); continue; // următoarea trecere hotărăște: API în plafon, sau așteaptă
       }
       Object.assign(t2, { stare: r.stare, terminat: new Date(acum()).toISOString(), tokeniFolositi: r.tokeni, costReal: r.cost, durataSec: r.durataSec, portofel: r.portofel, refuzate: r.refuzate, ...(r.stare === 'gata' ? { fisier: r.fisier, rezumat: r.rezumat, linkuri: r.linkuri, dimineata: r.dimineata } : { eroare: r.eroare }) });
-      scrieCoada(q2); rulate++;
+      scrieCoada(q2); rulate++; peTabla(t, r.stare === 'gata' ? 'gata' : 'eroare', r.stare === 'gata' ? '' : String(r.eroare ?? '').slice(0, 150));
       scrieJurnal({ ce: r.stare, id: t.id, text: t.ce, tokeni: r.tokeni, cost: r.cost, durataSec: r.durataSec, portofel: r.portofel, ...(r.refuzate.length ? { refuzate: r.refuzate } : {}), ...(r.eroare ? { eroare: r.eroare } : {}), ...(r.fisier ? { fisier: r.fisier } : {}) }, acum());
       if (r.stare === 'gata') { try { adaugaCronologie({ proiect: t.proiect, sursa: 'noapte', titlu: t.ce, text: r.rezumat, deschise: r.dimineata, fisier: r.fisier, cheie: `noapte:${zi}:${t.id}` }); } catch {} }
     }

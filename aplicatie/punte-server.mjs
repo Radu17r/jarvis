@@ -8,7 +8,7 @@ import { exe, incarca, instalat, mediuCurat } from './motoare.mjs';
 import * as N from './noapte.mjs';
 import * as P from './punte.mjs';
 import * as I from './punte-inregistrare.mjs';
-import { gustPentruPropuneri, sectiuniBrief } from './studio-server.mjs';
+import { gustPentruPropuneri, sectiuniBrief } from './evidenta-server.mjs';
 import { prognoza } from './unelte.mjs';
 
 // Sesiunile pe care le pornește Jarvis însuși (motorul moștenește mediul) nu primesc context de la el și nu intră în coada lui.

@@ -1,7 +1,7 @@
 // Foaia Gust: regulile învățate despre cum îi place omului să arate lucrul lui, cu încrederea fiecăreia. Le vede, le confirmă, le șterge sau adaugă una.
 // Pe calculator alege și fișierul lui de gust și aprobă, rând cu rând, ce ar adăuga Jarvis în el; fără aprobare, fișierul nu se atinge.
 import { t as T, tn } from './i18n.mjs';
-import './texte-studio.mjs';
+import './texte-evidenta.mjs';
 import { buton, formular, h, nota } from './clienti.mjs';
 
 const DOMENII = ['video', 'foto', 'general'];

@@ -1,4 +1,4 @@
-// Versiunea 1.6.0, după unirea ramurilor: nimic din ce a adus vreuna nu lipsește din pachet, din pagina telefonului sau din lista de cereri a releului.
+// După unirea ramurilor (1.6.0, apoi valul al doilea la 1.7.0): nimic din ce a adus vreuna nu lipsește din pachet, din pagina telefonului sau din lista de cereri a releului.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -38,8 +38,31 @@ test('releul lasă să treacă cererile tuturor ecranelor de pe telefon și nimi
   // Și serverul are un răspuns pentru fiecare.
   for (const c of ['punte', 'vorbire', 'setari', 'memorie']) assert.match(server, new RegExp(`c\\.tip === '${c}'`), c);
 });
-test('versiunea 1.6.0 pe calculator, 1.2.0 pe telefon', () => {
-  assert.equal(JSON.parse(citeste('package.json')).version, '1.6.0');
+test('meniul de panouri: foile secundare stau sub un singur buton, fiecare cu numele lui', () => {
+  const pagina = citeste('web', 'index.html'), meniu = pagina.match(/<div id="meniu-panouri">[\s\S]*?<\/div>\s*<\/div>/)[0];
+  assert.match(meniu, /<button id="b-panouri" data-i18n="b\.panouri" aria-haspopup="true" aria-expanded="false" aria-controls="lista-panouri">/); assert.match(meniu, /<div id="lista-panouri" hidden>/);
+  for (const id of ['b-retete', 'b-cronologie', 'b-noaptea']) assert.ok(meniu.includes(`id="${id}"`), id);
+  // Celelalte și le pun singure modulele, tot în listă: Studio (media.mjs), Clienți și Gust (evidenta.mjs), Costuri (mici.mjs).
+  assert.match(citeste('web', 'media.mjs'), /id: 'b-studio'[\s\S]{0,160}\$\('#lista-panouri'\)/); assert.match(citeste('web', 'evidenta.mjs'), /#b-noaptea'\)\?\.before\(/); assert.match(citeste('web', 'mici.mjs'), /#lista-panouri'\)\?\.append\([\s\S]{0,120}id: 'b-costuri-meniu'/);
+  // În antet rămân doar butonul meniului și vederile mari.
+  const antet = pagina.match(/<div id="butoane">[\s\S]*?<button id="b-setari"/)[0].replace(meniu, ''); assert.deepEqual([...antet.matchAll(/<button (?:id="([\w-]+)"|class="ingust")/g)].map((m) => m[1] ?? 'model'), ['b-proiecte', 'b-conversatii', 'b-agenti', 'b-raport', 'model', 'b-setari']);
+  const app = citeste('web', 'app.mjs'); assert.match(app, /listaPanouri\.addEventListener\('click'/); assert.match(app, /e\.key === 'Escape'\) \{ if \(!listaPanouri\.hidden\)/);
+  const stil = citeste('web', 'stil.css'); assert.match(stil, /#lista-panouri \{ position: absolute;/); assert.match(stil, /#lista-panouri \{ position: fixed;/, 'pe telefon lista ține toată lățimea');
+});
+test('„Studio” e un singur lucru: foaia cu randări, previzualizări, spațiu și filmare; clienții, bugetele și gustul au fișierele lor de evidență', () => {
+  const web = readdirSync(join(AICI, 'web')), radacina = readdirSync(AICI);
+  for (const f of ['studio.mjs', 'studio.css', 'texte-studio.mjs']) assert.ok(!web.includes(f), f); assert.ok(!radacina.includes('studio-server.mjs'));
+  for (const f of ['evidenta.mjs', 'evidenta.css', 'texte-evidenta.mjs', 'media.mjs', 'media.css', 'texte-media.mjs']) assert.ok(web.includes(f), f); for (const f of ['evidenta-server.mjs', 'media-server.mjs']) assert.ok(radacina.includes(f), f);
+  assert.match(citeste('web', 'texte-media.mjs'), /'md\.titlu': 'Studio'/); assert.doesNotMatch(citeste('web', 'texte-evidenta.mjs'), /Studio(?! Exemplu)/, 'în textele clienților nu apare alt „Studio”');
+  const iduri = [...(citeste('web', 'index.html') + citeste('web', 'media.mjs') + citeste('web', 'evidenta.mjs') + citeste('web', 'mici.mjs') + citeste('web', 'interfata-butoane.mjs')).matchAll(/id(?:=|: )["'](b-[\w-]+)["']|\['(b-[\w-]+)', '/g)].map((m) => m[1] ?? m[2]);
+  assert.equal(new Set(iduri).size, iduri.length, 'două butoane cu același id: ' + iduri.filter((x, i) => iduri.indexOf(x) !== i));
+});
+test('tabla de lucrări primește tura de noapte, rulările Claude Code și exporturile urmărite', () => {
+  assert.match(citeste('noapte.mjs'), /lucrari\.pune\(\{ id: 'noapte:' \+ t\.id, fel: 'noapte'/); assert.match(citeste('flux-server.mjs'), /d\.lucrari\?\.pune\(\{ id: 'cc:' \+ r\.id, fel: 'claude-code'/); assert.match(citeste('media-server.mjs'), /lucrari\.pune\(\{ id, fel: 'randare'/);
+  assert.match(server, /creeazaFlux\(\{ lucrari, /); assert.match(citeste('interfata-server.mjs'), /lucrari\.leaga\(semnaleaza\)/);
+});
+test('versiunea 1.7.0 pe calculator, 1.2.0 pe telefon', () => {
+  assert.equal(JSON.parse(citeste('package.json')).version, '1.7.0');
   const gradle = citeste('..', 'android', 'app', 'build.gradle.kts'); assert.match(gradle, /versionName = "1\.2\.0"/); assert.match(gradle, /versionCode = 3\b/);
 });
 

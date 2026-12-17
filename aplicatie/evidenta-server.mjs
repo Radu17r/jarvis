@@ -9,7 +9,7 @@ import { setari } from './setari.mjs';
 
 const doarPC = (pePC) => { if (!pePC) throw new Error('Asta se face doar de pe calculator.'); };
 const obiect = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
-let anuntaStudio = null, semn = () => {}; // semnul pentru toate ecranele: foaia deschisă pe alt ecran se reîncarcă
+let anuntaEvidenta = null, semn = () => {}; // semnul pentru toate ecranele: foaia deschisă pe alt ecran se reîncarcă
 
 /* ---------- Clienții ---------- */
 /** Toate cererile foii Clienți. Fiecare schimbare întoarce foaia întreagă. De pe telefon nu se aduc tabele și nu se văd căile contractelor. */
@@ -31,7 +31,7 @@ export function cereBugete(ce, date, acum = Date.now()) {
   return { tip: 'bugete', costuri: costuriCuBugete(acum) };
 }
 /** Anunță o dată pe ciclu proiectele ajunse la 80% din buget și pe cele care l-au depășit. Ține cont de setarea „avertizare la 80%”. */
-export function verificaBugete({ anunta = anuntaStudio, acum = Date.now() } = {}) {
+export function verificaBugete({ anunta = anuntaEvidenta, acum = Date.now() } = {}) {
   if (!setari().avertizare80) return null;
   const c = costuriCuBugete(acum), noi = B.deAnuntat(c); if (!noi.length) return null;
   const text = 'Buget: ' + noi.map(B.textBuget).join(' ');
@@ -50,13 +50,13 @@ export const gustPentruAgent = (id) => { try { return G.textPentruAgent(id); } c
 /** Regulile sigure, pentru propunerile turei de noapte. */
 export const gustPentruPropuneri = () => G.pentruPropuneri();
 /** Uneltele lui Jarvis pentru clienți, bugete și gust, la ambele motoare și la modelul local. */
-export const unelteStudio = () => [...K.unelteClienti(), ...B.unelteBugete(() => costuri()), ...G.unelteGust()];
+export const unelteEvidenta = () => [...K.unelteClienti(), ...B.unelteBugete(() => costuri()), ...G.unelteGust()];
 
 /* ---------- Ce se leagă în server ---------- */
 const ALEGE = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d = New-Object Windows.Forms.OpenFileDialog; $d.Title = '{titlu}'; $d.Filter = '{filtru}'; if ($d.ShowDialog($f) -eq 'OK') { $d.FileName }";
 const alege = (titlu, filtru) => ps(ALEGE.replace('{titlu}', titlu).replace('{filtru}', filtru), '', 300_000);
 /** Comenzile POST ale paginii de pe calculator: (corp, res, json) → răspuns. */
-export const COMENZI_STUDIO = {
+export const COMENZI_EVIDENTA = {
   '/api/clienti': async (b, res, json) => json(res, 200, cereClienti(String(b.ce ?? 'stare'), b.date, 'calculator')),
   // Fereastra Windows de ales un fișier: tabelul de adus sau contractul unui proiect (se ține minte doar calea).
   '/api/bugete': async (b, res, json) => json(res, 200, cereBugete(String(b.ce ?? 'stare'), b.date)),
@@ -65,7 +65,7 @@ export const COMENZI_STUDIO = {
   '/api/clienti/alege': async (b, res, json) => json(res, 200, { fisier: b.fel === 'contract' ? await alege('Alege contractul', 'Documente (*.pdf;*.docx;*.doc;*.odt)|*.pdf;*.docx;*.doc;*.odt|Toate fișierele (*.*)|*.*') : await alege('Alege tabelul cu clienți', 'Tabele (*.csv;*.tsv;*.md;*.txt)|*.csv;*.tsv;*.md;*.txt') }),
 };
 /** Cererile venite de pe telefon. Întoarce true dacă a răspuns; o eroare ajunge pe telefon ca mesaj. */
-export async function dePeTelefonStudio(c, emite) {
+export async function dePeTelefonEvidenta(c, emite) {
   const raspunde = (f) => { try { emite(f()); } catch (e) { emite({ tip: 'eroare', mesaj: String(e.message).slice(0, 300) }); } return true; };
   if (c.tip === 'clienti') return raspunde(() => cereClienti(String(c.ce ?? 'stare'), c.date, 'telefon'));
   if (c.tip === 'gust') return raspunde(() => cereGust(String(c.ce ?? 'stare'), c.date, 'telefon'));
@@ -92,8 +92,8 @@ export function verificaAmintiri({ anunta, acum = Date.now() } = {}) {
   K.marcheazaAnuntate(noi.map((x) => x.cheie), acum); anunta?.(text, { panou: 'clienti' }); return text;
 }
 /** Pornește ceasurile. `anunta` pune un mesaj în conversație pe toate ecranele (și ca notificare pe telefon); `semnaleaza` doar împrospătează foile deschise. */
-export function pornesteStudio({ anunta, semnaleaza, jurnal = console.error } = {}) {
-  if (semnaleaza) semn = semnaleaza; if (anunta) anuntaStudio = anunta;
+export function pornesteEvidenta({ anunta, semnaleaza, jurnal = console.error } = {}) {
+  if (semnaleaza) semn = semnaleaza; if (anunta) anuntaEvidenta = anunta;
   if (process.env.JARVIS_FARA_CEASURI) return;
   const verifica = () => { try { verificaAmintiri({ anunta }); } catch (e) { jurnal(e); } try { verificaBugete({ anunta }); } catch (e) { jurnal(e); } };
   setTimeout(verifica, 90_000).unref(); setInterval(verifica, 15 * 60_000).unref();

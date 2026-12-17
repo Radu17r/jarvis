@@ -18,7 +18,8 @@ export const IMPLICITE_MEDIA = {
   // `foldere`: unde apar exporturile ({ cale, nume }); `stabilSec`: de câte secunde trebuie să nu se mai schimbe un fișier ca să fie socotit gata; `blocatMin`: după câte minute fără nicio schimbare un export neterminat e socotit blocat.
   randari: { pornit: true, foldere: [], stabilSec: 20, blocatMin: 10, intreaba: true },
   // `lan`: previzualizarea se poate deschide și direct de pe calculator, din rețeaua de acasă; `note`: unde se scriu observațiile („langa” fișier sau proiect, ori „jarvis” = în folderul de lucru).
-  previz: { lan: false, note: 'langa' },
+  // `lanNeprivat`: al doilea acord, cerut doar când rețeaua calculatorului nu are adrese private (legătura rămâne oprită fără el).
+  previz: { lan: false, lanNeprivat: false, note: 'langa' },
   // `pragProcent`: avertizare sub atâta la sută liber; `praguri`: prag în GB pe disc („G:” → 200); `principal`: discul pe care se filmează (gol = cel mai mare); `bitrate`: Mbps la filmare; `luni`: de când nu s-a mai atins un dosar ca să fie propus.
   disc: { pornit: true, pragProcent: 10, praguri: {}, principal: '', bitrate: 100, luni: 6 },
   filmare: { pornit: true, seara: '19:00', dimineata: '07:00', loc: '', lista: [] }, // lista goală = cea implicită, în limba aleasă
@@ -66,6 +67,8 @@ export function verificaMedia(o, acum = setariMedia()) {
       }
     } else if (k === 'previz') {
       if (v.lan !== undefined) n.previz.lan = bool(v.lan, 'Legătura din rețeaua de acasă');
+      if (v.lanNeprivat !== undefined) n.previz.lanNeprivat = bool(v.lanNeprivat, 'Acordul pentru o rețea fără adrese private');
+      if (!n.previz.lan) n.previz.lanNeprivat = false; // acordul ține doar cât e pornită legătura: la următoarea pornire se cere din nou
       if (v.note !== undefined) { if (!['langa', 'jarvis'].includes(v.note)) throw new Error('Observațiile se scriu lângă fișier sau în folderul lui Jarvis.'); n.previz.note = v.note; }
     } else if (k === 'disc') {
       if (v.pornit !== undefined) n.disc.pornit = bool(v.pornit, 'Urmărirea spațiului');

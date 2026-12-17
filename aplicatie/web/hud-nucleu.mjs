@@ -30,7 +30,11 @@ export function dinHud(s, h) {
 /** Un eveniment din conversația comună. Întoarce true dacă s-a schimbat ceva de desenat. */
 export function aplica(s, e, acum = Date.now()) {
   if (!e || typeof e !== 'object') return false;
-  if (e.tip === 'lucrari') { s.lucrari = (e.lista ?? []).filter((x) => !String(x.id).startsWith('noapte:')); return true; }
+  if (e.tip === 'lucrari') {
+    // Lucrările turei de noapte ajunse pe tablă se țin la zi de aici; cele știute doar din /api/hud rămân până la următoarea citire.
+    const l = e.lista ?? [], n = l.filter((x) => String(x.id).startsWith('noapte:')); s.lucrari = l.filter((x) => !String(x.id).startsWith('noapte:'));
+    s.noapte = [...s.noapte.filter((x) => !n.some((y) => y.id === x.id)), ...n]; return true;
+  }
   if (e.tip === 'retea') { s.online = e.online !== false; return true; }
   if (e.tip === 'anunt') { if (!s.anunturi.some((x) => x.id === e.id)) { s.anunturi.unshift({ id: e.id, text: e.text ?? '', la: ms(e.la ?? acum) }); s.anunturi.length = Math.min(s.anunturi.length, NOTIFICARI); } return true; }
   if (e.tip === 'cerere') { s.cereri.set(e.id, { id: e.id, text: e.text ?? '', la: ms(e.la ?? acum), agent: null, unealta: null, pas: null, acorduri: [] }); return true; }
