@@ -2,19 +2,26 @@
 
 Asistent personal pentru Windows, cu voce, scris și telefon. Vorbești cu un singur Jarvis, iar el dă lucrul unor agenți pe domenii: Windows, documente, Gmail, site-uri, vreme, cumpărături și altele. Alege singur cel mai ieftin model care răspunde la fel de bine.
 
-*Personal assistant for Windows with voice, text and a phone app. UI in Romanian. Works with ChatGPT (your own account) or a Claude API key.*
+*Personal assistant for Windows with voice, text and a phone app. UI in Romanian and English. Works with ChatGPT (your own account) or a Claude API key.*
 
 ## Ce face
 
 - Un singur chat pe PC, pe telefon și în browser. Conversația și memoria stau pe calculatorul tău și sunt aceleași peste tot.
 - Voce în română: spui „Hey Jarvis” și cererea ta. Poți și să dictezi sau să scrii.
+- Vocile lui Jarvis: voci naturale gratuite, online și offline, alese pe limbă (română, engleză) din Setări › Voce. Îl poți întrerupe când vorbește: începi să vorbești sau îi spui pe nume, iar el tace și te ascultă.
+- Învață cum vorbești: ține minte cuvintele pe care recunoașterea le stâlcește (de exemplu „blendar” → „Blender”), numele pe care le folosești des și cât de lungi îți sunt pauzele. O corectură poate avea un context, ca un cuvânt obișnuit să fie înlocuit doar unde are sens. Totul se vede și se șterge din Setări › Voce și nu pleacă de pe calculator.
 - Agenți afișați ca noduri: vezi ce face fiecare, cât a costat azi, și îi poți opri.
 - Îți cere acordul înainte de orice modificare, dacă nu alegi modul „Autonom”. Trimiterea de mesaje, ștergerile și plățile cer acord mereu.
-- Lucrează pe ecranul calculatorului, la cerere: vede ferestrele, apasă și scrie în ele, iar tu vezi pe ecran ce face. Dacă miști mouse-ul, pune pauză; Ctrl+Alt+Esc îl oprește pe loc. Băncile, parolele și Securitatea Windows sunt blocate.
+- Lucrează pe ecranul calculatorului, la cerere: vede ferestrele, apasă și scrie în ele, iar tu vezi pe ecran ce face. Pune pauză doar când pui mâna pe mouse sau scrii chiar în fereastra în care lucrează el (în altă fereastră îți vezi de treabă); ce scrie verifică literă cu literă; Esc sau Ctrl+Alt+Esc îl oprește pe loc. Băncile, parolele și Securitatea Windows sunt blocate.
+- Aplicația de telefon (Android, versiunea 1.1.0, în `android\`): același chat, plus cererile de acord ca notificări cu „Da” și „Nu”, chiar și cu ecranul blocat. La cerere, Jarvis de pe PC poate face pași pe telefon, fiecare cu acordul tău.
 - Telefonul vorbește cu PC-ul printr-un releu pe hostingul tău, criptat de la un capăt la altul: releul nu vede nimic.
 - Merge și fără internet, dacă ai [Ollama](https://ollama.com) cu un model pe calculator: pe „Automat” trece singur pe modelul local când internetul pică și înapoi când revine; ce are nevoie de internet rămâne păstrat și rulează la întoarcere. Opțional, voce locală (recunoaștere și vorbire) prin două servere de pe calculator, cu adresele trecute în Setări.
 - Când abonamentul Claude e plin, trece singur pe creditul API și spune până când; îi poți spune și cu vorba din ce să plătească („folosește creditul”, „treci pe abonament”). Sub fiecare răspuns vezi modelul, portofelul și costul.
 - Caută pe internet când are nevoie, și în conversația obișnuită.
+- Legătura cu Claude Code (Setări › Memorie): Jarvis apare ca unealtă în Claude Code, o conversație nouă pornește cu contextul proiectului (ce ai lucrat, ce a rămas deschis), iar la sfârșit rezumatul ajunge înapoi în memoria lui Jarvis. Comutatorul scrie și scoate doar intrările lui din setările Claude Code, cu o copie a fișierului dinainte.
+- Tura de noapte (ecranul „Noaptea”): seara îți propune ce poate face singur peste noapte (de exemplu „caută trei furnizori de ambalaje și compară prețurile”); alegi ce rămâne, iar dimineața găsești rezultatele într-un folder și în jurnal. Noaptea doar citește, caută și scrie în folderul ei; nu trimite, nu șterge și nu plătește nimic.
+- Briefing de dimineață: vremea, ce ai azi în proiecte, ce a făcut noaptea, ce așteaptă acordul tău și, dacă ai Gmail conectat, mailurile care cer răspuns.
+- Raportul săptămânal (PC și telefon) spune și ce variante plătite ar merita, cu prețul și motivul, doar ca propunere.
 - Setări pe toate ecranele: limba (română, engleză), tema (întunecat, luminos), vocea, unde rulează (Automat, Internet, Local), din ce se plătește (Automat, Credit API, Abonament), aplicații blocate, memorie, notificări.
 - Inelul sferei arată starea (ascultă, gândește, vorbește, așteaptă acordul, eroare, fără internet), cu sunete scurte la trezire, la final, la acord și la eroare.
 - Panou de costuri: pe zi, pe agent, pe model, pe portofel și pe proiect, cu estimarea lunii.
@@ -50,6 +57,8 @@ node test\test-sesiune.mjs
 node test\test-releu.mjs
 node test\test-plata.mjs
 node test\test-pc.mjs
+node test\test-i18n.mjs
+node test\test-contrast.mjs
 ```
 
 Celelalte teste sunt tot în `aplicatie\test\`. Nu costă nimic: folosesc un model fals.
@@ -60,6 +69,7 @@ Celelalte teste sunt tot în `aplicatie\test\`. Nu costă nimic: folosesc un mod
 |---|---|
 | `aplicatie\` | serverul local (Node), creierul și routerul de modele, uneltele, pagina web (`web\`), releul PHP (`releu\`), testele |
 | `construire\` | scriptul care face installerul și arhiva pentru hosting |
+| `android\` | aplicația de telefon (Kotlin); se construiește cu `android\unelte\gradle.sh assembleRelease`, pașii sunt în `android\INSTALARE.md` |
 
 ## Licențe
 

@@ -137,6 +137,8 @@ const paznicAplicatii = async (i) => {
   const b = eBlocata(String(i.tool_input?.command ?? '')); if (!b) return {};
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `Aplicația „${b}” e blocată de utilizator din Setări. Spune-i asta și nu încerca altă cale.` } };
 };
+// SDK-ul avertizează că pentru numele din lista aceasta nu mai cheamă canUseTool. E voit: uneltele proprii care schimbă ceva trec prin paznicii PreToolUse de mai jos
+// („ask” la aplica_curatare, cardul cerut direct la plata permanentă), iar cardurile apar. Verificat cu SDK-ul adevărat la 1.6.0.
 const CITIRE = ['Read', 'Glob', 'Grep', 'Skill', 'WebSearch', 'mcp__jarvis__*'];
 // Plata schimbată pentru totdeauna cere mereu cardul de acord, chiar și pe Autonom. Îl cere chiar paznicul uneltei, iar după „da” setarea o scrie aplicația, nu modelul.
 const ePlataPermanenta = (i) => i?.actiune === 'pune' && i.permanent === true;
