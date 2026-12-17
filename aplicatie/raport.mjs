@@ -186,7 +186,7 @@ export function puncte(rap) {
  * Face raportul pentru cele 7 zile care se termină cu `panaLa`. `azi` e ziua vie din colector; `verificari` poate fi dat gata (teste).
  * `intreaba` e apelul la modelul ieftin (sau null), `proiecte` și `agenti` sunt doar titluri.
  */
-export async function construieste({ panaLa = ziua(Date.now()), azi = null, verificari = null, intreaba = null, proiecte = [], agenti = [], fara = [], dosar = DOSAR_ZILE, acum = Date.now() } = {}) {
+export async function construieste({ panaLa = ziua(Date.now()), azi = null, verificari = null, intreaba = null, proiecte = [], agenti = [], fara = [], dosar = DOSAR_ZILE, acum = Date.now(), platite = null } = {}) {
   const sfarsit = Date.parse(panaLa + 'T12:00:00'), zile = zileIntre(ziua(sfarsit - 6 * ZI), panaLa), inainte = zileIntre(ziua(sfarsit - 13 * ZI), ziua(sfarsit - 7 * ZI));
   const st = adunaPC(zile, { dosar, azi }), stInainte = adunaPC(inainte, { dosar });
   const v = verificari ?? await verifica({ fara, acum });
@@ -198,6 +198,8 @@ export async function construieste({ panaLa = ziua(Date.now()), azi = null, veri
   completeazaTelefon(rap);
   if (!rap.telefon) rap.lipsa.push('Telefonul nu a trimis încă rezumatul lui pentru săptămâna aceasta.');
   const m = await functiiNoi(rap, { intreaba, proiecte, agenti }); rap.propuneri.functii = m.functii; rap.model = m.model;
+  // Opțiunile cu plată (propuneri-platite.mjs): doar de citit, fără acțiune. Nimic nu se cumpără de aici.
+  if (platite) { try { rap.propuneri.platite = (await platite(rap)).slice(0, 3).map(({ actiune, buton, ...p }) => ({ ...p, platit: true })); } catch { rap.propuneri.platite = []; } }
   if (!m.model) rap.lipsa.push('Ideile de funcții noi se scriu doar cu Claude conectat.');
   rap.puncte = puncte(rap);
   scrieJson(join(SAPT, rap.id + '.json'), rap);
@@ -227,9 +229,9 @@ export function momentProgramat(acum, { zi, ora }) {
 }
 let inCurs = null;
 /** Face raportul acum și anunță în conversație. O singură rulare odată. */
-export function fa({ azi, intreaba, proiecte, agenti, anunta, fara, verificari, acum = Date.now() } = {}) {
+export function fa({ azi, intreaba, proiecte, agenti, anunta, fara, verificari, platite, acum = Date.now() } = {}) {
   return (inCurs ??= (async () => {
-    const rap = await construieste({ panaLa: ziua(acum), azi: azi?.(), intreaba, proiecte: proiecte?.() ?? [], agenti: agenti?.() ?? [], fara, verificari, acum });
+    const rap = await construieste({ panaLa: ziua(acum), azi: azi?.(), intreaba, proiecte: proiecte?.() ?? [], agenti: agenti?.() ?? [], fara, verificari, platite, acum });
     puneStare({ nevazut: rap.id, ultimul: { id: rap.id, la: rap.facut, cost: rap.model?.cost ?? 0 } });
     anunta?.(`Raportul săptămânii e gata: ${rap.puncte.join('; ')}. Îl vezi la Raport.`, { raport: rap.id });
     return rap;
@@ -318,6 +320,7 @@ export function raportPeScurt(id) {
   if (rap.propuneri.optimizare.length) l.push('Optimizare:\n' + rap.propuneri.optimizare.map(p).join('\n'));
   if (rap.propuneri.sters.length) l.push('De dezinstalat sau șters:\n' + rap.propuneri.sters.map(p).join('\n'));
   if (rap.propuneri.functii.length) l.push('Funcții noi utile:\n' + rap.propuneri.functii.map((f) => `  ${f.titlu}: ${f.dece} ${f.cum}`).join('\n'));
+  if (rap.propuneri.platite?.length) l.push('Opțiuni cu plată (doar de citit; nu se cumpără nimic fără acordul utilizatorului):\n' + rap.propuneri.platite.map((f) => `  ${f.ce}: ${f.dece} ${f.cum}`).join('\n'));
   return l.join('\n');
 }
 /** Uneltele pentru motor (forma din unelte.mjs). `cuCuratare` doar la Claude, unde acordul se cere mereu înainte de execuție. */

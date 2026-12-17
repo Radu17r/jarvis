@@ -32,6 +32,12 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
   const buton = (text, onclick, p = {}) => h('button', { type: 'button', className: 'buton mic', textContent: text, onclick, ...p });
   const semn = (bine, text) => h('p', { className: 'set-semn ' + (bine === true ? 'bine' : bine === false ? 'rau' : 'neutru') }, h('i', { 'aria-hidden': 'true' }), h('span', { textContent: text }));
   const doarPC = (e) => (pePC ? e : null);
+  // Legătura cu Claude Code: comutatorul scrie sau scoate doar intrările lui Jarvis din setările Claude Code.
+  const legaturaClaude = (p) => {
+    const text = p.eroare || (!p.areClaudeCode ? t('s.punte.fara') : p.pornita && !p.deReparat ? t('s.punte.pornita') : p.carlige || p.mcp ? t('s.punte.reparat') : t('s.punte.oprita'));
+    return [rand(t('s.punte'), text, comutator(p.carlige || p.mcp, async (x) => { stare(t('s.punte.lucrez')); let mesaj = t('s.salvat'); try { await cere('/api/punte', { ce: 'legatura', date: { pornit: x } }); } catch (e) { mesaj = e.message; } await incarca(); stare(mesaj, mesaj !== t('s.salvat')); }, !p.areClaudeCode)),
+      h('p', { className: 'nota', textContent: t('s.punte.nota') + (p.copie ? ' ' + t('s.punte.copie', p.copie) : '') })];
+  };
 
   /* ---------- Grupurile ---------- */
   const PARTI = {
@@ -101,6 +107,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
         m.are ? rand(t('s.memorie.noapte'), m.fise ? t('s.memorie.noapte.nota', m.fise.fise) : t('s.memorie.noapte.nota0'), comutator(s.memorie.rezumate, (x) => pune({ memorie: { rezumate: x } }), !pePC)) : null,
         m.are ? rand(t('s.memorie.import'), m.import ? t('s.memorie.import.ultim', cand(m.import.la), m.import.conversatii) : t('s.memorie.import.nota'), comutator(s.memorie.importAuto, (x) => pune({ memorie: { importAuto: x } }), !pePC)) : null,
         m.are ? null : h('p', { className: 'nota', textContent: t('s.memorie.fara') }),
+        ...(pePC && d.punte ? legaturaClaude(d.punte) : []),
       ];
     },
     dispozitive: () => {

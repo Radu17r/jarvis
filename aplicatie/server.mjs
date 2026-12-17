@@ -8,10 +8,13 @@ import { fileURLToPath } from 'node:url';
 import { agenti } from './agenti.mjs';
 import * as colector from './colector.mjs';
 import { PRIVAT, config, dinInterfata, pregateste, ps, puneCheia, stergeCheia } from './config.mjs';
-import { intreabaIeftin, leagaAnunturile, leagaTelefonul, stare } from './creier.mjs';
+import { intreabaIeftin, leagaAnunturile, leagaTelefonul, noteazaCheltuiala, stare } from './creier.mjs';
 import { opresteVocea, pornesteVocea, recunoaste, rosteste, stareLocal, uitaStareaLocala } from './local.mjs';
 import { conecteazaChatGPT, instaleaza, stareMotoare } from './motoare.mjs';
 import { proiecte } from './proiecte.mjs';
+import { propuneriPlatite } from './propuneri-platite.mjs';
+import { creeazaPunte } from './punte-server.mjs';
+import { jurnal as jurnalNoapte } from './noapte.mjs';
 import * as R from './raport.mjs';
 import { creeazaReleu } from './releu-pc.mjs';
 import { coada, iaCoada, online, scoateDinCoada, urmaresteNet, verificaNet } from './retea.mjs';
@@ -22,7 +25,7 @@ import { acord, actiuneRaport, anunta, istoric, mesajVechi, opresteTot, pasTelef
 
 const AICI = dirname(fileURLToPath(import.meta.url)), PACHET = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')), VERSIUNE = PACHET.version;
 const TIPURI = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
-const WEB = new Set(['index.html', 'app.mjs', 'android.mjs', 'raport.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs',
+const WEB = new Set(['index.html', 'app.mjs', 'android.mjs', 'raport.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs', 'noaptea.mjs',
   // Cuvântul de trezire: detectorul, rularea lui și modelele, toate de pe acest calculator.
   'trezire.mjs', 'trezire-nucleu.mjs', 'trezire-lucrator.mjs', 'trezire-sunet.mjs', ...['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm', 'melspectrogram.onnx', 'embedding_model.onnx', 'hey_jarvis_v0.1.onnx'].map((f) => 'trezire/' + f)]);
 // 'wasm-unsafe-eval' lasă doar rularea modelelor de trezire (WebAssembly din fișierele proprii), nu și eval.
@@ -46,10 +49,15 @@ const pentruRaport = {
   // Titlurile proiectelor ajung doar la Claude (intreabaIeftin nu folosește alt furnizor) și doar la proprietar.
   proiecte: () => (proiecte()?.clienti ?? []).flatMap((c) => c.proiecte.filter((p) => !p.inchis).map((p) => `${p.titlu} (${c.client}): ${p.stadiu}`)),
   agenti: () => agenti().filter((a) => !a.oprit && a.val !== 2).map((a) => `${a.nume}${a.descriere ? ' (' + a.descriere + ')' : ''}`),
+  // Opțiunile cu plată din raport: din cifrele săptămânii, fără model. Doar de citit.
+  platite: async (rap) => propuneriPlatite({ rap, stare: await stare(), setari: setari(), limite: jurnalNoapte({ limita: 400 }).filter((j) => j.ce === 'limita' && Date.parse(j.la) > Date.now() - 7 * 864e5).length }),
 };
 if (!process.env.JARVIS_FARA_CEASURI) R.porneste({ setari: () => config().raport, ...pentruRaport });
 const raportPagina = (c) => R.pentruPagina({ id: c.id, vazut: c.vazut === true }, config().raport);
 const raportAcum = () => { col?.scrie(); R.fa(pentruRaport).catch((e) => { console.error(e); anunta('Nu am reușit să fac raportul: ' + String(e.message).slice(0, 200)); }); return raportPagina({}); };
+
+/* ---------- Legătura cu Claude Code, tura de noapte și briefingul (punte-server.mjs) ---------- */
+const punte = creeazaPunte({ conv, fise, intreaba: intreabaIeftin, stare, anunta, sesiune, proiecte, noteazaApi: noteazaCheltuiala, setari }, { ceasuri: !process.env.JARVIS_FARA_CEASURI });
 
 // `proprii`: ce panouri are rost să arate pagina.
 const stareCompleta = async () => ({ versiune: VERSIUNE, proprii: { proiecte: !!config().personal?.proiecte, conversatii: !!conv }, raportNou: R.areNou(), ...(await stare()), setari: setari(), online: online(), local: await stareLocal() });
@@ -61,7 +69,7 @@ const paginaSetari = async (dePe = 'calculator') => {
   const c = config(), s = setari(), st = await stare(), t = telefon.stare();
   return { tip: 'setari-pagina', versiune: VERSIUNE, pagina: PACHET.homepage ?? '', setari: dePe === 'calculator' ? s : { ...s, local: { ...s.local, pornesteVoce: s.local.pornesteVoce ? 'da' : '' } }, local: await stareLocal(true), online: online(), coada: coada().map(({ id, text, la }) => ({ id, text: text.slice(0, 200), la })),
     motor: c.motor, conectat: st.conectat, abonament: st.abonament, api: st.api, areCredit: st.areCredit, cheltuit: st.cheltuit, plafon: st.plafon, plafonLunar: c.plafonLunar, autonom: c.autonom === true, raport: c.raport, propriu: !!c.personal,
-    memorie: { are: !!conv, linii: liniiMemorie().length, fise: fise?.stareRezumate() ?? null, import: aduse?.ultimulImport() ?? null }, telefoane: releu?.dispozitive() ?? null, android: t ? { viu: t.viu === true, model: t.model ?? '' } : null };
+    memorie: { are: !!conv, linii: liniiMemorie().length, fise: fise?.stareRezumate() ?? null, import: aduse?.ultimulImport() ?? null }, punte: dePe === 'calculator' ? punte.legatura() : null, telefoane: releu?.dispozitive() ?? null, android: t ? { viu: t.viu === true, model: t.model ?? '' } : null };
 };
 const liniiMemorie = () => { try { return readFileSync(MEMORIE, 'utf8').split(/\r?\n/).filter((l) => l.trim()); } catch { return []; } };
 // Șterge o linie anume (după textul ei) sau tot. Fișierul rămâne al utilizatorului: îl poate corecta și de mână.
@@ -119,6 +127,7 @@ const releu = fisierReleu ? creeazaReleu({ dosar: PRIVAT, ...JSON.parse(readFile
   if (c.tip === 'agent') return emite(detaliiAgent(c.id));
   if (c.tip === 'comutaAgent') return emite(puneAgent(c.id, c.pornit));
   if (c.tip === 'raport') return emite(raportPagina(c));
+  if (c.tip === 'punte') { try { return emite(await punte.cere(String(c.ce ?? ''), c.date, 'telefon')); } catch (e) { return emite({ tip: 'eroare', mesaj: String(e.message).slice(0, 300) }); } }
   if (c.tip === 'raportActiune') return emite(actiuneRaport(c, 'telefon')); // doar pornește cererea de acord; nimic nu se face fără Da
   // Aplicația Android (android/INTEGRARE_PC.md): rezumatul săptămânii în bucăți, rezultatul unui pas cerut de Jarvis, starea telefonului.
   if (c.tip === 'telefon-raport') { bucataRaport(c); return emite({ tip: 'primit' }); }
@@ -151,6 +160,7 @@ const COMENZI = {
   },
   '/api/agent': async (b, res) => json(res, 200, detaliiAgent(b.id)),
   '/api/agent/comuta': async (b, res) => json(res, 200, puneAgent(b.id, b.pornit)),
+  '/api/punte': async (b, res) => json(res, 200, await punte.cere(String(b.ce ?? ''), b.date, 'calculator')),
   '/api/raport': async (b, res) => json(res, 200, raportPagina(b)),
   '/api/raport/acum': async (_, res) => json(res, 200, raportAcum()),
   '/api/raport/actiune': async (b, res) => json(res, 200, actiuneRaport(b, 'calculator')),

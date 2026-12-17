@@ -562,3 +562,20 @@ body[data-vedere="setari"] :is(#discutie, #loc, #scena, footer, #graf, #raport, 
   #setari .grup button:first-child { padding-left: 0; }
   .set-glisor { width: 100%; } .set-glisor input { flex: 1; width: auto; }
 }
+
+/* Foaia Noaptea: tura de noapte și briefingul */
+#sertar .butoane { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+#sertar .noaptea .scurt { font-size: 17px; line-height: 1.45; }
+#sertar .brief-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; border-top: 1px solid var(--linie); margin-top: 12px; padding-top: 12px; }
+#sertar .rand-comutator { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+#sertar .lucrare .ce { display: flex; align-items: flex-start; gap: 12px; }
+#sertar .lucrare input[type="checkbox"], #sertar input.comutator { width: auto; min-height: 0; margin: 4px 0 0; padding: 0; flex: none; }
+#sertar .lucrare.esuat .stadiu, #sertar .nota.alarma { color: var(--alarma); }
+#sertar .rezultat { display: grid; gap: 4px; }
+#sertar .linkuri { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 15px; }
+#sertar .marunte li { border: 0; padding: 3px 0; font-size: 15px; color: var(--text2); }
+#sertar .rand-setare { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; padding: 8px 0; }
+#sertar .rand-setare small { display: block; color: var(--stins); font-size: 13.5px; }
+#sertar .rand-setare :is(input[type="time"], input[type="number"], select) { width: auto; min-height: 42px; margin: 0; padding: 6px 12px; background: var(--fond); border: 1px solid var(--contur); border-radius: 10px; color: inherit; }
+#sertar .rand-setare input[type="text"] { flex: 1 1 240px; margin: 0; }
+.propuneri em.platit { font-style: normal; font-size: 12.5px; padding: 1px 8px; border: 1px solid var(--contur); border-radius: 10px; color: var(--stins); }

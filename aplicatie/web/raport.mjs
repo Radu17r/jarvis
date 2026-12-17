@@ -131,9 +131,9 @@ function propuneri(nume, lista, { fel, raportId, laActiune, gol, cls = '', nativ
   return card('propuneri' + cls, nume, ale.length ? h('ul', {}, ...ale.map((p) => {
     const stare = h('span', { className: 'nota', role: 'status' });
     const buton = p.peTelefon ? (nativ?.cere ? h('button', { type: 'button', className: 'buton mic', textContent: 'Deschide Verificarea', onclick: () => nativ.cere('deschide', { ecran: 'verificare' }).catch((e) => (stare.textContent = e.message)) }) : null) : p.actiune && !p.doarCitire && !p.facut ? h('button', { type: 'button', className: 'buton mic', textContent: p.buton ?? 'Fă asta', onclick: async () => { buton.disabled = true; stare.textContent = ''; try { await laActiune(raportId, p.id); } catch (e) { stare.textContent = e.message; buton.disabled = false; } } }) : null;
-    return h('li', {}, h('div', { className: 'ce' }, h('b', { textContent: p.ce ?? p.titlu }), p.octeti ? h('span', { className: 'marime', textContent: marime(p.octeti) }) : null, p.pe === 'telefon' && fel === 'impreuna' ? h('em', { textContent: 'telefon' }) : null),
+    return h('li', {}, h('div', { className: 'ce' }, h('b', { textContent: p.ce ?? p.titlu }), p.octeti ? h('span', { className: 'marime', textContent: marime(p.octeti) }) : null, p.pe === 'telefon' && fel === 'impreuna' ? h('em', { textContent: 'telefon' }) : null, p.platit ? h('em', { className: 'platit', textContent: 'cu plată' }) : null),
       h('p', { textContent: p.dece }), p.cum ? h('p', { className: 'cum', textContent: p.cum }) : null,
-      p.facut ? h('span', { className: 'nota', textContent: 'Făcut.' }) : p.doarCitire ? h('span', { className: 'nota', textContent: 'Doar de văzut: de pe acest disc Jarvis nu șterge.' }) : buton, stare);
+      p.platit ? h('span', { className: 'nota', textContent: 'Doar o propunere: Jarvis nu cumpără și nu schimbă niciun plan.' }) : p.facut ? h('span', { className: 'nota', textContent: 'Făcut.' }) : p.doarCitire ? h('span', { className: 'nota', textContent: 'Doar de văzut: de pe acest disc Jarvis nu șterge.' }) : buton, stare);
   })) : nota(gol));
 }
 
@@ -178,7 +178,7 @@ export function creeazaRaport({ leg, pePC, laDiscutie, laPunct, nativ }) {
         card('zile', 'Pe zile', bareZile(d)), card('ore', 'Pe zile și ore', harta(d), h('p', { className: 'scara', ariaHidden: 'true' }, 'mai puțin ', h('i', { className: 't1' }), h('i', { className: 't2' }), h('i', { className: 't3' }), h('i', { className: 't4' }), ' mai mult')),
         aplicatii(d, fel), spatiu(r, fel), fel === 'telefon' ? null : eliberezi(r), actualizari(r, fel),
         propuneri('Optimizare', r.propuneri.optimizare, { ...comun, gol: 'Nimic de îmbunătățit săptămâna aceasta.' }),
-        propuneri('Funcții noi utile', r.propuneri.functii, { ...comun, fel: 'impreuna', gol: 'Ideile se scriu cu Claude conectat, din ce ai folosit în săptămâna aceasta.' }),
+        propuneri('Funcții noi utile', [...r.propuneri.functii, ...(r.propuneri.platite ?? [])], { ...comun, fel: 'impreuna', gol: 'Ideile se scriu cu Claude conectat, din ce ai folosit în săptămâna aceasta.' }),
         propuneri('De dezinstalat sau șters', r.propuneri.sters, { ...comun, cls: ' sters', gol: 'Nimic de șters.' }),
         fel === 'telefon' ? null : sistem(r)),
       h('div', { className: 'raport-subsol' }, setari(),

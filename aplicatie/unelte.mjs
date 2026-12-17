@@ -66,7 +66,7 @@ export function tineMinte(text) {
 }
 
 /** Lista pentru ambele motoare. `siteuri` vine din configurare; `conversatii` e modulul care le citește, iar `rezumate` uneltele din fișele lor, doar la proprietar. */
-export const unelte = (siteuri = [], conversatii = null, rezumate = [], raport = [], telefon = []) => [
+export const unelte = (siteuri = [], conversatii = null, rezumate = [], raport = [], telefon = [], altele = []) => [
   { nume: 'prognoza', descriere: 'Vreme și vânt la 3 ore pentru o localitate. Ziua 1 este azi, deci mâine înseamnă 2 zile.', citeste: true,
     schema: { type: 'object', required: ['loc', 'zile'], properties: { loc: { type: 'string' }, zile: { type: 'integer', minimum: 1, maximum: 7 } } }, ruleaza: (a) => prognoza(a.loc, Math.min(7, Math.max(1, Number(a.zile) || 2))) },
   ...(siteuri.length ? [{ nume: 'verifica_site', descriere: 'Verifică prima pagină a unui site propriu: stare, certificat, linkuri și resurse rupte, texte provizorii. Doar citește.', citeste: true,
@@ -77,5 +77,6 @@ export const unelte = (siteuri = [], conversatii = null, rezumate = [], raport =
   ...rezumate,
   ...raport,
   ...telefon, // doar cât aplicația Jarvis de pe telefon e conectată
+  ...altele, // tura de noapte și briefingul
   ...(conversatii?.unelteConversatii() ?? []),
 ];
