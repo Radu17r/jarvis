@@ -195,7 +195,7 @@ function arataOcupat() {
 }
 let android = null; // legătura cu aplicația Jarvis pentru Android; rămâne null în orice browser obișnuit
 function aplica(e) {
-  graf.eveniment(e); raport.eveniment(e); setari.eveniment(e);
+  graf.eveniment(e); raport.eveniment(e); setari.eveniment(e); mici.eveniment(e);
   if (e.tip === 'setari') return aplicaSetari(e.setari);
   if (e.tip === 'retea') { if (stareJ) stareJ.online = e.online; puneRetea(); arataStarea(); if (e.online) recCazut = false; return; }
   if (android?.aplica(e)) return; // un pas cerut de Jarvis pe acest telefon: îl execută aplicația
@@ -365,7 +365,7 @@ function laTrezire() {
   if (mod !== 'conversatie') return;
   // Cât vorbește, propria voce nu îl trezește. Cu „întrerupere” pornită din Setări, chemarea îl oprește din vorbit și te ascultă.
   if (st === 'vorbesc') { if (!S.voce.intrerupere) return; tura++; taci(); }
-  trezitLa = Date.now(); treazPana = trezitLa + 12000; scena.puls = 1; camp.placeholder = T('asculta.da');
+  mici.trezit(); trezitLa = Date.now(); treazPana = trezitLa + 12000; scena.puls = 1; camp.placeholder = T('asculta.da');
   if (!rec) asculta();
 }
 
@@ -513,5 +513,5 @@ if (PC) {
     if (android) { android.laConectare(); setInterval(() => android.laConectare(), 4 * 60_000); } // calculatorul socotește telefonul conectat 10 minute de la ultimul semn
   }
 }
-mici.porneste({ scena });
+mici.porneste({ scena, setari: () => S, pePC: PC });
 traieste();
