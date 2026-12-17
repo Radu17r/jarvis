@@ -47,7 +47,7 @@ export async function verificaDescarcari({ importa, acum = Date.now() }) {
 }
 
 /** Verifică la pornire, apoi la fiecare cinci minute. */
-export function porneste({ importa, jurnal = console.error }) {
-  const o = () => verificaDescarcari({ importa }).then((l) => { for (const x of l) jurnal(`Export claude.ai adus singur: ${x.conversatii} conversații.`); }, (e) => jurnal(e));
+export function porneste({ importa, jurnal = console.error, pornit = () => true }) {
+  const o = () => !pornit() ? null : verificaDescarcari({ importa }).then((l) => { for (const x of l) jurnal(`Export claude.ai adus singur: ${x.conversatii} conversații.`); }, (e) => jurnal(e));
   setTimeout(o, 20_000).unref(); setInterval(o, 300_000).unref();
 }

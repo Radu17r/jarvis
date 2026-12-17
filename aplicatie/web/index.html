@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ro">
+<html lang="ro" data-tema="intunecat" data-text="normal">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -17,28 +17,31 @@
 <canvas id="scena" aria-hidden="true"></canvas>
 <main>
   <header>
-    <div id="titlu"><h1>Jarvis</h1> <span id="stare" role="status">în așteptare</span></div>
-    <button id="opreste" hidden>Oprește</button>
+    <div id="titlu"><h1>Jarvis</h1> <span id="stare" role="status">în așteptare</span> <span id="retea" class="insigna" role="status" hidden>Offline</span></div>
+    <button id="opreste" data-i18n="b.opreste" hidden>Oprește</button>
     <p id="nota" role="status"></p>
     <div id="butoane">
-      <button id="b-proiecte" hidden>Proiecte</button>
-      <button id="b-conversatii" hidden>Conversații</button>
-      <button id="b-agenti" aria-pressed="false">Agenți</button>
-      <button id="b-raport" aria-pressed="false">Raport<span id="raport-punct" class="punct" hidden></span></button>
-      <button class="ingust" data-panou="decizie" aria-expanded="false">Model</button>
-      <button id="configurare" hidden>Configurare</button>
+      <button id="b-proiecte" data-i18n="b.proiecte" hidden>Proiecte</button>
+      <button id="b-conversatii" data-i18n="b.conversatii" hidden>Conversații</button>
+      <button id="b-agenti" data-i18n="b.agenti" aria-pressed="false">Agenți</button>
+      <button id="b-raport" aria-pressed="false"><span data-i18n="b.raport">Raport</span><span id="raport-punct" class="punct" hidden></span></button>
+      <button class="ingust" data-panou="decizie" data-i18n="b.model" aria-expanded="false">Model</button>
     </div>
+    <button id="b-setari" aria-pressed="false" aria-label="Setări" data-i18n-aria="b.setari">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l1.9-1.5-1.9-3.3-2.3.9a7.6 7.6 0 0 0-2.6-1.5L14.1 2.7h-4.2l-.4 2.4a7.6 7.6 0 0 0-2.6 1.5l-2.3-.9-1.9 3.3 1.9 1.5a7.6 7.6 0 0 0 0 3l-1.9 1.5 1.9 3.3 2.3-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.4h4.2l.4-2.4a7.6 7.6 0 0 0 2.6-1.5l2.3.9 1.9-3.3z"/></svg>
+      <span data-i18n="b.setari">Setări</span>
+    </button>
   </header>
   <p id="legatura" role="status"></p>
-  <button id="instaleaza" hidden>Pune Jarvis pe ecranul telefonului</button>
+  <button id="instaleaza" data-i18n="b.instaleaza" hidden>Pune Jarvis pe ecranul telefonului</button>
 
-  <aside id="agenti" aria-label="Agenți">
-    <h2>Agenți</h2><ul class="val1"></ul>
-    <div id="al2lea" hidden><h2>După conectarea conturilor</h2><ul class="val2"></ul></div>
+  <aside id="agenti" aria-label="Agenți" data-i18n-aria="b.agenti">
+    <h2 data-i18n="b.agenti">Agenți</h2><ul class="val1"></ul>
+    <div id="al2lea" hidden><h2 data-i18n="agenti.dupa">După conectarea conturilor</h2><ul class="val2"></ul></div>
   </aside>
 
   <div id="loc" aria-hidden="true"></div>
-  <section id="discutie" aria-label="Conversația" tabindex="0"><button id="mai-vechi" hidden>Arată mesajele mai vechi</button><div id="ture" aria-live="polite"></div></section>
+  <section id="discutie" aria-label="Conversația" data-i18n-aria="discutie" tabindex="0"><button id="mai-vechi" data-i18n="mai.vechi" hidden>Arată mesajele mai vechi</button><div id="ture" aria-live="polite"></div></section>
 
   <section id="graf" aria-label="Agenți" hidden>
     <button type="button" id="graf-acord" class="buton plin" hidden>Îți cere acordul · Vezi</button>
@@ -49,41 +52,50 @@
 
   <section id="raport" aria-label="Raport săptămânal" tabindex="-1" hidden><div id="raport-corp"></div></section>
 
-  <aside id="decizie" aria-label="Alegerea modelului">
-    <h2>Model ales pentru ultima cerere</h2>
+  <section id="setari" aria-label="Setări" data-i18n-aria="b.setari" tabindex="-1" hidden><div id="setari-corp"></div></section>
+
+  <aside id="decizie" aria-label="Alegerea modelului" data-i18n-aria="dec.eticheta">
+    <h2 data-i18n="dec.titlu">Model ales pentru ultima cerere</h2>
     <div id="model">—</div>
     <div id="efort"></div>
     <div id="scara"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="capete"><span>gratuit</span><span>maxim</span></div>
-    <p id="motiv">Spune sau scrie ceva.</p>
+    <div class="capete"><span data-i18n="dec.gratuit">gratuit</span><span data-i18n="dec.maxim">maxim</span></div>
+    <p id="motiv" data-i18n="dec.start">Spune sau scrie ceva.</p>
     <p id="lucru" role="status"></p>
-    <section id="plata"><h2>Din ce se plătește</h2><p id="portofel"></p><ul id="conturi"></ul></section>
-    <section id="permisiuni"><h2>Cât de liber lucrează</h2>
-      <div class="grup" role="group" aria-label="Permisiuni"><button data-liber="0" aria-pressed="true">Mă întreabă</button><button data-liber="1" aria-pressed="false">Autonom</button></div>
+    <section id="rulare"><h2 data-i18n="dec.rulare">Unde rulează</h2>
+      <div class="grup" role="group" aria-label="Unde rulează" data-i18n-aria="dec.rulare"><button data-rulare="automat" data-i18n="s.automat" aria-pressed="true">Automat</button><button data-rulare="internet" data-i18n="s.mod.internet" aria-pressed="false">Internet</button><button data-rulare="local" data-i18n="s.mod.local" aria-pressed="false">Local</button></div>
+      <p id="rulare-nota"></p>
+    </section>
+    <section id="plata"><h2 data-i18n="dec.plata">Din ce se plătește</h2>
+      <div class="grup" id="g-plata" role="group" aria-label="Din ce se plătește" data-i18n-aria="dec.plata"><button data-plata="automat" data-i18n="s.automat" aria-pressed="true">Automat</button><button data-plata="api" data-i18n="s.plata.api" aria-pressed="false">Credit API</button><button data-plata="abonament" data-i18n="s.plata.abonament" aria-pressed="false">Abonament</button></div>
+      <p id="portofel"></p><ul id="conturi"></ul>
+    </section>
+    <section id="permisiuni"><h2 data-i18n="dec.liber">Cât de liber lucrează</h2>
+      <div class="grup" role="group" aria-label="Permisiuni" data-i18n-aria="dec.permisiuni"><button data-liber="0" data-i18n="perm.intreaba" aria-pressed="true">Mă întreabă</button><button data-liber="1" data-i18n="perm.autonom" aria-pressed="false">Autonom</button></div>
       <p id="permisiuni-nota"></p>
     </section>
   </aside>
 
   <footer>
-    <div id="continua" hidden><span></span><button type="button">Renunță</button></div>
+    <div id="continua" hidden><span></span><button type="button" data-i18n="b.renunta">Renunță</button></div>
     <form id="intrare" autocomplete="off">
-      <textarea id="camp" rows="1" aria-label="Mesaj pentru Jarvis" placeholder="Scrie-i lui Jarvis"></textarea>
-      <button type="button" id="mic" aria-pressed="false" aria-label="Microfon">
+      <textarea id="camp" rows="1" aria-label="Mesaj pentru Jarvis" data-i18n-aria="camp.eticheta" placeholder="Scrie-i lui Jarvis"></textarea>
+      <button type="button" id="mic" aria-pressed="false" aria-label="Microfon" data-i18n-aria="b.microfon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
       </button>
-      <button id="trimite" aria-label="Trimite" disabled>
+      <button id="trimite" aria-label="Trimite" data-i18n-aria="b.trimite" disabled>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
       </button>
     </form>
-    <div class="grup" id="moduri" role="group" aria-label="Mod de lucru">
-      <button data-mod="conversatie" aria-pressed="false">Conversație</button>
-      <button data-mod="dictare" aria-pressed="false">Dictare</button>
-      <button data-mod="scris" aria-pressed="true">Scris</button>
+    <div class="grup" id="moduri" role="group" aria-label="Mod de lucru" data-i18n-aria="moduri.eticheta">
+      <button data-mod="conversatie" data-i18n="mod.conversatie" aria-pressed="false">Conversație</button>
+      <button data-mod="dictare" data-i18n="mod.dictare.nume" aria-pressed="false">Dictare</button>
+      <button data-mod="scris" data-i18n="mod.scris.nume" aria-pressed="true">Scris</button>
     </div>
-    <div class="grup" id="voci" role="group" aria-label="Vocea lui Jarvis">
+    <div class="grup" id="voci" role="group" aria-label="Vocea lui Jarvis" data-i18n-aria="voci.eticheta">
       <button data-voce="Emil" aria-pressed="true">Emil</button>
       <button data-voce="Alina" aria-pressed="false">Alina</button>
-      <button data-voce="" aria-pressed="false">Mut</button>
+      <button data-voce="" data-i18n="voce.mut" aria-pressed="false">Mut</button>
     </div>
   </footer>
 </main>

@@ -12,7 +12,7 @@ function cereCodul(motiv) {
     const camp = h('input', { id: 'cod', autocomplete: 'off', spellcheck: false, autocapitalize: 'off' }), gresit = h('p', { className: 'gresit', textContent: motiv ?? '' }), buton = h('button', { className: 'buton plin', textContent: 'Conectează' });
     gresit.setAttribute('role', 'alert');
     const f = h('form', { className: 'pas' }, h('h2', { id: 'panou-titlu', textContent: 'Conectează telefonul' }),
-      h('p', { textContent: 'Pe calculator, în Jarvis, apasă Configurare, apoi Telefon. Scanează codul cu camera telefonului sau lipește aici linkul de acolo.' }),
+      h('p', { textContent: 'Pe calculator, în Jarvis, deschide Setări, apoi Dispozitive și „Adaugă un telefon”. Scanează codul cu camera telefonului sau lipește aici linkul de acolo.' }),
       h('div', {}, h('label', { htmlFor: 'cod', textContent: 'Linkul de pe calculator' }), camp), gresit, h('div', { className: 'subsol' }, buton));
     f.onsubmit = async (e) => {
       e.preventDefault(); buton.disabled = true; gresit.textContent = '';

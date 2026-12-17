@@ -111,5 +111,5 @@ async function termina() { if (!c.gata) c = await trimite('/api/config', { gata:
 function inchide() { clearInterval(ceas); ales = null; $('#panou').hidden = true; $('#panou').replaceChildren(); laInchidere(); }
 
 export async function deschide(o) {
-  ({ cere, vorbeste, laInchidere } = o); c = await (await fetch('/api/config')).json(); arata(0);
+  ({ cere, vorbeste, laInchidere } = o); c = await (await fetch('/api/config')).json(); arata(c.gata && Number.isInteger(o.pas) && ECRANE[o.pas] ? o.pas : 0);
 }

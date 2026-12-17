@@ -16,7 +16,7 @@ export const ps = (script, intrare, timeout = 30000) => new Promise((ok, nu) => 
 
 /* ---------- Configurarea ---------- */
 // `personal` se scrie doar de mână, pe calculatorul propriu. Interfața nu îl poate seta.
-const IMPLICIT = { nume: '', motor: null, folder: '', siteuri: [], plafonLunar: 10, gata: false, autonom: false, agentiOpriti: [], raport: { zi: 0, ora: 20, pornit: true }, personal: null };
+const IMPLICIT = { nume: '', motor: null, folder: '', siteuri: [], plafonLunar: 10, gata: false, autonom: false, agentiOpriti: [], raport: { zi: 0, ora: 20, pornit: true }, setari: null, personal: null };
 let curent = null;
 export function config() {
   if (curent) return curent;
@@ -59,6 +59,9 @@ export function dinInterfata(o) {
   }
   return salveaza(n);
 }
+
+/** Setările din meniul Setări, deja verificate de setari.mjs. */
+export const scrieSetari = (s) => salveaza({ setari: s }).setari;
 
 /** Agenții opriți din pagina Agenți. Lista vine deja verificată de cine o schimbă. */
 export const puneAgentiOpriti = (lista) => salveaza({ agentiOpriti: [...new Set(lista.map(String))].slice(0, 100) }).agentiOpriti;

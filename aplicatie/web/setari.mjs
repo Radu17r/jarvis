@@ -1,0 +1,174 @@
+// Ecranul Setări, același pe calculator și pe telefon. Ce se schimbă aici ajunge pe toate ecranele prin evenimentele sesiunii.
+// Adresele și comenzile de pe calculator se pot schimba doar de pe calculator; pe telefon apar doar ca stare.
+import { t, limba } from './i18n.mjs';
+
+const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (v == null) continue; if (k.startsWith('aria-') || k === 'role' || k === 'for') e.setAttribute(k, v); else e[k] = v; } e.append(...copii.flat().filter((x) => x != null)); return e; };
+const GRUPURI = ['general', 'voce', 'model', 'acces', 'memorie', 'dispozitive', 'raport', 'notificari', 'confidentialitate', 'despre'];
+const TASTE = ['', 'F2', 'F4', 'F8', 'F9', 'Insert', 'ControlRight', 'AltRight'];
+const cand = (d) => new Date(d).toLocaleString(limba() === 'en' ? 'en-GB' : 'ro-RO', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+
+/** @param {{leg: object, pePC: boolean, laDiscutie: Function, configureaza?: Function, voci?: Function, proba?: Function, cere?: Function}} o */
+export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () => [], proba, cere }) {
+  const $ = (q) => document.querySelector(q), sectiune = $('#setari'), corp = $('#setari-corp');
+  let d = null, deschis = false, tura = 0, memorie = null, stareText = '';
+
+  const stare = (m, gresit) => { stareText = m; const e = corp.querySelector('.setari-stare'); if (e) { e.textContent = m; e.classList.toggle('alarma', !!gresit); } };
+  /** Trimite o schimbare și redesenează cu ce a răspuns calculatorul. La eroare, ecranul revine la valorile adevărate. */
+  async function pune(schimbare, alt) {
+    const a = ++tura;
+    try { const r = await leg.setari(schimbare, alt); if (a !== tura) return; d = r; stareText = t('s.salvat'); deseneaza(); }
+    catch (e) { if (a === tura) { deseneaza(); stare(e.message, true); } }
+  }
+  async function incarca() { const a = ++tura; try { const r = await leg.setari(); if (a !== tura) return; d = r; deseneaza(); } catch (e) { if (a === tura && !d) corp.replaceChildren(h('p', { className: 'nota', textContent: e.message })); } }
+
+  /* ---------- Piese ---------- */
+  let nr = 0;
+  const rand = (titlu, nota, control, extra) => { const id = 'set-' + ++nr; if (control && !control.id) control.id = id; return h('div', { className: 'set-rand' + (extra ? ' ' + extra : '') }, h('div', { className: 'set-text' }, h('label', { for: control?.id, textContent: titlu }), nota ? h('p', { className: 'nota', textContent: nota }) : null), control ? h('div', { className: 'set-control' }, control) : null); };
+  const alegere = (valoare, optiuni, laAles, eticheta) => h('div', { className: 'grup', role: 'group', 'aria-label': eticheta }, optiuni.map(([v, text, oprit]) => h('button', { type: 'button', textContent: text, ariaPressed: String(v === valoare), disabled: !!oprit, onclick: () => v !== valoare && laAles(v) })));
+  const comutator = (pornit, laSchimbare, oprit) => h('input', { type: 'checkbox', className: 'comutator', role: 'switch', checked: !!pornit, disabled: !!oprit, onchange: (e) => laSchimbare(e.target.checked) });
+  const lista = (valoare, optiuni, laAles, oprit) => { const s = h('select', { disabled: !!oprit, onchange: (e) => laAles(e.target.value) }, optiuni.map(([v, text]) => h('option', { value: v, textContent: text }))); s.value = String(valoare); return s; };
+  const glisor = (valoare, min, max, pas, laSchimbare, arata) => { const iesire = h('output', { textContent: arata(valoare) }), g = h('input', { type: 'range', min, max, step: pas, value: valoare, oninput: (e) => { iesire.textContent = arata(Number(e.target.value)); }, onchange: (e) => laSchimbare(Number(e.target.value)) }); return h('div', { className: 'set-glisor' }, g, iesire); };
+  const campText = (valoare, laSchimbare, p = {}) => h('input', { type: 'text', value: valoare ?? '', spellcheck: false, autocomplete: 'off', onchange: (e) => laSchimbare(e.target.value.trim()), ...p });
+  const buton = (text, onclick, p = {}) => h('button', { type: 'button', className: 'buton mic', textContent: text, onclick, ...p });
+  const semn = (bine, text) => h('p', { className: 'set-semn ' + (bine === true ? 'bine' : bine === false ? 'rau' : 'neutru') }, h('i', { 'aria-hidden': 'true' }), h('span', { textContent: text }));
+  const doarPC = (e) => (pePC ? e : null);
+
+  /* ---------- Grupurile ---------- */
+  const PARTI = {
+    general: (s) => [
+      rand(t('s.limba'), t('s.limba.nota'), alegere(s.limba, [['ro', 'Română'], ['en', 'English']], (v) => pune({ limba: v }), t('s.limba'))),
+      rand(t('s.tema'), null, alegere(s.tema, [['intunecat', t('s.tema.intunecat')], ['luminos', t('s.tema.luminos')], ['sistem', t('s.tema.sistem')]], (v) => pune({ tema: v }), t('s.tema'))),
+      rand(t('s.text'), null, alegere(s.text, [['mic', t('s.text.mic')], ['normal', t('s.text.normal')], ['mare', t('s.text.mare')]], (v) => pune({ text: v }), t('s.text'))),
+      doarPC(configureaza ? rand(t('s.configurare'), t('s.configurare.nota'), buton(t('s.deschide'), () => configureaza(0))) : null),
+    ],
+    voce: (s) => {
+      const v = voci(), nume = [...new Set(['Emil', 'Alina', ...v, s.voce.nume].filter(Boolean))], loc = d.local;
+      return [
+        rand(t('s.voce.nume'), t('s.voce.nume.nota'), h('div', { className: 'set-sir' }, lista(s.voce.nume, [...nume.map((n) => [n, n]), ['', t('s.voce.mut')]], (x) => pune({ voce: { nume: x } })), proba ? buton(t('s.voce.asculta'), () => proba()) : null)),
+        rand(t('s.voce.viteza'), null, glisor(s.voce.viteza, 0.6, 1.6, 0.05, (x) => pune({ voce: { viteza: x } }), (x) => x.toFixed(2).replace(/0$/, '') + '×')),
+        rand(t('s.voce.sensibilitate'), t('s.voce.sensibilitate.nota'), glisor(s.voce.sensibilitate, 0.1, 0.9, 0.05, (x) => pune({ voce: { sensibilitate: x } }), (x) => Math.round(x * 100) + '%')),
+        rand(t('s.voce.tasta'), t('s.voce.tasta.nota'), lista(s.voce.tasta, TASTE.map((k) => [k, k ? t('s.tasta.' + k) : t('s.voce.tasta.fara')]), (x) => pune({ voce: { tasta: x } }))),
+        rand(t('s.voce.intrerupere'), t('s.voce.intrerupere.nota'), comutator(s.voce.intrerupere, (x) => pune({ voce: { intrerupere: x } }))),
+        h('h3', { textContent: t('s.voce.local') }),
+        semn(loc.stt, loc.stt === true ? t('s.voce.stt.da') : loc.stt === false ? t('s.voce.stt.nu') : t('s.voce.stt.lipsa')),
+        semn(loc.tts, loc.tts === true ? t('s.voce.tts.da') : loc.tts === false ? t('s.voce.tts.nu') : t('s.voce.tts.lipsa')),
+        h('p', { className: 'nota', textContent: t('s.voce.local.nota') }),
+        doarPC(rand(t('s.voce.stt.adresa'), null, campText(s.local.stt, (x) => pune({ local: { stt: x } }), { placeholder: 'http://127.0.0.1:8791' }), 'lat')),
+        doarPC(rand(t('s.voce.tts.adresa'), null, campText(s.local.tts, (x) => pune({ local: { tts: x } }), { placeholder: 'http://127.0.0.1:8792' }), 'lat')),
+        doarPC(rand(t('s.voce.porneste'), t('s.voce.porneste.nota'), campText(s.local.pornesteVoce, (x) => pune({ local: { pornesteVoce: x } }), { placeholder: 'C:\\Jarvis\\voce\\porneste-voce.cmd' }), 'lat')),
+      ];
+    },
+    model: (s) => {
+      const loc = d.local, claude = d.motor === 'claude';
+      const acum = s.mod === 'local' ? t('s.mod.acum.local') : !d.online ? (loc.disponibil && s.mod === 'automat' ? t('s.mod.acum.offline.local') : t('s.mod.acum.offline')) : !d.conectat ? t('s.mod.acum.neconectat') : t('s.mod.acum.internet', d.motor === 'chatgpt' ? 'ChatGPT' : 'Claude');
+      return [
+        rand(t('s.mod'), t('s.mod.nota'), alegere(s.mod, [['automat', t('s.automat')], ['internet', t('s.mod.internet')], ['local', t('s.mod.local'), !loc.disponibil && s.mod !== 'local']], (v) => pune({ mod: v }), t('s.mod'))),
+        semn(s.mod === 'local' ? loc.disponibil : d.online ? (d.conectat ? true : null) : loc.disponibil && s.mod === 'automat' ? null : false, acum),
+        h('h3', { textContent: t('s.local') }),
+        semn(loc.disponibil, loc.disponibil ? t('s.local.da', loc.model) : t('s.local.nu', loc.motiv)),
+        doarPC(rand(t('s.local.ollama'), t('s.local.ollama.nota'), campText(s.local.ollama, (x) => pune({ local: { ollama: x } }), { placeholder: 'http://127.0.0.1:11434' }), 'lat')),
+        doarPC(loc.modele?.length ? rand(t('s.local.model'), null, lista(s.local.model, [['', t('s.local.model.auto')], ...loc.modele.map((m) => [m, m])], (x) => pune({ local: { model: x } }))) : null),
+        rand(t('s.local.mici'), t('s.local.mici.nota'), comutator(s.local.pentruMici, (x) => pune({ local: { pentruMici: x } }), !loc.disponibil && !s.local.pentruMici)),
+        d.coada.length ? h('div', { className: 'set-bloc' }, h('p', { textContent: t('s.coada', d.coada.length) }), h('ul', { className: 'set-lista' }, d.coada.map((x) => h('li', {}, h('span', { textContent: x.text }), doarPC(buton(t('s.sterge'), async () => { try { d = await cere('/api/coada/sterge', { id: x.id }); deseneaza(); } catch (e) { stare(e.message, true); } })))))) : null,
+        h('h3', { textContent: t('s.plata') }),
+        rand(t('s.plata.din'), claude ? t('s.plata.nota') : t('s.plata.doarclaude'), alegere(s.plata, [['automat', t('s.automat')], ['api', t('s.plata.api')], ['abonament', t('s.plata.abonament')]].map(([v, x]) => [v, x, !claude]), (v) => pune({ plata: v }), t('s.plata.din'))),
+        claude ? semn(null, [d.api ? (d.areCredit ? t('s.plata.credit', Math.max(0, Math.round(d.plafon - d.cheltuit)), d.plafon) : t('s.plata.cheltuit', d.cheltuit.toFixed(2), d.plafon)) : t('s.plata.faracheie'), d.abonament ? t('s.plata.abonament.da') : t('s.plata.abonament.nu')].join(' ')) : null,
+        claude && !d.areCredit ? doarPC(rand(t('s.plafon'), t('s.plafon.nota'), h('input', { type: 'number', min: 1, max: 1000, value: d.plafonLunar, onchange: (e) => pune(null, { plafonLunar: e.target.value }) }))) : null,
+        claude ? rand(t('s.avertizare'), null, comutator(s.avertizare80, (x) => pune({ avertizare80: x }))) : null,
+      ];
+    },
+    acces: (s) => {
+      const nou = h('input', { type: 'text', placeholder: t('s.blocate.exemplu'), 'aria-label': t('s.blocate.adauga'), maxLength: 40, autocomplete: 'off' });
+      const adauga = () => { const v = nou.value.trim(); if (v) pune({ aplicatiiBlocate: [...s.aplicatiiBlocate, v] }); };
+      nou.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); adauga(); } };
+      return [
+        rand(t('s.acces'), d.autonom ? t('liber.da') : t('liber.nu'), alegere(d.autonom ? '1' : '0', [['0', t('perm.intreaba')], ['1', t('perm.autonom')]], async (v) => { try { await leg.autonom(v === '1'); d.autonom = v === '1'; deseneaza(); } catch (e) { stare(e.message, true); } }, t('s.acces'))),
+        h('p', { className: 'nota', textContent: t('s.acces.mereu') }),
+        h('h3', { textContent: t('s.blocate') }), h('p', { className: 'nota', textContent: t('s.blocate.nota') }),
+        s.aplicatiiBlocate.length ? h('ul', { className: 'set-jetoane' }, s.aplicatiiBlocate.map((a) => h('li', {}, h('span', { textContent: a }), h('button', { type: 'button', textContent: '×', 'aria-label': t('s.blocate.scoate', a), onclick: () => pune({ aplicatiiBlocate: s.aplicatiiBlocate.filter((x) => x !== a) }) })))) : null,
+        h('div', { className: 'set-sir' }, nou, buton(t('s.blocate.adauga'), adauga)),
+      ];
+    },
+    memorie: (s) => {
+      const m = d.memorie, zona = h('div', { className: 'set-bloc', hidden: !memorie });
+      const umple = () => { zona.hidden = !memorie; if (!memorie) return; zona.replaceChildren(memorie.length ? h('ul', { className: 'set-lista' }, memorie.map((l) => h('li', {}, h('span', { textContent: l.replace(/^- /, '') }), doarPC(buton(t('s.sterge'), async () => { try { memorie = (await cere('/api/memorie', { sterge: { linie: l } })).linii; d.memorie.linii = memorie.length; deseneaza(); } catch (e) { stare(e.message, true); } }))))) : h('p', { className: 'nota', textContent: t('s.memorie.gol') })); };
+      umple();
+      return [
+        rand(t('s.memorie.note'), t('s.memorie.note.nota', m.linii), h('div', { className: 'set-sir' },
+          buton(memorie ? t('s.ascunde') : t('s.vezi'), async () => { if (memorie) { memorie = null; return deseneaza(); } try { memorie = (await leg.memorie()).linii; deseneaza(); } catch (e) { stare(e.message, true); } }),
+          doarPC(m.linii ? buton(t('s.memorie.sterge.tot'), async (e) => { if (e.currentTarget.dataset.sigur !== '1') { e.currentTarget.dataset.sigur = '1'; e.currentTarget.textContent = t('s.memorie.sigur'); return; } try { memorie = (await cere('/api/memorie', { sterge: { tot: true } })).linii; d.memorie.linii = 0; deseneaza(); } catch (x) { stare(x.message, true); } }) : null))),
+        zona,
+        m.are ? rand(t('s.memorie.noapte'), m.fise ? t('s.memorie.noapte.nota', m.fise.fise) : t('s.memorie.noapte.nota0'), comutator(s.memorie.rezumate, (x) => pune({ memorie: { rezumate: x } }), !pePC)) : null,
+        m.are ? rand(t('s.memorie.import'), m.import ? t('s.memorie.import.ultim', cand(m.import.la), m.import.conversatii) : t('s.memorie.import.nota'), comutator(s.memorie.importAuto, (x) => pune({ memorie: { importAuto: x } }), !pePC)) : null,
+        m.are ? null : h('p', { className: 'nota', textContent: t('s.memorie.fara') }),
+      ];
+    },
+    dispozitive: () => {
+      const tel = d.telefoane;
+      return [
+        h('h3', { textContent: t('s.telefoane') }),
+        tel === null ? h('p', { className: 'nota', textContent: t('s.telefoane.fara') }) : tel.length ? h('ul', { className: 'set-lista' }, tel.map((x) => h('li', {}, h('span', { textContent: x.nume + (x.vazut ? ' · ' + t('s.telefoane.folosit', cand(x.vazut)) : '') }), doarPC(buton(t('s.telefoane.scoate'), async () => { try { await cere('/api/telefon/sterge', { id: x.id }); await incarca(); } catch (e) { stare(e.message, true); } }))))) : h('p', { className: 'nota', textContent: t('s.telefoane.niciunul') }),
+        doarPC(tel !== null && configureaza ? h('div', {}, buton(t('s.telefoane.adauga'), () => configureaza(4))) : null),
+        pePC ? null : h('p', { className: 'nota', textContent: t('s.doarpc') }),
+        h('h3', { textContent: t('s.android') }),
+        semn(d.android ? d.android.viu : null, d.android ? (d.android.viu ? t('s.android.da', d.android.model || 'Android') : t('s.android.nu')) : t('s.android.lipsa')),
+      ];
+    },
+    raport: () => {
+      const r = d.raport, zile = [1, 2, 3, 4, 5, 6, 0].map((z) => [z, new Date(2024, 0, 7 + z).toLocaleDateString(limba() === 'en' ? 'en-GB' : 'ro-RO', { weekday: 'long' })]);
+      const schimba = async (x) => { try { await leg.raportSetari({ ...r, ...x }); d.raport = { ...r, ...x }; stareText = t('s.salvat'); deseneaza(); } catch (e) { deseneaza(); stare(e.message, true); } };
+      return [
+        rand(t('s.raport.pornit'), t('s.raport.nota'), comutator(r.pornit, (x) => schimba({ pornit: x }), !pePC)),
+        rand(t('s.raport.zi'), null, lista(r.zi, zile, (x) => schimba({ zi: Number(x) }), !pePC || !r.pornit)),
+        rand(t('s.raport.ora'), null, lista(r.ora, [...Array(24)].map((_, o) => [o, String(o).padStart(2, '0') + ':00']), (x) => schimba({ ora: Number(x) }), !pePC || !r.pornit)),
+        pePC ? null : h('p', { className: 'nota', textContent: t('s.doarpc') }),
+      ];
+    },
+    notificari: (s) => [
+      rand(t('s.notif.retea'), t('s.notif.retea.nota'), comutator(s.notificari.retea, (x) => pune({ notificari: { retea: x } }))),
+      rand(t('s.notif.raport'), null, comutator(s.notificari.raport, (x) => pune({ notificari: { raport: x } }))),
+      rand(t('s.notif.plafon'), null, comutator(s.notificari.plafon, (x) => pune({ notificari: { plafon: x } }))),
+      rand(t('s.notif.sistem'), t('s.notif.sistem.nota'), comutator(s.notificari.sistem, async (x) => {
+        if (x && globalThis.Notification && Notification.permission !== 'granted') { const r = await Notification.requestPermission().catch(() => 'denied'); if (r !== 'granted') { deseneaza(); return stare(t('s.notif.sistem.refuzat'), true); } }
+        pune({ notificari: { sistem: x } });
+      }, !globalThis.Notification)),
+    ],
+    confidentialitate: (s) => {
+      const m = d.motor === 'chatgpt' ? 'OpenAI (ChatGPT)' : 'Anthropic (Claude)';
+      return [h('ul', { className: 'set-puncte' }, [
+        t('s.conf.pc'), s.mod === 'local' ? t('s.conf.motor.local') : t('s.conf.motor', m), t('s.conf.local'), t('s.conf.voce'), t('s.conf.trezire'), t('s.conf.telefon'), t('s.conf.vreme'), t('s.conf.memorie'),
+      ].map((x) => h('li', { textContent: x }))),
+      rand(t('s.conf.doarlocal'), t('s.conf.doarlocal.nota'), comutator(s.mod === 'local', (x) => pune({ mod: x ? 'local' : 'automat' }), !d.local.disponibil && s.mod !== 'local'))];
+    },
+    despre: () => [
+      h('p', { className: 'set-versiune' }, 'Jarvis ', h('b', { textContent: d.versiune })),
+      d.pagina ? h('p', {}, h('a', { href: d.pagina.replace(/\/+$/, '') + '/releases', target: '_blank', rel: 'noopener noreferrer', textContent: t('s.despre.actualizari') }), h('span', { className: 'nota', textContent: ' ' + t('s.despre.actualizari.nota') })) : null,
+      d.pagina ? h('p', {}, h('a', { href: d.pagina, target: '_blank', rel: 'noopener noreferrer', textContent: t('s.despre.pagina') })) : null,
+      h('h3', { textContent: t('s.despre.licente') }),
+      h('ul', { className: 'set-puncte' }, ['s.lic.jarvis', 's.lic.node', 's.lic.motoare', 's.lic.trezire', 's.lic.vreme', 's.lic.local'].map((k) => h('li', { textContent: t(k) }))),
+    ],
+  };
+
+  function deseneaza() {
+    if (!d || !deschis) return;
+    const s = d.setari, sus = corp.querySelector('.set-continut')?.scrollTop ?? 0, activ = corp.querySelector('.set-nav [aria-current]')?.dataset.grup ?? GRUPURI[0], focus = document.activeElement?.id; nr = 0;
+    const sectiuni = GRUPURI.map((g) => h('section', { id: 'set-' + g, className: 'set-grup', 'aria-labelledby': 'set-t-' + g }, h('h2', { id: 'set-t-' + g, textContent: t('s.g.' + g) }), PARTI[g](s).filter(Boolean)));
+    const continut = h('div', { className: 'set-continut', tabIndex: -1 }, sectiuni);
+    const nav = h('nav', { className: 'set-nav', 'aria-label': t('s.titlu') }, GRUPURI.map((g) => h('button', { type: 'button', textContent: t('s.g.' + g), onclick: () => { continut.querySelector('#set-' + g).scrollIntoView({ block: 'start' }); marcheaza(g); } })));
+    nav.querySelectorAll('button').forEach((b, i) => { b.dataset.grup = GRUPURI[i]; });
+    const marcheaza = (g) => nav.querySelectorAll('button').forEach((b) => { if (b.dataset.grup === g) { b.setAttribute('aria-current', 'true'); if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = b.offsetLeft - 16; } else b.removeAttribute('aria-current'); });
+    // Grupul din capul listei e cel marcat în meniu.
+    continut.addEventListener('scroll', () => { let g = GRUPURI[0]; for (const x of sectiuni) if (x.offsetTop - continut.offsetTop <= continut.scrollTop + 40) g = x.id.slice(4); if (continut.scrollTop + continut.clientHeight >= continut.scrollHeight - 4) g = GRUPURI.at(-1); marcheaza(g); }, { passive: true });
+    corp.replaceChildren(h('div', { className: 'set-cap' }, h('h2', { textContent: t('s.titlu') }), h('p', { className: 'setari-stare', role: 'status', textContent: stareText }), h('button', { type: 'button', className: 'buton mic', textContent: t('s.inchide'), onclick: () => laDiscutie?.() })), nav, continut);
+    marcheaza(activ); continut.scrollTop = sus; if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
+  }
+
+  return {
+    get deschis() { return deschis; },
+    deschide() { deschis = true; sectiune.hidden = false; document.body.dataset.vedere = 'setari'; stareText = ''; if (d) deseneaza(); else corp.replaceChildren(h('p', { className: 'nota', textContent: t('s.incarca') })); incarca(); sectiune.focus({ preventScroll: true }); },
+    inchide() { deschis = false; sectiune.hidden = true; memorie = null; if (document.body.dataset.vedere === 'setari') delete document.body.dataset.vedere; },
+    /** Setările s-au schimbat pe alt ecran, internetul a căzut sau a revenit: ecranul deschis se aduce la zi. */
+    eveniment(e) { if (!deschis || !d) return; if (e.tip === 'setari') { d.setari = { ...e.setari, local: { ...e.setari.local, pornesteVoce: pePC ? e.setari.local.pornesteVoce : d.setari.local.pornesteVoce } }; deseneaza(); } else if (e.tip === 'retea' || e.tip === 'autonom' || e.tip === 'telefon-stare') incarca(); },
+    redeseneaza() { deseneaza(); },
+  };
+}

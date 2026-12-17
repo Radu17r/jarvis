@@ -80,9 +80,9 @@ export function ruleazaRezumate({ intreaba, plafon = PLAFON_NOAPTE, acum = Date.
 }
 
 /** Pornește ceasul: o rulare pe noapte, după ora 3, sau la prima ocazie dacă atunci calculatorul era oprit. */
-export function porneste({ intreaba, inainte = async () => {}, jurnal = console.error }) {
+export function porneste({ intreaba, inainte = async () => {}, jurnal = console.error, pornit = () => true }) {
   const verifica = async () => {
-    if (inCurs || citeste().noaptea === noaptea(Date.now())) return;
+    if (!pornit() || inCurs || citeste().noaptea === noaptea(Date.now())) return;
     try { await inainte(); const r = await ruleazaRezumate({ intreaba }); if (r.facute || r.oprit !== 'gata') jurnal(`Rezumate: ${r.facute} fișe, ${r.cost} $, ${r.oprit}.`); } catch (e) { jurnal(e); }
   };
   setTimeout(verifica, 90_000).unref(); setInterval(verifica, 15 * 60_000).unref();

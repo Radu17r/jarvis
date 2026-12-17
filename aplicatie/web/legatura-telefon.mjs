@@ -189,6 +189,9 @@ export function creeazaLegatura({ laStare } = {}) {
     async trimite({ id, text, autonom, conversatie }) { return cerut(await scurt({ tip: 'trimite', id, text, ...(autonom === undefined ? {} : { autonom }), ...(conversatie ? { conversatie } : {}) }, 'primit')); },
     async istoric(inainte) { return cerut(await scurt({ tip: 'istoric', inainte }, 'istoric')).lista; },
     async autonom(v) { await scurt({ tip: 'autonom', v }); },
+    // Setările: fără argument le citește; cu `pune` schimbă ce are voie telefonul să schimbe.
+    async setari(pune) { return cerut(await scurt({ tip: 'setari', ...(pune ? { pune } : {}) }, 'setari-pagina')); },
+    async memorie() { return cerut(await scurt({ tip: 'memorie' }, 'memorie')); },
     async proiecte() { return cerut(await scurt({ tip: 'proiecte' }, 'proiecte')); },
     async conversatii(cautare) { return cerut(await scurt({ tip: 'conversatii', cautare: cautare ?? '' }, 'conversatii')); },
     async agenti() { return cerut(await scurt({ tip: 'agenti' }, 'agenti')); },

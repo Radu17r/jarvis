@@ -12,6 +12,6 @@ export async function porneste(flux, laTrezire) {
     const sursa = ctx.createMediaStreamSource(flux), nod = new AudioWorkletNode(ctx, 'jarvis-bucati'), mut = ctx.createGain(); mut.gain.value = 0;
     nod.port.onmessage = (e) => w.postMessage(e.data, [e.data.buffer]);
     sursa.connect(nod).connect(mut).connect(ctx.destination); // legat la ieșire, dar mut: altfel browserul nu îl rulează
-    return { opreste() { nod.port.onmessage = null; sursa.disconnect(); nod.disconnect(); w.terminate(); ctx.close().catch(() => {}); }, masura: () => masura };
+    return { prag(v) { w.postMessage({ tip: 'prag', v }); }, opreste() { nod.port.onmessage = null; sursa.disconnect(); nod.disconnect(); w.terminate(); ctx.close().catch(() => {}); }, masura: () => masura };
   } catch (e) { ctx.close().catch(() => {}); throw e; }
 }

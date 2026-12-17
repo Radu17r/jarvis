@@ -7,6 +7,7 @@ import { ruleaza } from './creier.mjs';
 import { comutaAgent } from './graf.mjs';
 import { adauga, ultimele } from './istoric.mjs';
 import { aplica, daAcord, descriereActiune } from './raport.mjs';
+import { puneSetari } from './setari.mjs';
 import { creeazaTelefon } from './telefon-pc.mjs';
 
 const epoca = randomUUID().slice(0, 8), PASTREZ = 3000, LOT = 60_000, RASPUNS = 30_000;
@@ -115,7 +116,7 @@ async function executa(l, { autonom, conversatie, lucru }) {
     goleste(); l.intrebari.push(q); publica(id, { tip: 'acord', acord: q });
   });
   l.cereAcord = cereAcord;
-  try { await (lucru ? lucru({ emite, cereAcord }) : ruleaza(l.text, { autonom, conversatie, emite, cereAcord, opreste: l.opreste, lucrare: id })); if (!gata) incheie('Nu am primit niciun răspuns.', true); }
+  try { await (lucru ? lucru({ emite, cereAcord }) : ruleaza(l.text, { autonom, conversatie, emite, cereAcord, opreste: l.opreste, lucrare: id, deLa: l.deLa })); if (!gata) incheie('Nu am primit niciun răspuns.', true); }
   catch (e) { const oprit = l.opreste.signal.reason === 'utilizator'; if (!oprit) console.error(e); incheie(oprit ? 'M-am oprit.' : 'A apărut o eroare: ' + String(e.message).slice(0, 300), true); }
 }
 
@@ -134,6 +135,9 @@ export function stareTelefon(info) { if (telefon.primesteStare(info)) publica(nu
 export const acord = (id, da) => { const f = acorduri.get(id); f?.(da === true); return !!f; };
 export const opresteTot = () => { for (const l of lucrari.values()) l.opreste.abort('utilizator'); return lucrari.size; };
 export function puneAutonom(v) { dinInterfata({ autonom: v === true }); publica(null, { tip: 'autonom', v: v === true }); }
+
+/** O setare schimbată de pe un ecran: o află toate. `dePe` spune ce are voie să schimbe ecranul acela. */
+export function schimbaSetari(o, dePe = 'calculator') { const s = puneSetari(o, dePe); publica(null, { tip: 'setari', setari: s }); return s; }
 
 /** Agent pornit sau oprit de pe un ecran: îl află toate. */
 export function puneAgent(id, pornit) { const r = comutaAgent(String(id ?? ''), pornit === true); publica(null, { tip: 'agent-comutat', agent: r.id, oprit: r.oprit }); return { tip: 'agent-comutat', agent: r.id, oprit: r.oprit }; }

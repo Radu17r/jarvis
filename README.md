@@ -11,6 +11,8 @@ Asistent personal pentru Windows, cu voce, scris și telefon. Vorbești cu un si
 - Agenți afișați ca noduri: vezi ce face fiecare, cât a costat azi, și îi poți opri.
 - Îți cere acordul înainte de orice modificare, dacă nu alegi modul „Autonom”. Trimiterea de mesaje, ștergerile și plățile cer acord mereu.
 - Telefonul vorbește cu PC-ul printr-un releu pe hostingul tău, criptat de la un capăt la altul: releul nu vede nimic.
+- Merge și fără internet, dacă ai [Ollama](https://ollama.com) cu un model pe calculator: pe „Automat” trece singur pe modelul local când internetul pică și înapoi când revine; ce are nevoie de internet rămâne păstrat și rulează la întoarcere. Opțional, voce locală (recunoaștere și vorbire) prin două servere de pe calculator, cu adresele trecute în Setări.
+- Setări pe toate ecranele: limba (română, engleză), tema (întunecat, luminos), vocea, unde rulează (Automat, Internet, Local), din ce se plătește (Automat, Credit API, Abonament), aplicații blocate, memorie, notificări.
 
 ## Instalare rapidă (din sursă)
 
@@ -28,7 +30,7 @@ copy construire\local.exemplu.json construire\local.json
 4. La prima pornire, pașii de configurare te întreabă cu ce lucrează Jarvis:
    - **ChatGPT**: intri în contul tău ChatGPT din fereastra care se deschide;
    - **Claude**: lipești o cheie API de la [console.anthropic.com](https://console.anthropic.com).
-5. Pentru telefon (opțional): dezarhivează `jarvis-hosting.zip` pe hostingul tău, la adresa din pasul 1 (are nevoie de PHP). În Jarvis, la Configurare › Telefon, scanezi codul QR cu telefonul și apeși „Instalează”.
+5. Pentru telefon (opțional): dezarhivează `jarvis-hosting.zip` pe hostingul tău, la adresa din pasul 1 (are nevoie de PHP). În Jarvis, la Setări › Dispozitive › „Adaugă un telefon”, scanezi codul QR cu telefonul și apeși „Instalează”.
 
 Fără `local.json`, totul merge pe calculator; lipsește doar legătura cu telefonul.
 
