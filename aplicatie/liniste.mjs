@@ -21,11 +21,12 @@ function data(v) {
 export function citesteIcs(text) {
   const linii = String(text ?? '').replace(/\r?\n[ \t]/g, '').split(/\r?\n/), ev = []; let e = null;
   for (const l of linii) {
-    if (l === 'BEGIN:VEVENT') e = {}; else if (l === 'END:VEVENT') { if (e?.de) ev.push({ titlu: e.titlu ?? '', categorii: e.categorii ?? '', de: e.de, pana: e.pana ?? (e.ziIntreaga ? e.de + 864e5 : e.de + 3600e3) }); e = null; }
+    if (l === 'BEGIN:VEVENT') e = {}; else if (l === 'END:VEVENT') { if (e?.de) ev.push({ titlu: e.titlu ?? '', categorii: e.categorii ?? '', de: e.de, pana: e.pana ?? (e.ziIntreaga ? e.de + 864e5 : e.de + 3600e3), ...(e.loc ? { loc: e.loc } : {}), ...(e.ziIntreaga ? { ziIntreaga: true } : {}) }); e = null; }
     else if (e) {
       const i = l.indexOf(':'); if (i < 0) continue; const [nume, ...param] = l.slice(0, i).split(';'), v = l.slice(i + 1);
       if (nume === 'SUMMARY') e.titlu = v.replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ').slice(0, 200);
       else if (nume === 'CATEGORIES') e.categorii = v.slice(0, 200);
+      else if (nume === 'LOCATION') e.loc = v.replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ', ').trim().slice(0, 200); // pentru modul filmare (filmare.mjs)
       else if (nume === 'DTSTART') { e.de = data(v); e.ziIntreaga = param.includes('VALUE=DATE'); }
       else if (nume === 'DTEND') e.pana = data(v);
     }
