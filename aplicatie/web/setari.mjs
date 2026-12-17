@@ -1,6 +1,6 @@
 // Ecranul Setări, același pe calculator și pe telefon. Ce se schimbă aici ajunge pe toate ecranele prin evenimentele sesiunii.
 // Adresele și comenzile de pe calculator se pot schimba doar de pe calculator; pe telefon apar doar ca stare.
-import { t, limba } from './i18n.mjs';
+import { dinServer, t, limba } from './i18n.mjs';
 import { parteVoci, parteVorbire } from './setari-voce.mjs';
 import { PARTI_MICI } from './setari-mici.mjs';
 
@@ -79,7 +79,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
         rand(t('s.mod'), t('s.mod.nota'), alegere(s.mod, [['automat', t('s.automat')], ['internet', t('s.mod.internet')], ['local', t('s.mod.local'), !loc.disponibil && s.mod !== 'local']], (v) => pune({ mod: v }), t('s.mod'))),
         semn(s.mod === 'local' ? loc.disponibil : d.online ? (d.conectat ? true : null) : loc.disponibil && s.mod === 'automat' ? null : false, acum),
         h('h3', { textContent: t('s.local') }),
-        semn(loc.disponibil, loc.disponibil ? t('s.local.da', loc.model) : t('s.local.nu', loc.motiv)),
+        semn(loc.disponibil, loc.disponibil ? t('s.local.da', loc.model) : t('s.local.nu', dinServer(loc.motiv))),
         doarPC(rand(t('s.local.ollama'), t('s.local.ollama.nota'), campText(s.local.ollama, (x) => pune({ local: { ollama: x } }), { placeholder: 'http://127.0.0.1:11434' }), 'lat')),
         doarPC(loc.modele?.length ? rand(t('s.local.model'), null, lista(s.local.model, [['', t('s.local.model.auto')], ...loc.modele.map((m) => [m, m])], (x) => pune({ local: { model: x } }))) : null),
         rand(t('s.local.mici'), t('s.local.mici.nota'), comutator(s.local.pentruMici, (x) => pune({ local: { pentruMici: x } }), !loc.disponibil && !s.local.pentruMici)),

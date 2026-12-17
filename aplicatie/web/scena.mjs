@@ -18,12 +18,18 @@ function masoara() {
 }
 addEventListener('resize', masoara); masoara(); setInterval(() => (cv.clientWidth && (cv.clientWidth !== W || cv.clientHeight !== H) ? masoara() : asaza()), 250); // și când pânza își schimbă mărimea fără ca fereastra să anunțe
 
-const AUR = [255, 184, 103], ICE = [134, 220, 255], ALB = [255, 236, 214], CHIHLIMBAR = [255, 150, 48], CORAL = [255, 122, 102], CENUSA = [176, 150, 120];
-// Fiecare stare: culoarea, viteza de rotire, cât se deformează sfera, cât de aprinsă e. Toate rămân în familia portocalie, în afară de „te ascult” (albastrul tău).
-const TINTE = { repaus: [AUR, .16, .05, .72], ascult: [ICE, .25, .12, .75], gandesc: [ALB, 1.5, .1, .85], vorbesc: [AUR, .4, .16, 1], acord: [CHIHLIMBAR, .1, .06, .95], eroare: [CORAL, 0, .03, .8], offline: [CENUSA, .05, .02, .42] };
-// Pe fond deschis lumina adunată nu se vede: aceleași culori, mai închise, desenate ca cerneala.
-const CERNEALA = new Map([[AUR, [214, 118, 10]], [ICE, [11, 110, 160]], [ALB, [150, 84, 12]], [CHIHLIMBAR, [200, 96, 0]], [CORAL, [179, 48, 29]], [CENUSA, [110, 96, 80]]]);
-let cul = [...AUR], viteza = .16, amp = .05, lum = .5, unghi = 0, ultim = performance.now(), undaVal = 0;
+// Fiecare stare: culoarea (o variabilă a temei din stil.css), viteza de rotire, cât se deformează sfera, cât de aprinsă e. Toate rămân în familia portocalie, în afară de „te ascult” (albastrul tău).
+const TINTE = { repaus: ['--sf-repaus', .16, .05, .72], ascult: ['--sf-ascult', .25, .12, .75], gandesc: ['--sf-gandesc', 1.5, .1, .85], vorbesc: ['--sf-vorbesc', .4, .16, 1], acord: ['--sf-acord', .1, .06, .95], eroare: ['--sf-eroare', 0, .03, .8], offline: ['--sf-offline', .05, .02, .42] };
+// Culorile nu stau aici: se citesc din temă la pornire și la fiecare schimbare de temă. Pe fond deschis lumina adunată nu se vede, deci tema luminoasă le dă mai închise, desenate ca cerneala.
+const PALETA = {}, FIR = { linie: '', punct: '' }; let temaCitita = null;
+function citesteCulorile() {
+  const stil = getComputedStyle(document.documentElement), v = (n) => stil.getPropertyValue(n).trim();
+  const dinHex = (n) => { const m = v(n).match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); return m ? m.slice(1).map((x) => parseInt(x, 16)) : null; };
+  for (const [st, [nume]] of Object.entries(TINTE)) PALETA[st] = dinHex(nume) ?? dinHex('--jarvis') ?? PALETA[st] ?? Array(3).fill(128);
+  FIR.linie = v('--sf-fir') || v('--jarvis'); FIR.punct = v('--sf-punct') || v('--jarvis'); temaCitita = scena.luminos;
+}
+citesteCulorile();
+let cul = [...PALETA.repaus], viteza = .16, amp = .05, lum = .5, unghi = 0, ultim = performance.now(), undaVal = 0;
 const raza = new Float32Array(96);
 
 function inel(r, a0, a1, gros, al) { c.beginPath(); c.arc(CX, CY, r, a0, a1); c.lineWidth = gros; c.strokeStyle = `rgba(${cul.map(Math.round)},${al})`; c.stroke(); }
@@ -46,7 +52,7 @@ function inele(st, t) {
 function cadru(acum) {
   if (scena.loc) asaza(); // pe pagina Agenți mijlocul se mută odată cu graful
   const rar = acum - ultim > 400, dt = Math.min((acum - ultim) / 1000, .05); ultim = acum; // `rar`: fereastra e în fundal și primește cadre rar
-  const st = TINTE[scena.inel] ? scena.inel : scena.st, [tc0, tv, ta, tl] = TINTE[st] ?? TINTE.repaus, zi = scena.luminos, tc = zi ? CERNEALA.get(tc0) : tc0, k = 1 - Math.exp(-dt * 5), t = acum / 1000;
+  const st = TINTE[scena.inel] ? scena.inel : scena.st, [, tv, ta, tl] = TINTE[st] ?? TINTE.repaus, zi = scena.luminos, tc = (temaCitita !== zi && citesteCulorile(), PALETA[st] ?? PALETA.repaus), k = 1 - Math.exp(-dt * 5), t = acum / 1000;
   if (rar) [CX, CY, R] = tinta; else { CX += (tinta[0] - CX) * k; CY += (tinta[1] - CY) * k; R += (tinta[2] - R) * k; }
   for (let i = 0; i < 3; i++) cul[i] += (tc[i] - cul[i]) * k;
   scena.puls *= Math.exp(-dt * 6);
@@ -96,11 +102,11 @@ function cadru(acum) {
   const li = $('#agenti li.activ span');
   if (li && W > 1020) {
     const b = li.getBoundingClientRect(), x0 = b.right + 12, ascuns = !b.width, y0 = b.top + b.height / 2, x3 = CX - R * 1.8, mx = (x0 + x3) / 2;
-    if (!ascuns) { c.beginPath(); c.moveTo(x0, y0); c.bezierCurveTo(mx, y0, mx, CY, x3, CY); c.lineWidth = 1.2; c.strokeStyle = zi ? 'rgba(190,100,0,.7)' : 'rgba(255,184,103,.55)'; c.stroke(); }
+    if (!ascuns) { c.beginPath(); c.moveTo(x0, y0); c.bezierCurveTo(mx, y0, mx, CY, x3, CY); c.lineWidth = 1.2; c.strokeStyle = FIR.linie; c.stroke(); }
     for (let j = 0; j < 4 && !ascuns; j++) {
       const u = 1 - ((t * .7 + j / 4) % 1), v = 1 - u;
       const x = v ** 3 * x0 + 3 * v * v * u * mx + 3 * v * u * u * mx + u ** 3 * x3, y = v ** 3 * y0 + 3 * v * v * u * y0 + 3 * v * u * u * CY + u ** 3 * CY;
-      c.fillStyle = zi ? 'rgba(170,86,0,.95)' : 'rgba(255,220,170,.95)'; c.beginPath(); c.arc(x, y, 2.4, 0, 7); c.fill();
+      c.fillStyle = FIR.punct; c.beginPath(); c.arc(x, y, 2.4, 0, 7); c.fill();
     }
   }
   c.globalCompositeOperation = 'source-over';

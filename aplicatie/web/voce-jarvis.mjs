@@ -1,6 +1,7 @@
 // Vocea lui Jarvis în pagină: sunetul vine de la calculator (voce.mjs), frază cu frază, și se redă aici.
 // Prima frază pleacă singură, ca primul sunet să vină repede; următoarele se cer cât se aude cea dinainte.
 // „Efect Jarvis” e un tratament ușor, opțional: puțină claritate și o cameră mică. Fără voce de robot.
+import { t as T } from './i18n.mjs';
 
 /** Taie textul în fraze de rostit. Prima rămâne scurtă; celelalte se lipesc până la ~`tinta` caractere. */
 export function imparte(text, tinta = 180) {
@@ -57,7 +58,7 @@ export function creeazaVoceJarvis({ adu, laPuls = () => {}, efect = () => false 
     taci(); const eu = rostire, fraze = imparte(text), t0 = performance.now(); if (!fraze.length) return;
     const esec = (e, i) => Object.assign(e instanceof Error ? e : new Error(String(e)), { rest: fraze.slice(i).join(' ') });
     try { pregateste(); if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 400))]); } catch (e) { throw esec(e, 0); }
-    if (ctx.state !== 'running') throw esec(new Error('Browserul nu a lăsat sunetul să pornească.'), 0);
+    if (ctx.state !== 'running') throw esec(new Error(T('vj.blocat')), 0);
     const cere = (i) => adu({ text: fraze[i], limba, nume }).then(async (r) => ({ ...r, tampon: await ctx.decodeAudioData(octeti(r.audio)) }));
     let urmatoarea = cere(0);
     for (let i = 0; i < fraze.length; i++) {

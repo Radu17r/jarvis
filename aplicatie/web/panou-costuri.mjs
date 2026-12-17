@@ -1,6 +1,6 @@
 // Panoul de costuri, în foaia din dreapta: pe zi, pe portofel, pe agent, pe model și pe proiect, cu estimarea lunii.
 // Același pe calculator și pe telefon; datele le face calculatorul (costuri.mjs). Culorile vin din temă, deci merge pe întunecat și pe luminos.
-import { limba, t } from './i18n.mjs';
+import { dinServer, limba, t } from './i18n.mjs';
 import './texte-mici.mjs';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -48,7 +48,7 @@ export function continut(d) {
     d.luna.alte > 0 ? nota(t('m.cost.alte', bani(d.luna.alte))) : null,
     h('h3', { textContent: t('m.cost.pezi', d.zile.length) }), grafic(d.zile),
     h('h3', { textContent: t('m.cost.peportofel') }), d.pePortofel.length ? lista(d.pePortofel, (r) => t(PORTOFEL[r.cheie] ?? 'm.cost.p.gratuit')) : nota(t('m.cost.gol')),
-    h('h3', { textContent: t('m.cost.peagent') }), d.peAgent.length ? lista(d.peAgent, (r) => r.nume) : nota(t('m.cost.gol')),
+    h('h3', { textContent: t('m.cost.peagent') }), d.peAgent.length ? lista(d.peAgent, (r) => dinServer(r.nume)) : nota(t('m.cost.gol')),
     h('h3', { textContent: t('m.cost.pemodel') }), d.peModel.length ? lista(d.peModel, (r) => r.cheie) : nota(t('m.cost.gol')),
     h('h3', { textContent: t('m.cost.peproiect') }), d.peProiect.length ? lista(d.peProiect, (r) => (r.client ? `${r.cheie} (${r.client})` : '#' + r.cheie)) : null, nota(t('m.cost.proiect.nota')),
     nota(t('m.cost.subsol')),

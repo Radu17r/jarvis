@@ -22,7 +22,9 @@ test('inelul: acordul are întâietate, eroarea ține câteva secunde, apoi lips
 test('inelul: fiecare stare are culoare, mișcare proprie și varianta pentru tema luminoasă; mișcarea redusă e respectată', () => {
   const s = sursa('scena.mjs'), tinte = s.match(/const TINTE = \{([^}]*)\}/)[1];
   for (const st of ['repaus', 'ascult', 'gandesc', 'vorbesc', 'acord', 'eroare', 'offline']) assert.match(tinte, new RegExp(`\\b${st}: \\[`), st);
-  const culori = [...tinte.matchAll(/: \[(\w+),/g)].map((m) => m[1]); for (const c of new Set(culori)) assert.match(s, new RegExp(`\\[${c}, \\[\\d+, \\d+, \\d+\\]\\]`), 'cerneala pentru ' + c);
+  // Culorile stau în temă (stil.css): fiecare stare numește o variabilă, iar variabila are o valoare pe întunecat și alta, de cerneală, pe luminos.
+  const culori = [...tinte.matchAll(/: \['(--sf-[\w-]+)',/g)].map((m) => m[1]), css = sursa('stil.css'), tema = (sel) => css.match(new RegExp(sel.replace(/[[\]"]/g, '\\$&') + ' \\{([^}]*)\\}'))[1]; assert.equal(culori.length, 7);
+  for (const c of new Set(culori)) for (const bloc of [tema(':root'), tema(':root[data-tema="luminos"]')]) assert.match(bloc, new RegExp(`${c}: #[0-9a-f]{6};`), 'culoarea ' + c + ' în fiecare temă');
   for (const st of ['acord', 'eroare', 'offline', 'gandesc']) assert.match(s, new RegExp(`st === '${st}'`), 'desen propriu pentru ' + st);
   assert.match(s, /matchMedia\('\(prefers-reduced-motion: reduce\)'\)/); assert.match(s, /linistit \? \.75/); assert.match(s, /gandesc' && !linistit/);
   assert.match(sursa('app.mjs'), /mici\.porneste\(\{ scena/);

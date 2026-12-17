@@ -1,4 +1,6 @@
 // Cod QR desenat local, ca linkul de împerechere să nu treacă pe la niciun serviciu străin. Doar octeți, corecție M, versiunile 1-10.
+import { t as T } from './i18n.mjs';
+
 const BLOCURI = [null, [10, [1, 16]], [16, [1, 28]], [26, [1, 44]], [18, [2, 32]], [24, [2, 43]], [16, [4, 27]], [18, [4, 31]], [22, [2, 38], [2, 39]], [22, [3, 36], [2, 37]], [26, [4, 43], [1, 44]]];
 const ALINIERE = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
 const inmulteste = (a, b) => { let r = 0; for (let i = 7; i >= 0; i--) { r = (r << 1) ^ ((r >>> 7) * 0x11d); r ^= ((b >>> i) & 1) * a; } return r; };
@@ -16,7 +18,7 @@ export function qr(text) {
   const oct = new TextEncoder().encode(text); let v = 1;
   const incape = (k) => BLOCURI[k].slice(1).reduce((s, [n, d]) => s + n * d, 0);
   while (v <= 10 && oct.length + (v < 10 ? 2 : 3) > incape(v)) v++;
-  if (v > 10) throw new Error('Text prea lung pentru QR.');
+  if (v > 10) throw new Error(T('qr.lung'));
   const biti = [], pune = (val, n) => { for (let i = n - 1; i >= 0; i--) biti.push((val >>> i) & 1); };
   pune(4, 4); pune(oct.length, v < 10 ? 8 : 16); oct.forEach((b) => pune(b, 8));
   const cap = incape(v) * 8; pune(0, Math.min(4, cap - biti.length)); while (biti.length % 8) biti.push(0);

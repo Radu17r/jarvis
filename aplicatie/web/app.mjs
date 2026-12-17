@@ -1,5 +1,5 @@
 import { creeazaGraf } from './graf.mjs';
-import { aplicaLimba, limba, puneLimba, t as T } from './i18n.mjs';
+import { aplicaLimba, dinServer, limba, numeAgent, puneLimba, t as T } from './i18n.mjs';
 import { creeazaRaport } from './raport.mjs';
 import { curata, cheamaJarvis } from './router.mjs';
 import { scena } from './scena.mjs';
@@ -27,12 +27,13 @@ try { Object.assign(S, JSON.parse(localStorage.getItem('jarvis-aspect') ?? '{}')
 function aplicaAspectul() {
   const luminos = S.tema === 'luminos' || (S.tema === 'sistem' && sistemLuminos.matches), r = document.documentElement;
   r.dataset.tema = luminos ? 'luminos' : 'intunecat'; r.dataset.text = S.text; scena.luminos = luminos;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', luminos ? '#f4f1ec' : '#05080c');
+  const fond = getComputedStyle(r).getPropertyValue('--fond').trim(); if (fond) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', fond); // bara browserului ia culoarea fondului din temă
 }
 sistemLuminos.addEventListener('change', aplicaAspectul);
 /** Limba s-a schimbat: textele fixe din pagină și cele care depind de stare se rescriu. */
 function aplicaTextele() {
   puneLimba(S.limba); aplicaLimba(); pune(st); puneLiber(liber); camp.placeholder = MODURI()[mod]; puneZilele(); if (ultimaDecizie) arata(ultimaDecizie); if (stareJ) arataConturile(stareJ); puneRetea(); punctRaport(!$('#raport-punct').hidden); setari.redeseneaza(); mici.laLimba();
+  if (stareJ) { agentiPusi = ''; puneAgentii(stareJ.agenti); } graf.laLimba(); raport.laLimba();
 }
 function aplicaSetari(nou) {
   const veche = S.limba; S = { ...S, ...nou }; try { localStorage.setItem('jarvis-aspect', JSON.stringify({ limba: S.limba, tema: S.tema, text: S.text })); } catch {}
@@ -54,7 +55,7 @@ let agentiPusi = '';
 function puneAgentii(lista) {
   const semn = JSON.stringify(lista); if (semn === agentiPusi) return; agentiPusi = semn;
   $$('#agenti ul').forEach((u) => u.replaceChildren());
-  for (const a of lista) { const li = h('li', a.oprit ? 'oprit' : ''); li.id = 'ag-' + a.id; li.append(h('span', '', a.nume)); $('#agenti .val' + (a.val === 2 ? 2 : 1)).append(li); }
+  for (const a of lista) { const li = h('li', a.oprit ? 'oprit' : ''); li.id = 'ag-' + a.id; li.append(h('span', '', numeAgent(a))); $('#agenti .val' + (a.val === 2 ? 2 : 1)).append(li); }
   $('#al2lea').hidden = !lista.some((a) => a.val === 2);
 }
 function activ(id) { $$('#agenti li').forEach((l) => l.classList.toggle('activ', l.id === 'ag-' + id)); }
@@ -113,9 +114,10 @@ function arata(d) {
   if (!d?.model) return; ultimaDecizie = d; const peLocal = d.motor === 'local';
   $('#model').textContent = d.model === 'Local' ? T('model.local') : d.model === 'Fără model' ? T('model.faramodel') : d.model; $('#efort').textContent = peLocal ? d.modelLocal ?? '' : d.effort ? T('model.efort', d.effort) : T('model.fara');
   $$('#scara i').forEach((e, i) => e.classList.toggle('da', i <= (peLocal ? 0 : d.nivel ?? -1)));
-  $('#motiv').textContent = d.motiv ? d.motiv[0].toUpperCase() + d.motiv.slice(1) + '.' : '';
+  const motiv = dinServer(d.motiv ?? ''), dece = dinServer(d.dece ?? ''); // texte fixe ale routerului, arătate în limba aleasă
+  $('#motiv').textContent = motiv ? motiv[0].toUpperCase() + motiv.slice(1) + '.' : '';
   const din = d.portofel === 'api' && stareJ && !stareJ.areCredit ? T('plata.cheie') : ['gratuit', 'api', 'abonament', 'chatgpt', 'openai'].includes(d.portofel) ? T('plata.' + d.portofel) : '';
-  $('#portofel').textContent = din + (d.dece ? ': ' + d.dece + '.' : '.');
+  $('#portofel').textContent = din + (dece ? ': ' + dece + '.' : '.');
 }
 
 /* ---------- Legătura cu creierul ---------- */
@@ -194,7 +196,7 @@ function cardAcord(t, q) {
   d.id = 'acord-' + q.id; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-label', T('acord.eticheta'));
   const raspund = (v) => { da.disabled = nu.disabled = true; gresit.textContent = ''; leg.acord(q.id, v).catch((x) => { da.disabled = nu.disabled = false; gresit.textContent = PC ? OPRIT() : x.message; }); };
   da.onclick = () => raspund(true); nu.onclick = () => raspund(false);
-  d.append(h('div', '', q.titlu), h('pre', '', q.detalii.slice(0, 3000)), da, nu, gresit); t.el.append(d); jos(true);
+  d.append(h('div', '', dinServer(q.titlu)), h('pre', '', q.detalii.slice(0, 3000)), da, nu, gresit); t.el.append(d); jos(true);
 }
 
 /* ---------- Ce vine de la calculator ---------- */
@@ -248,7 +250,7 @@ function dinIstoric(x, inainteDe = null) { if (x.anunt) return anunt(x.id ?? 'nr
 function anunt(id, e, inainteDe = null) {
   const t = turaNoua(id, { text: '', la: e.la, anunt: true }, inainteDe); incheie(t, e.text);
   if (e.raport) { const b = h('button', 'legatura', T('raport.deschide')); b.type = 'button'; b.onclick = () => arataVederea('raport'); t.el.append(b); }
-  if (e.panou === 'noapte' || e.panou === 'brief') { const b = h('button', 'legatura', e.panou === 'brief' ? 'Deschide briefingul' : 'Deschide Noaptea'); b.type = 'button'; b.onclick = () => deschideNoaptea(e.panou); t.el.append(b); }
+  if (e.panou === 'noapte' || e.panou === 'brief') { const b = h('button', 'legatura', e.panou === 'brief' ? T('n.deschide.brief') : T('n.deschide')); b.type = 'button'; b.onclick = () => deschideNoaptea(e.panou); t.el.append(b); }
 }
 function refa(s) {
   const ramase = [...turele.values()].filter((t) => t.netrimisa); turele.clear(); $('#ture').replaceChildren(); auzit = null; graf.sesiune(s);

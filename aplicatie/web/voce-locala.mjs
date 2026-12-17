@@ -1,5 +1,7 @@
 // Vocea fără internet, pe calculator: microfonul se înregistrează până la tăcere și merge la serverul local de recunoaștere,
 // iar răspunsul e rostit de serverul local de voce. Totul trece prin serverul Jarvis de pe acest calculator; nimic nu pleacă în internet.
+import { t as T } from './i18n.mjs';
+
 const PRAG = 0.018, pauza = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function creeazaVoceLocala({ laNivel = () => {}, laPuls = () => {} } = {}) {
@@ -29,14 +31,14 @@ export function creeazaVoceLocala({ laNivel = () => {}, laPuls = () => {} } = {}
 
   async function transcrie(blob) {
     const r = await fetch('/api/voce/stt', { method: 'POST', headers: { 'content-type': blob.type || 'application/octet-stream', 'x-jarvis': '1' }, body: blob });
-    const o = await r.json().catch(() => ({})); if (!r.ok) throw new Error(o.mesaj ?? 'Recunoașterea locală nu a mers.'); return String(o.text ?? '').trim();
+    const o = await r.json().catch(() => ({})); if (!r.ok) throw new Error(o.mesaj ?? T('vl.stt')); return String(o.text ?? '').trim();
   }
 
   /** Rostește textul cu vocea locală. Se termină când s-a spus tot sau la `taci()`. */
   async function spune(text, { viteza = 1, laStart = () => {} } = {}) {
     taci();
     const r = await fetch('/api/voce/tts', { method: 'POST', headers: { 'content-type': 'application/json', 'x-jarvis': '1' }, body: JSON.stringify({ text }) });
-    if (!r.ok) throw new Error('Vocea locală nu a mers.');
+    if (!r.ok) throw new Error(T('vl.tts'));
     const adresa = URL.createObjectURL(await r.blob()), a = new Audio(adresa); a.playbackRate = Math.min(1.6, Math.max(0.6, viteza)); a.preservesPitch = true;
     const eu = sunet = { a, gata: null };
     await new Promise((gata) => {

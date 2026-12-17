@@ -2,6 +2,8 @@
 // În aplicația Jarvis pentru Android le arată aplicația (android/INTEGRARE_PC.md, §1.1); în browserul telefonului, notificarea paginii.
 // Răspunsul dat acolo pleacă la calculator pe același drum ca apăsarea pe card, deci cardul se închide pe toate ecranele.
 // Regulile de acord nu se schimbă aici: ce cere mereu acord și ce e blocat rămân hotărâte pe calculator și în aplicație.
+import { dinServer, t as T } from './i18n.mjs';
+
 const pauza = (ms) => new Promise((gata) => setTimeout(gata, ms));
 const DETALII = 1000, REAMINTIRE = 4 * 60_000;
 
@@ -23,7 +25,7 @@ export function creeazaAcorduriTelefon({ leg, A = globalThis.JarvisAndroid, web 
   }
   async function arata(q) {
     if (!q || typeof q.id !== 'string' || aratate.has(q.id) || raspunse.has(q.id) || !pornit()) return;
-    aratate.add(q.id); const o = { id: q.id, titlu: String(q.titlu ?? 'Jarvis cere acordul').slice(0, 120), detalii: String(q.detalii ?? '').slice(0, DETALII) };
+    aratate.add(q.id); const o = { id: q.id, titlu: String(q.titlu ? dinServer(q.titlu) : T('acord.notificare')).slice(0, 120), detalii: String(q.detalii ?? '').slice(0, DETALII) };
     try { if (nativ) await nativ.cere('acord-arata', o); else await web.arata(o); } catch {}
   }
   function inchide(id) {

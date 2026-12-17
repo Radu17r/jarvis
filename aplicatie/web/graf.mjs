@@ -1,6 +1,8 @@
 // Pagina Agenți: Jarvis în mijloc, agenții în jur. Starea vie vine din aceleași evenimente ca discuția, deci e la fel pe orice ecran.
 // Desenat de mână (SVG pentru fire, butoane pentru noduri): fără nicio bibliotecă, merge și fără internet.
 // Telefonul cu aplicația Jarvis pentru Android e și el un nod: conectat sau nu, bateria, și ce pas face Jarvis pe el chiar acum.
+import { descriereAgent, limba, loc, numeAgent, t as T, tn } from './i18n.mjs';
+
 const $ = (s) => document.querySelector(s), SVG = 'http://www.w3.org/2000/svg';
 const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.filter((x) => x != null)); return e; };
 const s = (tag, atribute = {}) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(atribute)) e.setAttribute(k, v); return e; };
@@ -23,11 +25,11 @@ SEMNE[TEL] = 'M8.5 2.5h7A1.5 1.5 0 0 1 17 4v16a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 
 const VOR = '@vorbire'; // „Cum vorbește”: agentul care învață din mesajele rostite; lucrează pe calculator, fără model și fără cost
 SEMNE[VOR] = 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M4 6.500v3M20 6.500v3';
 const SEMN_ORICE = 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z';
-const NUME_STARE = { liber: 'liber', lucreaza: 'lucrează', asteapta: 'așteaptă acord', eroare: 'eroare', oprit: 'oprit', invata: 'învață', urmeaza: 'neconectat', conectat: 'conectat', offline: 'mod offline', neconectat: 'neconectat' };
+const numeStare = (st) => ({ liber: T('g.st.liber'), lucreaza: T('g.st.lucreaza'), asteapta: T('g.st.asteapta'), eroare: T('g.st.eroare'), oprit: T('g.st.oprit'), invata: T('g.st.invata'), urmeaza: T('g.st.neconectat'), conectat: T('g.st.conectat'), offline: T('g.st.offline'), neconectat: T('g.st.neconectat') })[st];
 const CULOARE = { invata: 'liber', conectat: 'liber', offline: 'oprit', neconectat: 'oprit' }; // stările telefonului se desenează ca cele ale agenților
 const scurt = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
-const bani = (x) => (x >= 0.005 ? x.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $' : x > 0 ? 'sub 0,01 $' : '0 $');
-const cand = (la) => { const d = new Date(la), azi = new Date().toDateString() === d.toDateString(); return (azi ? 'azi, ' : d.toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' }) + ', ') + d.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }); };
+const bani = (x) => (x >= 0.005 ? T('bani', x.toLocaleString(loc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : x > 0 ? T('bani.sub') : T('bani', 0));
+const cand = (la) => { const d = new Date(la), azi = new Date().toDateString() === d.toDateString(); return (azi ? T('azi') : d.toLocaleDateString(loc(), { day: 'numeric', month: 'short' })) + ', ' + d.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' }); };
 const unealta = (n) => String(n).replace(/^mcp__/, '').replaceAll('__', ' · ');
 
 /** `leg` e legătura cu calculatorul (aceeași pe PC și pe telefon), `scena` sfera, `anunta` mesajul scurt de sub antet. */
@@ -37,7 +39,7 @@ export function creeazaGraf({ leg, scena, anunta, laDiscutie, laRaport, laSetari
   $('#graf-raport').onclick = () => laRaport?.();
   const vii = new Map(), greseli = new Map(), el = new Map(); // lucrări în curs, ultima eroare pe agent, elementele fiecărui nod
   const pasi = new Map(); // pașii în curs pe telefon: id → { ce, lucrare }
-  let date = null, deschis = false, ales = null, ceas = null, ceasViu = null, turaDetalii = 0;
+  let date = null, deschis = false, ales = null, ceas = null, ceasViu = null, turaDetalii = 0, limbaDesen = limba();
 
   /* ---------- Starea fiecărui nod, din evenimente ---------- */
   const aleLui = (id) => [...vii.values()].filter((v) => v.agent === id);
@@ -50,24 +52,26 @@ export function creeazaGraf({ leg, scena, anunta, laDiscutie, laRaport, laSetari
     if (l.length) return 'lucreaza';
     return a.oprit ? 'oprit' : greseli.has(a.id) ? 'eroare' : 'liber';
   }
-  const baterie = (t) => (t.baterie == null ? '' : `baterie ${t.baterie}%${t.laIncarcat ? ', la încărcat' : ''}`);
+  const incarcare = (tel) => (tel.baterie == null ? '' : tel.baterie + '%' + (tel.laIncarcat ? T('g.baterie.incarca') : ''));
+  const baterie = (tel) => (tel.baterie == null ? '' : T('g.baterie', incarcare(tel)));
   function acum(a, st) {
-    if (a.id === TEL) { const t = date.telefon; return st === 'lucreaza' ? [...pasi.values()].at(-1).ce : st === 'neconectat' ? 'văzut ' + cand(t.la) : [t.model, baterie(t)].filter(Boolean).join(' · ') || 'aplicația e deschisă'; }
-    if (a.id === VOR) { const v = date.vorbire; return v.mesaje ? `${v.corectii} ${v.corectii === 1 ? 'corectură' : 'corecturi'} · ${v.cuvinte} ${v.cuvinte === 1 ? 'cuvânt' : 'cuvinte'}` : 'ascultă cum vorbești'; }
-    if (st === 'urmeaza') return 'după conectarea contului';
-    if (st === 'oprit') return 'nu primește cereri';
+    if (a.id === TEL) { const tel = date.telefon; return st === 'lucreaza' ? [...pasi.values()].at(-1).ce : st === 'neconectat' ? T('g.vazut', cand(tel.la)) : [tel.model, baterie(tel)].filter(Boolean).join(' · ') || T('g.tel.deschisa'); }
+    if (a.id === VOR) { const v = date.vorbire; return v.mesaje ? tn(v.corectii, 'g.corecturi') + ' · ' + tn(v.cuvinte, 'g.cuvinte') : T('g.vorb.asculta'); }
+    if (st === 'urmeaza') return T('g.urmeaza');
+    if (st === 'oprit') return T('g.oprit');
     if (st === 'eroare') return scurt(greseli.get(a.id), 70);
-    if (st === 'asteapta') return 'îți cere acordul';
+    if (st === 'asteapta') return T('g.asteapta');
     if (st === 'lucreaza') {
-      if (a.id === '') { const altii = [...new Set([...vii.values()].map((v) => v.agent).filter(Boolean))].map((id) => date.agenti.find((x) => x.id === id)?.nume ?? id); if (altii.length) return 'a dat lucrul lui ' + altii.join(', '); }
-      const v = (a.id === '' ? [...vii.values()] : aleLui(a.id)).at(-1); return v.unealta ? 'lucrează cu ' + scurt(unealta(v.unealta), 40) : a.id === '' ? 'se gândește' : 'preia cererea';
+      if (a.id === '') { const altii = [...new Set([...vii.values()].map((v) => v.agent).filter(Boolean))].map((id) => { const x = date.agenti.find((y) => y.id === id); return x ? numeAgent(x) : id; }); if (altii.length) return T('g.dat', altii.join(', ')); }
+      const v = (a.id === '' ? [...vii.values()] : aleLui(a.id)).at(-1); return v.unealta ? T('g.cu', scurt(unealta(v.unealta), 40)) : a.id === '' ? T('g.gandeste') : T('g.preia');
     }
-    return a.ultima ? `${cand(a.ultima.la)}: ${a.ultima.cerere}` : a.descriere || '';
+    return a.ultima ? `${cand(a.ultima.la)}: ${a.ultima.cerere}` : descriereAgent(a) || '';
   }
-  const cost = (a) => (a.cereriAzi ? `azi ${bani(a.costAzi)} · ${a.cereriAzi} ${a.cereriAzi === 1 ? "cerere" : "cereri"}` : '');
-  const nodTelefon = () => (date?.telefon ? [{ id: TEL, nume: 'Telefon', val: 1, oprit: false, descriere: '', costAzi: 0, cereriAzi: 0, ultima: null }] : []);
-  const nodVorbire = () => (date?.vorbire ? [{ id: VOR, nume: 'Cum vorbește', val: 1, oprit: false, descriere: '', costAzi: 0, cereriAzi: 0, ultima: null }] : []);
-  const toti = () => (date ? [{ id: '', nume: 'Jarvis', val: 1, oprit: false, descriere: '', ...date.main }, ...date.agenti, ...nodTelefon(), ...nodVorbire()] : []);
+  const cost = (a) => (a.cereriAzi ? T('g.cost', bani(a.costAzi), tn(a.cereriAzi, 'g.cereri')) : '');
+  // Numele nodurilor se scriu în limba aleasă; agenții puși de om rămân cum i-a numit el.
+  const nodTelefon = () => (date?.telefon ? [{ id: TEL, nume: T('g.telefon'), val: 1, oprit: false, descriere: '', costAzi: 0, cereriAzi: 0, ultima: null }] : []);
+  const nodVorbire = () => (date?.vorbire ? [{ id: VOR, nume: T('g.vorbire'), val: 1, oprit: false, descriere: '', costAzi: 0, cereriAzi: 0, ultima: null }] : []);
+  const toti = () => (date ? [{ id: '', nume: 'Jarvis', val: 1, oprit: false, descriere: '', ...date.main }, ...date.agenti.map((a) => ({ ...a, nume: numeAgent(a) })), ...nodTelefon(), ...nodVorbire()] : []);
 
   /* ---------- Desenul ---------- */
   function deseneaza() {
@@ -86,13 +90,13 @@ export function creeazaGraf({ leg, scena, anunta, laDiscutie, laRaport, laSetari
     if (!date) return; let lucru = 0, platit = 0, cereri = 0;
     for (const a of toti()) {
       const n = el.get(a.id), st = stare(a); if (!n) continue;
-      n.buton.dataset.st = CULOARE[st] ?? st; if (a.id === TEL) n.buton.dataset.tel = st; n.buton.setAttribute('aria-label', `${a.nume}: ${NUME_STARE[st]}`); n.buton.setAttribute('aria-pressed', ales === a.id);
-      n.stare.textContent = NUME_STARE[st]; n.acum.textContent = acum(a, st); n.cost.textContent = a.val === 2 ? '' : cost(a); n.cost.classList.toggle('are', a.cereriAzi > 0);
+      n.buton.dataset.st = CULOARE[st] ?? st; if (a.id === TEL) n.buton.dataset.tel = st; n.buton.setAttribute('aria-label', `${a.nume}: ${numeStare(st)}`); n.buton.setAttribute('aria-pressed', ales === a.id);
+      n.stare.textContent = numeStare(st); n.acum.textContent = acum(a, st); n.cost.textContent = a.val === 2 ? '' : cost(a); n.cost.classList.toggle('are', a.cereriAzi > 0);
       n.fir?.setAttribute('data-st', CULOARE[st] ?? st); n.curge?.setAttribute('data-st', CULOARE[st] ?? st);
       if (a.id !== '' && a.id !== TEL && a.id !== VOR && (st === 'lucreaza' || st === 'asteapta')) lucru++;
       platit += a.costAzi; cereri += a.cereriAzi;
     }
-    total.textContent = `${lucru ? (lucru === 1 ? 'Un agent lucrează' : lucru + ' agenți lucrează') : vii.size ? 'Jarvis lucrează' : 'Toți sunt liberi'} · azi: ${cereri} ${cereri === 1 ? 'cerere' : 'cereri'}, ${bani(platit)} din cheia API`;
+    total.textContent = T('g.total', lucru ? tn(lucru, 'g.total') : vii.size ? T('g.total.jarvis') : T('g.total.liberi'), tn(cereri, 'g.cereri'), bani(platit));
   }
   // Agenții activi pe un inel în jurul lui Jarvis. Cei încă neconectați stau mai departe: pe lateral când e loc pe lat, sus și jos când ecranul e înalt.
   function asaza() {
@@ -114,8 +118,8 @@ export function creeazaGraf({ leg, scena, anunta, laDiscutie, laRaport, laSetari
   /* ---------- Datele de pe calculator ---------- */
   async function incarca() {
     try {
-      const d = await leg.agenti(), semn = (x) => JSON.stringify([x.agenti.map((a) => [a.id, a.nume, a.val]), !!x.telefon, !!x.vorbire]), refac = !date || semn(d) !== semn(date);
-      date = d; if (refac) deseneaza(); else improspateaza(); anunta?.(''); if (ales === TEL || ales === VOR) arataDetalii(ales, true);
+      const d = await leg.agenti(), semn = (x) => JSON.stringify([x.agenti.map((a) => [a.id, a.nume, a.val]), !!x.telefon, !!x.vorbire]), refac = !date || semn(d) !== semn(date) || limbaDesen !== limba();
+      date = d; limbaDesen = limba(); if (refac) deseneaza(); else improspateaza(); anunta?.(''); if (ales === TEL || ales === VOR) arataDetalii(ales, true);
     } catch (e) { if (!date) total.textContent = e.message; }
   }
   const incarcaCurand = () => { clearTimeout(ceas); ceas = setTimeout(() => { if (deschis) incarca(); if (deschis && ales !== null) arataDetalii(ales, true); }, 600); };
@@ -125,44 +129,44 @@ export function creeazaGraf({ leg, scena, anunta, laDiscutie, laRaport, laSetari
   function inchideDetalii() { ales = null; detalii.hidden = true; detalii.replaceChildren(); sectiune.classList.remove('cu-detalii'); improspateaza(); }
   async function arataDetalii(id, pastreaza) {
     const a = toti().find((x) => x.id === id), tura = ++turaDetalii; if (!a) return inchideDetalii();
-    const corp = h('div', { className: 'corp' }, h('p', { className: 'nota', textContent: 'Se încarcă…' }));
+    const corp = h('div', { className: 'corp' }, h('p', { className: 'nota', textContent: T('s.incarca') }));
     if (!pastreaza || detalii.hidden) {
-      detalii.replaceChildren(h('div', { className: 'cap' }, h('h2', { textContent: a.nume }), h('button', { type: 'button', className: 'buton', textContent: 'Închide', onclick: inchideDetalii })), corp);
+      detalii.replaceChildren(h('div', { className: 'cap' }, h('h2', { textContent: a.nume }), h('button', { type: 'button', className: 'buton', textContent: T('s.inchide'), onclick: inchideDetalii })), corp);
       detalii.hidden = false; sectiune.classList.add('cu-detalii'); detalii.scrollTop = 0;
     }
     if (id === VOR) return void (detalii.querySelector('.corp') ?? corp).replaceChildren(...detaliiVorbire());
     if (id === TEL) return void (detalii.querySelector('.corp') ?? corp).replaceChildren(...detaliiTelefon()); // tot ce se știe despre telefon a venit deja cu graful
     let d; try { d = await leg.agent(id); } catch (e) { if (tura === turaDetalii && !pastreaza) corp.replaceChildren(h('p', { className: 'nota', textContent: e.message })); return; }
     if (tura !== turaDetalii || ales !== id) return;
-    const st = stare(a), parti = [h('p', { className: 'acum-mare' }, h('span', { className: 'st', textContent: NUME_STARE[st] }), ' · ' + acum(a, st))];
+    const st = stare(a), parti = [h('p', { className: 'acum-mare' }, h('span', { className: 'st', textContent: numeStare(st) }), ' · ' + acum(a, st))];
     parti[0].dataset.st = st;
     if (id !== '' && d.val !== 2) {
-      const gresit = h('p', { className: 'alarma' }), nota = h('p', { className: 'nota', textContent: d.oprit ? 'Oprit: Jarvis nu îi mai dă cereri până îl pornești.' : 'Pornit: primește cererile din domeniul lui.' });
+      const gresit = h('p', { className: 'alarma' }), nota = h('p', { className: 'nota', textContent: d.oprit ? T('g.oprit.nota') : T('g.pornit.nota') });
       const buton = (text, pornit) => h('button', { type: 'button', textContent: text, ariaPressed: String(d.oprit !== pornit), onclick: async (e) => {
         if (d.oprit !== pornit) return; grup.querySelectorAll('button').forEach((b) => (b.disabled = true)); gresit.textContent = '';
         try { await leg.comutaAgent(id, pornit); aplicaComutare(id, !pornit); } catch (x) { gresit.textContent = x.message; grup.querySelectorAll('button').forEach((b) => (b.disabled = false)); }
       } });
-      const grup = h('div', { className: 'grup', role: 'group', ariaLabel: 'Pornit sau oprit' }, buton('Pornit', true), buton('Oprit', false));
+      const grup = h('div', { className: 'grup', role: 'group', ariaLabel: T('g.comuta') }, buton(T('g.pornit'), true), buton(T('g.oprit.b'), false));
       parti.push(grup, nota, gresit);
-    } else if (d.val === 2) parti.push(h('p', { className: 'nota', textContent: 'Încă nu e conectat. Apare aici ca să știi ce urmează.' }));
-    parti.push(h('h3', { textContent: 'Lucrări recente' }), d.lucrari.length ? h('ul', {}, ...d.lucrari.map((l) => h('li', { className: l.eroare ? 'gresita' : '' }, h('span', { className: 'nota', textContent: `${cand(l.la)}${l.model ? ' · ' + l.model : ''}${l.cost ? ' · ' + bani(l.cost) : ''}` }), h('b', { textContent: l.cerere }), h('p', { textContent: l.raspuns })))) : h('p', { className: 'nota', textContent: 'Nimic încă.' }));
-    if (d.memorie !== null && d.memorie !== undefined) parti.push(h('h3', { textContent: id === '' ? 'Ce a notat despre tine' : 'Ce a învățat' }), d.memorie.trim() ? h('pre', { className: 'memorie', textContent: d.memorie.trim(), tabIndex: 0 }) : h('p', { className: 'nota', textContent: 'Nimic notat încă.' }),
-      d.memorieLa ? h('p', { className: 'nota', textContent: 'Ultima schimbare: ' + cand(d.memorieLa) + '. Aici doar se citește.' }) : null);
+    } else if (d.val === 2) parti.push(h('p', { className: 'nota', textContent: T('g.val2') }));
+    parti.push(h('h3', { textContent: T('g.lucrari') }), d.lucrari.length ? h('ul', {}, ...d.lucrari.map((l) => h('li', { className: l.eroare ? 'gresita' : '' }, h('span', { className: 'nota', textContent: `${cand(l.la)}${l.model ? ' · ' + l.model : ''}${l.cost ? ' · ' + bani(l.cost) : ''}` }), h('b', { textContent: l.cerere }), h('p', { textContent: l.raspuns })))) : h('p', { className: 'nota', textContent: T('g.lucrari.gol') }));
+    if (d.memorie !== null && d.memorie !== undefined) parti.push(h('h3', { textContent: id === '' ? T('g.memorie.main') : T('g.memorie') }), d.memorie.trim() ? h('pre', { className: 'memorie', textContent: d.memorie.trim(), tabIndex: 0 }) : h('p', { className: 'nota', textContent: T('g.memorie.gol') }),
+      d.memorieLa ? h('p', { className: 'nota', textContent: T('g.memorie.la', cand(d.memorieLa)) }) : null);
     const cap = detalii.querySelector('.corp') ?? corp; cap.replaceChildren(...parti.filter(Boolean));
   }
   function detaliiTelefon() {
-    const t = date.telefon, st = stare({ id: TEL }), da = (v) => (v ? 'da' : 'nu'), cap = h('p', { className: 'acum-mare' }, h('span', { className: 'st', textContent: NUME_STARE[st] }), ' · ' + acum({ id: TEL }, st)); cap.dataset.st = CULOARE[st] ?? st;
-    const randuri = [['Telefon', [t.model, t.android && 'Android ' + t.android].filter(Boolean).join(', ')], ['Baterie', baterie(t).replace('baterie ', '')], ['Vede ecranul și apasă', da(t.acces.ecran)], ['Citește notificările', da(t.acces.notificari)], ['Timp de ecran pentru raport', da(t.acces.utilizare)], ['Aplicația Jarvis', t.versiune], ['Ultimul semn', cand(t.la)]];
+    const tel = date.telefon, st = stare({ id: TEL }), da = (v) => (v ? T('g.da') : T('g.nu')), cap = h('p', { className: 'acum-mare' }, h('span', { className: 'st', textContent: numeStare(st) }), ' · ' + acum({ id: TEL }, st)); cap.dataset.st = CULOARE[st] ?? st;
+    const randuri = [[T('g.telefon'), [tel.model, tel.android && 'Android ' + tel.android].filter(Boolean).join(', ')], [T('g.tel.baterie'), incarcare(tel)], [T('g.tel.ecran'), da(tel.acces.ecran)], [T('g.tel.notificari'), da(tel.acces.notificari)], [T('g.tel.utilizare'), da(tel.acces.utilizare)], [T('g.tel.aplicatie'), tel.versiune], [T('g.tel.semn'), cand(tel.la)]];
     return [cap, h('ul', {}, ...randuri.filter((r) => r[1]).map(([nume, v]) => h('li', {}, h('span', { className: 'nota', textContent: nume }), h('b', { textContent: v })))),
-      h('p', { className: 'nota', textContent: t.viu ? 'Jarvis poate lucra pe telefon cât aplicația e deschisă. Trimiterea, ștergerea, plata, apelurile și SMS-urile îți cer acordul, aici și pe telefon.' : 'Deschide aplicația Jarvis pe telefon ca să se conecteze. Fără calculator, ea lucrează în mod offline.' }),
-      t.viu && !t.acces.ecran ? h('p', { className: 'nota', textContent: 'Accesul la ecran nu e dat: îl pornești din aplicație, la Telefonul.' }) : null].filter(Boolean);
+      h('p', { className: 'nota', textContent: tel.viu ? T('g.tel.viu') : T('g.tel.mort') }),
+      tel.viu && !tel.acces.ecran ? h('p', { className: 'nota', textContent: T('g.tel.faraecran') }) : null].filter(Boolean);
   }
   function detaliiVorbire() {
-    const v = date.vorbire, st = stare({ id: VOR }), cap = h('p', { className: 'acum-mare' }, h('span', { className: 'st', textContent: NUME_STARE[st] }), ' · ' + acum({ id: VOR }, st)); cap.dataset.st = CULOARE[st] ?? st;
-    const randuri = [['Mesaje rostite ascultate', String(v.mesaje)], ['Corecturi sigure', String(v.corectii)], ['Corecturi în probă', String(v.inProba)], ['Cuvinte date recunoașterii', String(v.cuvinte)], ['Ultima oară', v.la ? cand(v.la) : '']];
+    const v = date.vorbire, st = stare({ id: VOR }), cap = h('p', { className: 'acum-mare' }, h('span', { className: 'st', textContent: numeStare(st) }), ' · ' + acum({ id: VOR }, st)); cap.dataset.st = CULOARE[st] ?? st;
+    const randuri = [[T('g.vorb.mesaje'), String(v.mesaje)], [T('g.vorb.sigure'), String(v.corectii)], [T('g.vorb.proba'), String(v.inProba)], [T('g.vorb.cuvinte'), String(v.cuvinte)], [T('g.vorb.la'), v.la ? cand(v.la) : '']];
     return [cap, h('ul', {}, ...randuri.filter((r) => r[1]).map(([nume, x]) => h('li', {}, h('span', { className: 'nota', textContent: nume }), h('b', { textContent: x })))),
-      h('p', { className: 'nota', textContent: 'Învață din ce spui și din ce corectezi imediat după: nume înțelese greșit, cuvinte dese, cât de lungi îți sunt pauzele. Nu trimite nimic nicăieri și nu costă.' }),
-      h('p', {}, h('button', { type: 'button', className: 'buton', textContent: 'Vezi și șterge ce a învățat', onclick: () => laSetari?.() }))];
+      h('p', { className: 'nota', textContent: T('g.vorb.nota') }),
+      h('p', {}, h('button', { type: 'button', className: 'buton', textContent: T('g.vorb.vezi'), onclick: () => laSetari?.() }))];
   }
   function aplicaComutare(id, oprit) { const a = date?.agenti.find((x) => x.id === id); if (!a) return; a.oprit = oprit; improspateaza(); if (ales === id) arataDetalii(id, true); }
 
@@ -170,13 +174,15 @@ export function creeazaGraf({ leg, scena, anunta, laDiscutie, laRaport, laSetari
     get deschis() { return deschis; },
     deschide() { deschis = true; sectiune.hidden = false; document.body.dataset.vedere = 'agenti'; scena.loc = miez; incarca(); clearInterval(ceasViu); ceasViu = setInterval(incarca, 60_000); }, // starea telefonului se învechește singură
     inchide() { deschis = false; clearInterval(ceasViu); inchideDetalii(); sectiune.hidden = true; if (document.body.dataset.vedere === 'agenti') delete document.body.dataset.vedere; scena.loc = null; },
+    /** Limba s-a schimbat: nodurile și panoul deschis se rescriu. */
+    laLimba() { if (!date) return; limbaDesen = limba(); deseneaza(); if (deschis && ales !== null) arataDetalii(ales); },
     /** Ce știe calculatorul la deschidere sau după o pană de legătură. */
     sesiune(x) { vii.clear(); pasi.clear(); for (const l of x.lucrari) vii.set(l.id, { agent: l.agent ?? '', unealta: l.unealta ?? null, acorduri: new Set(l.acorduri.map((q) => q.id)) }); improspateaza(); if (deschis) incarcaCurand(); },
     /** Fiecare eveniment al conversației comune trece și pe aici. */
     eveniment(e) {
       if (e.tip === 'agent-comutat') return aplicaComutare(e.agent, e.oprit);
       // Pașii de pe telefon au id-ul lor; lucrarea din care vin e în `lucrare`.
-      if (e.tip === 'telefon') { pasi.set(e.id, { ce: e.ce ?? 'lucrează', lucrare: e.lucrare }); return improspateaza(); }
+      if (e.tip === 'telefon') { pasi.set(e.id, { ce: e.ce ?? T('g.st.lucreaza'), lucrare: e.lucrare }); return improspateaza(); }
       if (e.tip === 'telefon-gata') { pasi.delete(e.id); return improspateaza(); }
       if (e.tip === 'telefon-stare') { if (deschis) incarcaCurand(); return; }
       if (e.tip === 'cerere') vii.set(e.id, { agent: '', unealta: null, acorduri: new Set() });
@@ -185,7 +191,7 @@ export function creeazaGraf({ leg, scena, anunta, laDiscutie, laRaport, laSetari
       else if (e.tip === 'unealta') { v.unealta = e.nume; if (e.agent) v.agent = e.agent; }
       else if (e.tip === 'acord') v.acorduri.add(e.acord.id);
       else if (e.tip === 'acord-inchis') v.acorduri.delete(e.acord);
-      else if (e.tip === 'gata' || e.tip === 'eroare') { if (e.tip === 'eroare') greseli.set(v.agent, e.mesaj ?? 'eroare'); else greseli.delete(v.agent); vii.delete(e.id); for (const [k, p] of pasi) if (p.lucrare === e.id) pasi.delete(k); if (deschis) incarcaCurand(); }
+      else if (e.tip === 'gata' || e.tip === 'eroare') { if (e.tip === 'eroare') greseli.set(v.agent, e.mesaj ?? T('g.st.eroare')); else greseli.delete(v.agent); vii.delete(e.id); for (const [k, p] of pasi) if (p.lucrare === e.id) pasi.delete(k); if (deschis) incarcaCurand(); }
       else if (e.tip !== 'cerere') return;
       improspateaza();
     },

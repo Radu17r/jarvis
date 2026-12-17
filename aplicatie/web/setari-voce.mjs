@@ -1,7 +1,7 @@
 // Bucățile din Setări › Voce care țin de vocile lui Jarvis și de ce a învățat despre vorbirea omului. Le desenează setari.mjs.
-import { t } from './i18n.mjs';
+import { limba, t } from './i18n.mjs';
 
-const secunde = (ms) => (ms / 1000).toFixed(1).replace('.', ',');
+const secunde = (ms) => (ms / 1000).toFixed(1).replace('.', limba() === 'en' ? '.' : ',');
 
 /**
  * Vocea pe limbă, efectul și măsura până la primul sunet.

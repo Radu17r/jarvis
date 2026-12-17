@@ -1,5 +1,6 @@
 // Transportul de pe telefon: aceleași cereri și evenimente ca pe PC, dar criptate cap la cap și duse prin releu.
 import * as C from './cripto.mjs';
+import { t as T } from './i18n.mjs';
 
 const CHEIE = 'jarvis-legatura', PLIC_MAX = 349_000, VALABIL = 5 * 60_000;
 // Tot ce ține de mediu se poate înlocui la teste; în aplicație rămân valorile de aici.
@@ -35,18 +36,19 @@ export function uita() {
 const numeAparat = () => { const u = globalThis.navigator?.userAgent ?? ''; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : 'Telefon'; };
 
 export async function imperecheaza(cod) {
-  const { canal, secret } = C.citesteCod(cod), ki = await C.cheiImperechere(canal, secret);
+  let citit; try { citit = C.citesteCod(cod); } catch { throw new Error(T('tel.e.intreg')); } // cripto.mjs e comun cu calculatorul și nu știe de limbi
+  const { canal, secret } = citit, ki = await C.cheiImperechere(canal, secret);
   // Secretul telefonului nu pleacă nicăieri: din el ies tokenul pentru releu și partea trimisă, criptat, PC-ului.
   const local = C.aleator(32), tok = await C.token(local, 'token-tel'), st = await C.hkdf(local, new Uint8Array(0), 'secret-tel'), ec = await C.perecheEcdh();
   let x;
   try { x = await cere({ a: 'imperecheaza', canal, tokTel: tok, cheie: await C.sigileaza(ki.sprePc, canal, 'ip', 0, { pub: ec.public, t: C.b64(st), nume: numeAparat() }) }, ki.token); }
-  catch { throw new Error('Nu am ajuns la releu. Verifică internetul și încearcă din nou.'); }
-  if (x.cod === 403) throw new Error('Codul a fost deja folosit sau a expirat. Cere un cod nou de pe calculator.');
-  if (x.cod === 429) throw new Error('Prea multe încercări greșite. Așteaptă zece minute și cere un cod nou.');
-  if (x.cod !== 200 || !x.r?.cheie) throw new Error('Releul nu a răspuns cum trebuie. Încearcă din nou peste un minut.');
+  catch { throw new Error(T('tel.e.releu')); }
+  if (x.cod === 403) throw new Error(T('tel.e.folosit'));
+  if (x.cod === 429) throw new Error(T('tel.e.multe'));
+  if (x.cod !== 200 || !x.r?.cheie) throw new Error(T('tel.e.raspuns'));
   let k;
   try { const pc = (await C.desigileaza(ki.spreTel, canal, 'it', x.r.cheie)).date; k = await C.cheiSesiune(canal, secret, await C.secretComun(ec.privat, pc.pub), st); }
-  catch { throw new Error('Codul nu se potrivește cu calculatorul. Cere un cod nou.'); }
+  catch { throw new Error(T('tel.e.cod')); }
   // Gata abia când PC-ul răspunde cu cheia nouă: așa știm că exact el a primit secretul nostru.
   const s = { v: 1, canal, tok, kTP: k.tp, kPT: k.pt, nT: 0, nP: 0, id: 0, creat: Date.now() }, kP = await C.cheie(k.pt), pana = Date.now() + 2 * mediu.rabdare;
   while (Date.now() < pana) {
@@ -58,7 +60,7 @@ export async function imperecheaza(cod) {
     }
   }
   cere({ a: 'sterge', canal }, tok, 8000).catch(() => {});
-  throw new Error('Calculatorul nu a confirmat. Verifică dacă Jarvis e pornit pe calculator, apoi cere un cod nou.');
+  throw new Error(T('tel.e.neconfirmat'));
 }
 
 export function creeazaLegatura({ laStare } = {}) {
@@ -81,15 +83,15 @@ export function creeazaLegatura({ laStare } = {}) {
   }).catch(() => {}));
 
   async function schimb({ trimite = [], asteapta = 0, viu } = {}) {
-    const s = citeste(); if (!s || revocat) { if (!revocat) scoate(null); throw eroare('Telefonul nu mai este conectat la calculator.', true); }
+    const s = citeste(); if (!s || revocat) { if (!revocat) scoate(null); throw eroare(T('tel.e.neconectat'), true); }
     let x;
     try { x = await cere({ a: 'schimb', canal: s.canal, rol: 'tel', trimite, confirm: s.id, asteapta, viu }, s.tok, (asteapta + 15) * 1000, oprire.signal); }
-    catch { if (!inchis) pune('fara-internet'); throw eroare('Nu am internet acum.'); }
+    catch { if (!inchis) pune('fara-internet'); throw eroare(T('tel.faranet')); }
     // Doar refuzul scris de releu înseamnă „scos": o pagină 403 a hostingului nu trebuie să rupă împerecherea.
-    if (x.cod === 403 && x.r?.eroare === 'refuzat') { scoate(s.canal); throw eroare('Telefonul a fost scos de pe calculator.', true); }
-    if (x.cod === 413) throw eroare('Mesajul este prea lung.', true);
+    if (x.cod === 403 && x.r?.eroare === 'refuzat') { scoate(s.canal); throw eroare(T('tel.e.scos'), true); }
+    if (x.cod === 413) throw eroare(T('tel.e.lung'), true);
     if (x.cod === 507) { pune('pc-oprit'); return { pus: false }; } // coada plină: PC-ul nu mai ridică nimic
-    if (x.cod !== 200 || !x.r?.ok) { pune('fara-internet'); throw eroare('Releul nu răspunde acum.'); }
+    if (x.cod !== 200 || !x.r?.ok) { pune('fara-internet'); throw eroare(T('tel.e.releu.tace')); }
     await primeste(x.r.mesaje ?? []);
     pune(x.r.pereche && x.r.acum - x.r.pereche < mediu.pcViu ? 'conectat' : 'pc-oprit');
     return x.r;
@@ -97,10 +99,10 @@ export function creeazaLegatura({ laStare } = {}) {
 
   // Trimiterile merg strict pe rând: PC-ul acceptă doar contoare crescătoare.
   const trimite = (date, viu) => (lant = lant.catch(() => {}).then(async () => {
-    const s = citeste(); if (!s) { scoate(null); throw eroare('Telefonul nu mai este conectat la calculator.', true); }
+    const s = citeste(); if (!s) { scoate(null); throw eroare(T('tel.e.neconectat'), true); }
     const n = C.urmator(s.nT, acum()); schimba((x) => { x.nT = n; });
     const plic = await C.sigileaza(await cheie(s.kTP), s.canal, 'tp', n, date);
-    if (plic.length > PLIC_MAX) throw eroare('Mesajul este prea lung.', true);
+    if (plic.length > PLIC_MAX) throw eroare(T('tel.e.lung'), true);
     // Același plic la fiecare reîncercare: dacă a ajuns totuși de două ori, PC-ul îl aruncă pe al doilea.
     for (let i = 0; ; i++) { try { return await schimb({ trimite: [plic], viu }); } catch (e) { if (e.fix || inchis || i >= 3) throw e; await pauza([1000, 2000, 4000][i]); } }
   }));
@@ -124,26 +126,24 @@ export function creeazaLegatura({ laStare } = {}) {
   const refuz = (x) => {
     const d = Math.round((acum() - x.ora) / 60_000);
     if (x.refuz === 'viitor') schimba((s) => { s.nT = 0; }); // contorul fugise înainte odată cu ceasul; PC-ul ține minte ce a respins
-    return Math.abs(d) >= 2 ? `Ora telefonului diferă cu ${Math.abs(d)} minute de ora calculatorului (telefonul e ${d > 0 ? 'înainte' : 'în urmă'}), așa că cererea a fost refuzată. Pune ora pe automat și încearcă din nou.`
-      : 'Cererea a ajuns prea târziu la calculator și nu a fost executată. Trimite-o din nou.';
+    return Math.abs(d) >= 2 ? T('tel.e.ora', Math.abs(d), d > 0 ? T('tel.e.ora.inainte') : T('tel.e.ora.urma')) : T('tel.e.tarziu');
   };
-  const PC_OPRIT = 'Calculatorul e oprit sau Jarvis nu rulează pe el. Cererea nu a fost trimisă.';
 
   /** Trimite o cerere și dă pe rând ce răspunde PC-ul. Se termină la semnul de sfârșit sau cu un eveniment de eroare. */
   async function* asculta(cerere) {
     const d = deschide(), gresit = (mesaj) => ({ tip: 'eroare', mesaj });
     try {
       let r; try { r = await trimite({ c: d.c, cerere }, mediu.pcViu); } catch (e) { yield gresit(e.message); return; }
-      if (!r.pus) { yield gresit(PC_OPRIT); return; }
+      if (!r.pus) { yield gresit(T('tel.e.pcoprit')); return; }
       const trimis = Date.now(); let primit = false, semn = trimis;
       for (;;) {
         const x = await d.urm(30_000);
         if (inchis) return;
-        if (revocat || x?.revocat) { yield gresit('Telefonul a fost scos de pe calculator. Conectează-l din nou.'); return; }
+        if (revocat || x?.revocat) { yield gresit(T('tel.e.scos.din')); return; }
         if (!x) {
           // Neconfirmată în 5 minute, cererea nu mai poate fi executată: PC-ul o refuză ca veche.
-          if (!primit && Date.now() - trimis > VALABIL) { yield gresit('Calculatorul nu a răspuns. Cererea a expirat și nu va mai fi executată.'); return; }
-          if (primit && Date.now() - semn > 2 * VALABIL) { yield gresit('Am pierdut legătura cu calculatorul înainte de răspuns.'); return; }
+          if (!primit && Date.now() - trimis > VALABIL) { yield gresit(T('tel.e.expirat')); return; }
+          if (primit && Date.now() - semn > 2 * VALABIL) { yield gresit(T('tel.e.pierdut')); return; }
           if (primit) trimite({ c: d.c, intreb: 1 }).catch(() => {}); // liniște lungă: mai lucrează la cererea asta?
           continue;
         }
@@ -152,7 +152,7 @@ export function creeazaLegatura({ laStare } = {}) {
         else if (x.e) yield x.e;
         else if (x.sf) return;
         else if (x.refuz) { yield gresit(refuz(x)); return; }
-        else if (x.activ === 0) { yield gresit('Răspunsul s-a pierdut pe drum: calculatorul a repornit sau telefonul a stat prea mult fără rețea.'); return; }
+        else if (x.activ === 0) { yield gresit(T('tel.e.pierdut.drum')); return; }
       }
     } finally { d.inchide(); }
   }
@@ -162,7 +162,7 @@ export function creeazaLegatura({ laStare } = {}) {
     try {
       for (;;) {
         const r = await Promise.race([it.next(), ceas]);
-        if (r === 'tarziu') throw new Error('Calculatorul nu a răspuns la timp.');
+        if (r === 'tarziu') throw new Error(T('tel.e.latimp'));
         if (r.done) return null;
         if (r.value.tip === 'eroare') throw new Error(r.value.mesaj);
         if (!tip || r.value.tip === tip) return r.value;
@@ -170,7 +170,7 @@ export function creeazaLegatura({ laStare } = {}) {
     } finally { it.return?.().catch(() => {}); }
   }
 
-  const cerut = (e) => { if (!e) throw new Error('Jarvis de pe calculator e mai vechi decât pagina asta. Instalează versiunea nouă pe calculator.'); return e; };
+  const cerut = (e) => { if (!e) throw new Error(T('nota.vechi')); return e; };
 
   // Cât nu e nicio cerere în lucru, o verificare scurtă din când în când ține starea la zi fără să ocupe releul.
   const vizibil = () => globalThis.document?.visibilityState !== 'hidden';
@@ -182,7 +182,7 @@ export function creeazaLegatura({ laStare } = {}) {
 
   return {
     tip: 'telefon',
-    async stare() { const e = await scurt({ tip: 'stare' }, 'stare'); if (!e) throw new Error('Calculatorul nu a trimis starea.'); const { tip, ...rest } = e; return rest; },
+    async stare() { const e = await scurt({ tip: 'stare' }, 'stare'); if (!e) throw new Error(T('tel.e.stare')); const { tip, ...rest } = e; return rest; },
     async sesiune() { return cerut(await scurt({ tip: 'sesiune' }, 'sesiune')); },
     /** Dă loturi de evenimente cât ține o tură (~1 minut). Apelantul o reia de unde a rămas. */
     async *urmareste({ epoca, n }) { for await (const e of asculta({ tip: 'urmareste', epoca, de: n })) { if (e.tip === 'eroare') throw new Error(e.mesaj); if (e.tip === 'lot') yield e; } },
@@ -195,7 +195,7 @@ export function creeazaLegatura({ laStare } = {}) {
     async voce({ text, limba, nume }) {
       const parti = []; let cap = null;
       for await (const e of asculta({ tip: 'voce', text: String(text ?? ''), ...(limba ? { limba } : {}), ...(nume ? { nume } : {}) })) { if (e.tip === 'eroare') throw new Error(e.mesaj); if (e.tip === 'voce') { cap ??= e; parti[e.parte] = e.date; if (parti.filter(Boolean).length === e.din) break; } }
-      if (!cap) throw new Error('Calculatorul nu a trimis vocea.');
+      if (!cap) throw new Error(T('tel.e.voce'));
       const b = parti.map((p) => atob(p)).join(''), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); // fiecare bucată e un base64 întreg
       return { audio: o, tip: cap.sunet, voce: cap.voce, motor: cap.motor, limba: cap.limba, ms: cap.ms, cache: cap.cache === true };
     },

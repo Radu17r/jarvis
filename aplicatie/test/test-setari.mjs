@@ -1,6 +1,6 @@
 // Setările, alegerea motorului (internet sau local), plata, limbile și contrastul temelor. Fără rețea și fără model.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -116,8 +116,16 @@ test('româna și engleza au exact aceleași chei, niciuna goală, cu aceleași 
 test('fiecare cheie folosită în pagină există în tabel', () => {
   const folosite = new Set();
   for (const m of sursa('index.html').matchAll(/data-i18n(?:-aria|-ph)?="([^"]+)"/g)) folosite.add(m[1]);
-  for (const f of ['app.mjs', 'setari.mjs', 'setari-voce.mjs']) for (const m of sursa(f).matchAll(/\b[tT]\(\s*(?:[\w.]+ \? )?'([a-z0-9][\w.]*[\w])'(?: : '([\w.]+)')?/g)) { folosite.add(m[1]); if (m[2]) folosite.add(m[2]); }
+  // Toate modulele paginii, mai puțin tabelele înseși (textele cu „m.” au testul lor în test-mici.mjs).
+  const module = readdirSync(WEB).filter((f) => f.endsWith('.mjs') && !['i18n.mjs', 'texte-mici.mjs'].includes(f)); assert.ok(module.length > 25, 'am găsit doar ' + module.length + ' module');
+  for (const f of module) {
+    for (const m of sursa(f).matchAll(/\b[tT]\(\s*(?:[\w.]+ \? )?'([a-z0-9][\w.]*[\w])'(?: : '([\w.]+)')?/g)) { folosite.add(m[1]); if (m[2]) folosite.add(m[2]); }
+    for (const m of sursa(f).matchAll(/\btn\(\s*[^,()]+,\s*'([a-z0-9][\w.]*[\w])'/g)) { folosite.add(m[1] + '.1'); folosite.add(m[1] + '.n'); } // textele cu număr: forma pentru unu și cea pentru mai mulți
+  }
+  for (const k of [...folosite]) if (k.startsWith('m.')) folosite.delete(k);
   for (const m of sursa('setari.mjs').matchAll(/'(s\.lic\.\w+)'/g)) folosite.add(m[1]);
+  // Textele fixe venite de la calculator („srv.”) se caută după textul românesc, nu după cheie: dinServer() din i18n.mjs. Că fiecare mai există în sursele calculatorului verifică test-i18n.mjs.
+  assert.match(sursa('i18n.mjs'), /k\.startsWith\('srv\.'\)/); for (const k of Object.keys(TEXTE.ro)) if (k.startsWith('srv.')) folosite.add(k);
   // Chei alcătuite din bucăți: starea, dispozitivul, portofelul, tastele și grupurile de setări.
   for (const k of ['st.repaus', 'st.ascult', 'st.gandesc', 'st.vorbesc', 'dev.calculator', 'dev.telefon', 'plata.gratuit', 'plata.api', 'plata.abonament', 'plata.chatgpt', 'plata.openai', 'sursa.gratuit', 'sursa.api', 'sursa.abonament', 'sursa.chatgpt', 'sursa.openai',
     ...['F2', 'F4', 'F8', 'F9', 'Insert', 'ControlRight', 'AltRight'].map((x) => 's.tasta.' + x), ...['general', 'voce', 'model', 'acces', 'memorie', 'dispozitive', 'raport', 'notificari', 'confidentialitate', 'despre'].map((x) => 's.g.' + x)]) folosite.add(k);
@@ -126,7 +134,7 @@ test('fiecare cheie folosită în pagină există în tabel', () => {
   const nefolosite = Object.keys(TEXTE.ro).filter((k) => !folosite.has(k)); assert.deepEqual(nefolosite, [], 'chei rămase fără folos');
 });
 test('textele fixe din pagină au toate cheie de traducere', () => {
-  const html = sursa('index.html').replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<section id="(graf|raport)"[\s\S]*?<\/section>/g, '');
+  const html = sursa('index.html').replace(/<svg[\s\S]*?<\/svg>/g, '');
   const fara = [...html.matchAll(/<(button|h2|p|span)\b([^>]*)>([^<>]*[a-zăâîșț]{3}[^<>]*)</g)].filter((m) => !/data-i18n=/.test(m[2])).map((m) => m[3].trim()).filter((x) => !/^(în așteptare|Offline|Emil|Alina|—)$/.test(x));
   assert.deepEqual(fara, []);
 });

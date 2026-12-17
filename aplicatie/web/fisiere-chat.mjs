@@ -1,12 +1,12 @@
 // Fișierele trase în chat: le lași peste pagină, le lipești sau le alegi cu agrafa; apar ca etichete deasupra câmpului și pleacă odată cu cererea.
 // Pe calculator ajung direct la serverul local (sau rămân pe disc, dacă le alegi cu agrafa). Pe telefon pleacă în bucăți, prin releul criptat.
-import { t } from './i18n.mjs';
+import { limba, t } from './i18n.mjs';
 import './texte-mici.mjs';
 
 const MB = 1048576;
 // Aceleași limite ca pe calculator (fisiere.mjs); `bucata` e în octeți, înainte de base64, ca să încapă într-un plic al releului.
 export const LIMITE = { pc: 500 * MB, telefon: 8 * MB, bucata: 150_000, cate: 10 };
-export const marimeText = (o) => (o >= MB ? (o / MB).toFixed(o >= 10 * MB ? 0 : 1).replace('.', ',') + ' MB' : Math.max(1, Math.round(o / 1024)) + ' KB');
+export const marimeText = (o) => (o >= MB ? (o / MB).toFixed(o >= 10 * MB ? 0 : 1).replace('.', limba() === 'en' ? '.' : ',') + ' MB' : Math.max(1, Math.round(o / 1024)) + ' KB');
 /** Bucățile unui fișier pentru releu: [început, sfârșit) în octeți. */
 export const bucati = (marime, cat = LIMITE.bucata) => Array.from({ length: Math.max(1, Math.ceil(marime / cat)) }, (_, i) => [i * cat, Math.min(marime, (i + 1) * cat)]);
 const inBase64 = async (blob) => { const b = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };

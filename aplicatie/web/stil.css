@@ -1,16 +1,19 @@
 /* Două culori cu rol fix: auriu = Jarvis, albastru = tu. Restul e oțel. */
 /* Culorile au nume după rol. Tema luminoasă schimbă doar valorile de aici: același portocaliu, mai închis unde e text. */
 :root {
-  --fond: #05080c; --fond2: #0c151d; --jarvis: #ffb867; --tu: #86dcff; --text: #dfe8ee; --text2: #c3d0d9; --stins: #8fa2af; --stins2: #71879a; --linie: #21303b; --contur: #34495a; --foaie: #09111a; --alarma: #ff7a66;
-  --plin: #ffb867; --pe-plin: #05080c; --pe-tu: #05080c; --cutie: #0b141c; --adanc: #14222c; --adanc2: #1d313e; --sters: #4d6271; --bara: #2a3c49; --cod: #f0dcc4; --camp: rgb(5 8 12 / .8); --voal: rgb(5 8 12 / .78); --card: rgb(9 17 26 / .9); --rece: #0f1a23; --umbra: #000;
+  --fond: #05080c; --fond2: #0c151d; --jarvis: #ffb867; --tu: #86dcff; --text: #dfe8ee; --text2: #c3d0d9; --stins: #8fa2af; --stins2: #71879a; --linie: #21303b; --contur: #4c697b; --foaie: #09111a; --alarma: #ff7a66;
+  --plin: #ffb867; --plin-margine: #ffb867; --dunga: 45%; --bara-parte: 48%; --pe-plin: #05080c; --pe-tu: #05080c; --cutie: #0b141c; --adanc: #14222c; --adanc2: #1d313e; --sters: #4d6271; --bara: #2a3c49; --cod: #f0dcc4; --camp: rgb(5 8 12 / .8); --voal: rgb(5 8 12 / .78); --voal-trag: rgb(5 8 12 / .78); --card: rgb(9 17 26 / .9); --rece: #0f1a23; --umbra: #000;
   --f0: #ffb867; --f1: #86dcff; --f2: #b9a5ff; --f3: #7fdcb4; --f4: #ff9d8a; --f5: #6f8798;
+  /* Sfera (scena.mjs le citește de aici): câte o culoare pentru fiecare stare, firul către agentul care lucrează și punctele de pe el. */
+  --sf-repaus: #ffb867; --sf-ascult: #86dcff; --sf-gandesc: #ffecd6; --sf-vorbesc: #ffb867; --sf-acord: #ff9630; --sf-eroare: #ff7a66; --sf-offline: #b09678; --sf-fir: rgb(255 184 103 / .55); --sf-punct: rgb(255 220 170 / .95);
   color-scheme: dark;
   --font: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
 }
 :root[data-tema="luminos"] {
-  --fond: #f4f1ec; --fond2: #fffdf9; --jarvis: #9a5000; --tu: #0b6690; --text: #1b242c; --text2: #36434e; --stins: #56636d; --stins2: #5f6c76; --linie: #dcd5ca; --contur: #8d8579; --foaie: #fcfaf7; --alarma: #b3301d;
-  --plin: #f7a13c; --pe-plin: #1d1204; --pe-tu: #ffffff; --cutie: #ebe6de; --adanc: #e4ded4; --adanc2: #d6cfc3; --sters: #7b756c; --bara: #c2baad; --cod: #7a3f00; --camp: rgb(255 253 249 / .88); --voal: rgb(46 38 28 / .5); --card: rgb(252 250 247 / .94); --rece: #e9e3da; --umbra: rgb(60 45 20 / .28);
-  --f0: #c96f00; --f1: #0b6690; --f2: #6a4fd0; --f3: #1c7f57; --f4: #c2452f; --f5: #66727c;
+  --fond: #f4f1ec; --fond2: #fffdf9; --jarvis: #9a5000; --tu: #0b6690; --text: #1b242c; --text2: #36434e; --stins: #56636d; --stins2: #59666f; --linie: #dcd5ca; --contur: #857d71; --foaie: #fcfaf7; --alarma: #b3301d;
+  --plin: #f7a13c; --plin-margine: #b86800; --dunga: 75%; --bara-parte: 70%; --pe-plin: #1d1204; --pe-tu: #ffffff; --cutie: #ebe6de; --adanc: #e4ded4; --adanc2: #d6cfc3; --sters: #7b756c; --bara: #c2baad; --cod: #7a3f00; --camp: rgb(255 253 249 / .88); --voal: rgb(46 38 28 / .5); --voal-trag: rgb(244 241 236 / .9); --card: rgb(252 250 247 / .94); --rece: #e9e3da; --umbra: rgb(60 45 20 / .28);
+  --f0: #c46c00; --f1: #0b6690; --f2: #6a4fd0; --f3: #1c7f57; --f4: #c2452f; --f5: #66727c;
+  --sf-repaus: #c46c00; --sf-ascult: #0b6ea0; --sf-gandesc: #96540c; --sf-vorbesc: #c46c00; --sf-acord: #c86000; --sf-eroare: #b3301d; --sf-offline: #6e6050; --sf-fir: rgb(176 92 0 / .85); --sf-punct: rgb(170 86 0 / .95);
   color-scheme: light;
 }
 /* Mărimea textului: se măresc părțile cu text, nu și pagina, ca nimic să nu iasă din ecran. */
@@ -22,6 +25,7 @@ html, body { height: 100%; }
 body { background: radial-gradient(ellipse 70% 60% at 50% 30%, var(--fond2) 0%, var(--fond) 70%); color: var(--text); font: 400 16px/1.5 var(--font); overflow: hidden; }
 button, input, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; cursor: pointer; }
+::placeholder { color: var(--stins); opacity: 1; } /* fără asta browserul pune griul lui, prea șters pe fond deschis */
 :focus-visible { outline: 2px solid var(--tu); outline-offset: 3px; }
 #scena { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 aside, #discutie, #sertar, textarea { scrollbar-width: thin; scrollbar-color: var(--bara) transparent; }
@@ -86,7 +90,7 @@ aside h2 { font-size: 14px; font-weight: 400; color: var(--stins); margin-bottom
 .zi { color: var(--stins); font-size: 13px; text-align: center; }
 .tura { display: grid; gap: 10px; min-width: 0; }
 .tura p { white-space: pre-wrap; overflow-wrap: anywhere; }
-.tura .tu { justify-self: end; max-width: min(85%, 60ch); color: var(--tu); text-align: left; border-right: 2px solid color-mix(in srgb, var(--tu) 45%, transparent); padding-right: 14px; }
+.tura .tu { justify-self: end; max-width: min(85%, 60ch); color: var(--tu); text-align: left; border-right: 2px solid color-mix(in srgb, var(--tu) var(--dunga), transparent); padding-right: 14px; }
 .tura .cand { justify-self: end; color: var(--stins); font-size: 13px; padding-right: 16px; margin-top: -6px; }
 .tura .jarvis { font-size: 18px; line-height: 1.5; max-width: 66ch; }
 .tura .detalii { color: var(--text2); max-width: 70ch; }
@@ -104,7 +108,7 @@ aside h2 { font-size: 14px; font-weight: 400; color: var(--stins); margin-bottom
 .acord { border: 1px solid var(--jarvis); border-radius: 14px; padding: 16px 20px; background: var(--cutie); }
 .acord pre { margin: 8px 0 14px; max-height: 26vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 Consolas, monospace; color: var(--stins); }
 .acord button { min-height: 44px; padding: 8px 22px; border-radius: 22px; border: 1px solid var(--contur); margin-right: 10px; }
-.acord .da { background: var(--plin); color: var(--pe-plin); border-color: var(--plin); }
+.acord .da { background: var(--plin); color: var(--pe-plin); border-color: var(--plin-margine); }
 
 footer { grid-area: jos; width: 100%; max-width: 780px; margin: 10px auto 0; display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 10px 16px; }
 #continua { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; color: var(--tu); font-size: 14px; padding: 0 8px 0 22px; min-width: 0; }
@@ -133,7 +137,7 @@ footer { grid-area: jos; width: 100%; max-width: 780px; margin: 10px auto 0; dis
 #sertar .cap { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
 #sertar h2 { font-size: 26px; font-weight: 600; line-height: 1.2; }
 #sertar h3 { font-size: 18px; font-weight: 600; margin: 30px 0 6px; }
-#sertar .nota { color: var(--stins); font-size: 15px; }
+#sertar .nota { color: var(--stins); font-size: 15px; overflow-wrap: anywhere; }
 #sertar ul { list-style: none; padding: 0; }
 #sertar li { border-top: 1px solid var(--linie); padding: 14px 0; display: grid; gap: 4px; }
 #sertar li p { overflow-wrap: anywhere; }
@@ -173,7 +177,7 @@ footer { grid-area: jos; width: 100%; max-width: 780px; margin: 10px auto 0; dis
 .rand > div { flex: 1; min-width: 200px; }
 .buton { min-height: 46px; padding: 10px 22px; border-radius: 23px; border: 1px solid var(--contur); }
 .buton:hover { border-color: var(--stins); }
-.buton.plin { background: var(--plin); border-color: var(--plin); color: var(--pe-plin); font-weight: 600; }
+.buton.plin { background: var(--plin); border-color: var(--plin-margine); color: var(--pe-plin); font-weight: 600; }
 .buton:disabled { opacity: .5; cursor: default; }
 .subsol { margin-top: auto; padding-top: 18px; display: flex; gap: 10px; justify-content: flex-end; }
 .alegeri { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -379,7 +383,7 @@ body[data-vedere="raport"] :is(#discutie, #loc, #scena, footer, #agenti:not(.des
 .grafic .valoare { fill: var(--text); text-anchor: middle; }
 .grafic .mijloc { text-anchor: middle; }
 .grafic .dreapta { text-anchor: end; }
-.bara { fill: color-mix(in srgb, var(--accent) 48%, var(--adanc)); }
+.bara { fill: color-mix(in srgb, var(--accent) var(--bara-parte), var(--adanc)); }
 .bara.varf { fill: var(--accent); }
 .medie { stroke: var(--stins); stroke-width: 1; stroke-dasharray: 3 5; opacity: .8; }
 .rece { fill: var(--rece); }
@@ -446,7 +450,7 @@ body[data-vedere="raport"] :is(#discutie, #loc, #scena, footer, #agenti:not(.des
 .setari { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--stins); font-size: 14.5px; }
 .setari select { font: inherit; color: var(--text); background: var(--fond); border: 1px solid var(--contur); border-radius: 10px; min-height: 40px; padding: 4px 10px; }
 .setari input { width: 20px; height: 20px; accent-color: var(--jarvis); }
-.tura.anunt { border-left: 2px solid color-mix(in srgb, var(--jarvis) 45%, transparent); padding-left: 14px; }
+.tura.anunt { border-left: 2px solid color-mix(in srgb, var(--jarvis) var(--dunga), transparent); padding-left: 14px; }
 .tura.anunt .cand { justify-self: start; padding: 0; margin: 0; }
 @media (max-width: 1400px) {
   .card { grid-column: span 6; }
@@ -522,7 +526,7 @@ body[data-vedere="setari"] :is(#discutie, #loc, #scena, footer, #graf, #raport, 
 .comutator { appearance: none; width: 48px; height: 28px; border-radius: 14px; background: var(--adanc); border: 1px solid var(--contur); position: relative; cursor: pointer; flex: none; margin: 8px 0; transition: background .2s, border-color .2s; }
 .comutator::before { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--stins); transition: transform .2s, background .2s; }
 .comutator::after { content: ""; position: absolute; inset: -9px -4px; }
-.comutator:checked { background: var(--plin); border-color: var(--plin); }
+.comutator:checked { background: var(--plin); border-color: var(--plin-margine); }
 .comutator:checked::before { transform: translateX(20px); background: var(--pe-plin); }
 .comutator:disabled { opacity: .5; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .comutator, .comutator::before { transition: none; } }
@@ -569,7 +573,10 @@ body[data-vedere="setari"] :is(#discutie, #loc, #scena, footer, #graf, #raport, 
 #sertar .brief-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; border-top: 1px solid var(--linie); margin-top: 12px; padding-top: 12px; }
 #sertar .rand-comutator { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 #sertar .lucrare .ce { display: flex; align-items: flex-start; gap: 12px; }
-#sertar .lucrare input[type="checkbox"], #sertar input.comutator { width: auto; min-height: 0; margin: 4px 0 0; padding: 0; flex: none; }
+#sertar .lucrare input[type="checkbox"] { width: auto; min-height: 0; margin: 4px 0 0; padding: 0; flex: none; }
+/* Comutatorul din foaie rămâne comutator: regula câmpurilor din foaie (#sertar input) i-ar lua lățimea, fondul și forma. */
+#sertar input.comutator { width: 48px; height: 28px; min-height: 0; margin: 8px 0; padding: 0; flex: none; background: var(--adanc); border-radius: 14px; }
+#sertar input.comutator:checked { background: var(--plin); border-color: var(--plin-margine); }
 #sertar .lucrare.esuat .stadiu, #sertar .nota.alarma { color: var(--alarma); }
 #sertar .rezultat { display: grid; gap: 4px; }
 #sertar .linkuri { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 15px; }
