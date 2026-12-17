@@ -1,0 +1,37 @@
+/* Studio: randările, previzualizarea, spațiul pe discuri și modul filmare, toate în foaia din dreapta. Doar culori din temă (stil.css), deci merg pe întunecat și pe luminos. */
+
+/* ---------- Filele ---------- */
+#sertar .md-file { display: flex; gap: 4px; margin: 6px 0 4px; border-bottom: 1px solid var(--linie); overflow-x: auto; scrollbar-width: none; }
+#sertar .md-file button { flex: none; min-height: 46px; padding: 8px 14px; color: var(--stins); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+#sertar .md-file button:hover { color: var(--text); }
+#sertar .md-file button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--jarvis); font-weight: 600; }
+#sertar .md-stare { min-height: 24px; margin: 8px 0 2px; }
+#sertar .md-stare.alarma { color: var(--alarma); }
+#sertar .md-corp { display: grid; gap: 8px; }
+#sertar .md-corp h4 { margin: 18px 0 2px; font-size: 15px; font-weight: 600; color: var(--stins); }
+
+/* ---------- Listele: randări, previzualizări, discuri ---------- */
+#sertar .md-lista progress { width: 100%; }
+#sertar .md-esuat .stadiu { color: var(--alarma); }
+#sertar .md-blocat .stadiu { color: var(--alarma); }
+#sertar .md-anulat .stadiu { color: var(--stins); }
+
+/* ---------- Rândurile de setări ---------- */
+#sertar .md-rand { display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--linie); }
+#sertar .md-rand small { display: block; color: var(--stins); font-size: 14px; }
+#sertar .md-rand input:not(.comutator) { flex: none; width: 8.5em; margin: 0; }
+
+/* ---------- Playerul și observațiile ---------- */
+#sertar .md-video { display: block; width: 100%; max-height: 56dvh; border-radius: 10px; background: var(--adanc); }
+#sertar .md-timecod { color: var(--jarvis); font-size: 18px; font-variant-numeric: tabular-nums; }
+#sertar .md-cursor { min-height: 32px; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--jarvis); }
+#sertar .md-forma { display: grid; gap: 8px; margin-top: 8px; }
+#sertar .md-text { width: 100%; min-height: 76px; padding: 10px 14px; background: var(--fond); color: var(--text); border: 1px solid var(--contur); border-radius: 10px; font: inherit; resize: vertical; }
+#sertar .md-semn { color: var(--jarvis); font-variant-numeric: tabular-nums; }
+#sertar .md-sub { display: grid; gap: 2px; }
+
+/* ---------- Lista de echipament ---------- */
+#sertar .md-bifa { display: flex; align-items: center; gap: 12px; padding: 6px 0; min-height: 46px; }
+#sertar .md-bifa input { flex: none; width: 22px; min-height: 22px; height: 22px; margin: 0; padding: 0; accent-color: var(--jarvis); }
+#sertar .md-bifa label { flex: 1; overflow-wrap: anywhere; }
+#sertar .md-bifa input:checked + label { color: var(--stins); }

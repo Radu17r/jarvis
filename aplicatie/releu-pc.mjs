@@ -20,6 +20,7 @@ const SCURTE = Object.assign(Object.create(null), { stare: {}, stop: {}, sesiune
   punte: { ce: 'string', date: 'object' },
   // Rețetele, „Fă tu în Claude Code” și cronologia pe proiect (flux-server.mjs hotărăște ce are voie telefonul).
   flux: { ce: 'string', date: 'object' } }, CERERI_TELEFON_MICI); // și funcțiile mici
+SCURTE.media = { ce: 'string', date: 'object' }; // și Studioul: randări, previzualizări, discuri, filmare (media-server.mjs hotărăște ce are voie telefonul)
 export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, fetch: cerereHttp = globalThis.fetch, acum = Date.now }) {
   const baza = String(url).replace(/\/+$/, ''), fisier = join(dosar, 'telefoane.json'), vii = new Map();
   let oprit = false, date = { v: 1, telefoane: [], deSters: [] }, ceasSalvare = null, ceasSters = null;

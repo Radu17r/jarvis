@@ -28,6 +28,11 @@ Asistent personal pentru Windows, cu voce, scris și telefon. Vorbești cu un si
 - „Nu deranja”: pornit de mână, după un program zilnic sau cât ține o filmare din calendar (adresa iCal sau un fișier .ics); fără sunete, notificări și voce, în afară de acordurile urgente.
 - Copie de siguranță: memoria, setările, istoricul și proiectele într-un zip criptat cu parola ta (AES-256, se deschide și cu 7-Zip); copie automată săptămânală într-un folder ales; restaurare pe alt calculator din primul pas al configurării. Cheile API intră doar dacă bifezi.
 - Fișiere în chat: tragi un clip, o poză, un PDF sau orice fișier peste pagină (ori îl lipești, ori îl alegi cu agrafa). Jarvis primește calea și datele lui; pozele și PDF-urile mici le vede direct. De pe telefon ajung criptat pe calculator, cel mult 8 MB fiecare.
+- Studio (butonul din capul paginii, pe calculator și pe telefon), patru file:
+  - Randări: urmărește dosarele de export alese și spune când un export e gata (mărime, durată), a rămas pe loc sau a eșuat. Doar citește: nu deschide proiecte, nu mută și nu șterge nimic.
+  - Previzualizări: o copie mică H.264 (720p, cu ffmpeg) a unui clip sau a ultimului export, văzută pe telefon; „Aprob” sau observații scrise ori dictate, fiecare cu timecodul clipului, ținute într-un fișier `<nume> - observatii.md` lângă clip sau lângă proiect.
+  - Spațiu: liberul de pe fiecare disc, praguri de avertizare, „ajunge pentru ~N ore de filmare 4K” și o listă cu dosarele mari și vechi care s-ar putea muta. Jarvis nu șterge și nu mută nimic.
+  - Filmare: pentru filmările din calendar, seara dinainte amintește de baterii și carduri, iar dimineața dă vremea de la locul filmării și lista de echipament (o schimbi cum vrei).
 
 ## Instalare rapidă (din sursă)
 

@@ -216,6 +216,8 @@ export function creeazaLegatura({ laStare } = {}) {
     async telefonStare(info) { return cerut(await scurt({ tip: 'telefon-stare', info }, 'primit')); },
     // Funcțiile mici: panoul de costuri, bucățile unui fișier tras în chat.
     async mici(tip, date) { return cerut(await scurt({ tip, ...(date ?? {}) }, tip)); }, // răspunsul are același `tip` ca cererea
+    // Studio (media.mjs): cereri cu mai multe răspunsuri, de exemplu bucățile unei previzualizări.
+    flux(cerere) { return asculta(cerere); },
     mesaj({ text, autonom }) { return asculta({ tip: 'mesaj', text: String(text ?? ''), autonom: autonom === true }); },
     async acord(id, da) { await scurt({ tip: 'acord', id, da: da === true }); },
     async opreste() { await scurt({ tip: 'stop' }); },

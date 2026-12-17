@@ -11,8 +11,9 @@ const AICI = join(dirname(fileURLToPath(import.meta.url)), '..'), WEB = join(AIC
 const { TEXTE, t, tn, loc, puneLimba, dinServer, numeAgent, descriereAgent } = await import('../web/i18n.mjs');
 const { TEXTE_MICI } = await import('../web/texte-mici.mjs'); // se adaugă singure în TEXTE
 const { TEXTE_FLUX } = await import('../web/texte-flux.mjs'); // la fel: Rețete, Claude Code, Cronologie
+const { TEXTE_MEDIA } = await import('../web/texte-media.mjs'); // la fel, textele Studioului
 const teste = [], test = (n, f) => teste.push([n, f]);
-const TABELE = ['i18n.mjs', 'texte-mici.mjs', 'texte-flux.mjs'], DIACRITICE = /[ăâîșțĂÂÎȘȚşţŞŢ]/, locuri = (s) => (s.match(/\{\d\}/g) ?? []).sort();
+const TABELE = ['i18n.mjs', 'texte-mici.mjs', 'texte-flux.mjs', 'texte-media.mjs'], DIACRITICE = /[ăâîșțĂÂÎȘȚşţŞŢ]/, locuri = (s) => (s.match(/\{\d\}/g) ?? []).sort();
 const MODULE = readdirSync(WEB).filter((f) => f.endsWith('.mjs') && !TABELE.includes(f));
 
 /* ---------- (e) Ecranele acoperite ---------- */
@@ -30,6 +31,7 @@ const ECRANE = {
   'Nu deranja': ['nu-deranja.mjs'],
   'copia de siguranță': ['copie-ui.mjs'],
   'fișierele din chat': ['fisiere-chat.mjs'],
+  'Studio (randări, previzualizări, spațiu, filmare)': ['media.mjs'],
   'pagina de pe telefon (împerecherea, legătura, acordurile, aplicația Android)': ['telefon.mjs', 'legatura-telefon.mjs', 'acorduri-telefon.mjs', 'android.mjs', 'cripto.mjs'],
 };
 const DIN_ECRANE = Object.values(ECRANE).flat();
@@ -45,13 +47,14 @@ test('lista ecranelor acoperă fiecare fișier al paginii, o singură dată', ()
 
 /* ---------- (a) Aceleași chei în ambele limbi ---------- */
 test('româna și engleza au exact aceleași chei și aceleași locuri de completat, în ambele tabele', () => {
-  for (const [nume, tabel] of [['i18n.mjs', TEXTE], ['texte-mici.mjs', TEXTE_MICI], ['texte-flux.mjs', TEXTE_FLUX]]) {
+  for (const [nume, tabel] of [['i18n.mjs', TEXTE], ['texte-mici.mjs', TEXTE_MICI], ['texte-flux.mjs', TEXTE_FLUX], ['texte-media.mjs', TEXTE_MEDIA]]) {
     assert.deepEqual(Object.keys(tabel).sort(), ['en', 'ro'], nume);
     assert.deepEqual(Object.keys(tabel.en).sort(), Object.keys(tabel.ro).sort(), nume);
     for (const k of Object.keys(tabel.ro)) { assert.ok(tabel.ro[k].trim() && tabel.en[k].trim(), k); assert.deepEqual(locuri(tabel.en[k]), locuri(tabel.ro[k]), k); }
   }
   for (const k of Object.keys(TEXTE_MICI.ro)) assert.ok(k.startsWith('m.'), k);
   for (const k of Object.keys(TEXTE_FLUX.ro)) assert.ok(k.startsWith('f.') || k.startsWith('srv.f.'), k);
+  for (const k of Object.keys(TEXTE_MEDIA.ro)) assert.ok(/^(md|srv\.md)\./.test(k), k);
   for (const k of Object.keys(TEXTE.ro)) if (/\.1$/.test(k)) assert.ok(k.slice(0, -1) + 'n' in TEXTE.ro, k + ' are nevoie și de forma „.n”');
   assert.ok(Object.keys(TEXTE.ro).length > 900, 'doar ' + Object.keys(TEXTE.ro).length + ' chei');
 });

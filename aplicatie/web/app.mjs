@@ -11,6 +11,7 @@ import { creeazaPaznic, eOprire } from './intrerupere.mjs';
 import { creeazaAcorduriTelefon, notificariWeb } from './acorduri-telefon.mjs';
 import * as mici from './mici.mjs';
 import './texte-flux.mjs';
+import * as media from './media.mjs';
 const PC = ['127.0.0.1', 'localhost'].includes(location.hostname), tactil = matchMedia('(pointer: coarse)').matches;
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const h = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text != null) e.textContent = text; return e; };
@@ -33,7 +34,7 @@ function aplicaAspectul() {
 sistemLuminos.addEventListener('change', aplicaAspectul);
 /** Limba s-a schimbat: textele fixe din pagină și cele care depind de stare se rescriu. */
 function aplicaTextele() {
-  puneLimba(S.limba); aplicaLimba(); pune(st); puneLiber(liber); camp.placeholder = MODURI()[mod]; puneZilele(); if (ultimaDecizie) arata(ultimaDecizie); if (stareJ) arataConturile(stareJ); puneRetea(); punctRaport(!$('#raport-punct').hidden); setari.redeseneaza(); mici.laLimba();
+  puneLimba(S.limba); aplicaLimba(); pune(st); puneLiber(liber); camp.placeholder = MODURI()[mod]; puneZilele(); if (ultimaDecizie) arata(ultimaDecizie); if (stareJ) arataConturile(stareJ); puneRetea(); punctRaport(!$('#raport-punct').hidden); setari.redeseneaza(); mici.laLimba(); media.laLimba();
   if (stareJ) { agentiPusi = ''; puneAgentii(stareJ.agenti); } graf.laLimba(); raport.laLimba();
 }
 function aplicaSetari(nou) {
@@ -212,7 +213,7 @@ function arataOcupat() {
 let acorduriTel = null; // cardurile de acord ca notificări, doar pe telefon
 let android = null; // legătura cu aplicația Jarvis pentru Android; rămâne null în orice browser obișnuit
 function aplica(e) {
-  graf.eveniment(e); raport.eveniment(e); setari.eveniment(e); acorduriTel?.aplica(e); mici.eveniment(e); foaieFlux?.eveniment(e);
+  graf.eveniment(e); raport.eveniment(e); setari.eveniment(e); acorduriTel?.aplica(e); mici.eveniment(e); foaieFlux?.eveniment(e); media.eveniment(e);
   if (e.tip === 'setari') return aplicaSetari(e.setari);
   if (e.tip === 'retea') { if (stareJ) stareJ.online = e.online; puneRetea(); arataStarea(); if (e.online) recCazut = false; return; }
   if (android?.aplica(e)) return; // un pas cerut de Jarvis pe acest telefon: îl execută aplicația
@@ -254,6 +255,7 @@ function anunt(id, e, inainteDe = null) {
   if (e.raport) { const b = h('button', 'legatura', T('raport.deschide')); b.type = 'button'; b.onclick = () => arataVederea('raport'); t.el.append(b); }
   if (e.panou === 'noapte' || e.panou === 'brief') { const b = h('button', 'legatura', e.panou === 'brief' ? T('n.deschide.brief') : T('n.deschide')); b.type = 'button'; b.onclick = () => deschideNoaptea(e.panou); t.el.append(b); }
   if (e.panou === 'flux-cc') { const b = h('button', 'legatura', T('f.anunt.cc')); b.type = 'button'; b.onclick = () => deschideFluxul('cc'); t.el.append(b); }
+  media.laAnunt(e, t.el); // anunțurile Studioului deschid fila lor
 }
 function refa(s) {
   const ramase = [...turele.values()].filter((t) => t.netrimisa); turele.clear(); $('#ture').replaceChildren(); auzit = null; graf.sesiune(s);
@@ -579,5 +581,6 @@ if (PC) {
     if (android) { android.laConectare(); setInterval(() => android.laConectare(), 4 * 60_000); } // calculatorul socotește telefonul conectat 10 minute de la ultimul semn
   }
 }
+media.porneste({ pePC: PC, leg: () => leg, local });
 mici.porneste({ scena, setari: () => S, pePC: PC, leg: () => leg, local, laFisiere: () => potriveste(), redeseneaza: () => setari.redeseneaza(), puneSetari: (x) => leg.setari(x).then((r) => aplicaSetari(r.setari), (e) => anunta(e.message)) });
 traieste();
