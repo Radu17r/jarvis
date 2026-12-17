@@ -6,6 +6,7 @@ import { scena } from './scena.mjs';
 import { creeazaSetari } from './setari.mjs';
 import { paragrafe } from './text.mjs';
 import { creeazaVoceLocala } from './voce-locala.mjs';
+import * as mici from './mici.mjs';
 const PC = ['127.0.0.1', 'localhost'].includes(location.hostname), tactil = matchMedia('(pointer: coarse)').matches;
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const h = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text != null) e.textContent = text; return e; };
@@ -512,4 +513,5 @@ if (PC) {
     if (android) { android.laConectare(); setInterval(() => android.laConectare(), 4 * 60_000); } // calculatorul socotește telefonul conectat 10 minute de la ultimul semn
   }
 }
+mici.porneste({ scena });
 traieste();
