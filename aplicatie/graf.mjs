@@ -14,6 +14,7 @@ const ziua = (d) => new Date(d).toLocaleDateString('sv-SE');
 export function grafAgenti() {
   const azi = ziua(Date.now()), pe = new Map(), ia = (id) => pe.get(id) ?? pe.set(id, { cost: 0, cereri: 0, ultima: null }).get(id);
   for (const x of ultimele(3000)) {
+    if (x.anunt) continue; // anunțurile lui Jarvis nu sunt cereri
     const a = ia(x.agent ?? ''); a.ultima = { la: x.la, cerere: scurt(x.cerere, 90), eroare: !!x.eroare };
     if (ziua(x.la) === azi) { a.cost += Number(x.cost) || 0; a.cereri++; }
   }
@@ -25,7 +26,7 @@ export function grafAgenti() {
 export function detaliiAgent(id) {
   id = String(id ?? ''); const a = id ? agenti().find((x) => x.id === id) : { id: '', nume: 'Jarvis' };
   if (!a) throw new Error('Nu cunosc agentul acesta.');
-  const lucrari = ultimele(3000).filter((x) => (x.agent ?? '') === id).slice(-12).reverse().map((x) => ({ la: x.la, cerere: scurt(x.cerere, 300), raspuns: scurt(x.raspuns, 500), eroare: !!x.eroare, model: x.model ?? '', cost: Number(x.cost) || 0 }));
+  const lucrari = ultimele(3000).filter((x) => !x.anunt && (x.agent ?? '') === id).slice(-12).reverse().map((x) => ({ la: x.la, cerere: scurt(x.cerere, 300), raspuns: scurt(x.raspuns, 500), eroare: !!x.eroare, model: x.model ?? '', cost: Number(x.cost) || 0 }));
   let memorie = null, memorieLa = null;
   if (config().personal) {
     const f = id ? join(process.env.JARVIS_MEMORII_AGENTI || join(homedir(), '.claude', 'agent-memory'), `jarvis-${id.replace(/[^\w-]/g, '')}`, 'MEMORY.md') // variabila e pentru teste

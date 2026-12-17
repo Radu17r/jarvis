@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fundal">#05080C</color>
+    <color name="panou">#0C141C</color>
+    <color name="linie">#1C2A38</color>
+    <color name="text">#E6F1FA</color>
+    <color name="text_stins">#8CA3B5</color>
+    <color name="accent">#35C8FF</color>
+    <color name="atentie">#FFB454</color>
+    <style name="Tema" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fundal</item>
+        <item name="android:colorBackground">@color/fundal</item>
+        <item name="android:statusBarColor">@color/fundal</item>
+        <item name="android:navigationBarColor">@color/fundal</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text_stins</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

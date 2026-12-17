@@ -25,9 +25,10 @@ const cand = (la) => { const d = new Date(la), azi = new Date().toDateString() =
 const unealta = (n) => String(n).replace(/^mcp__/, '').replaceAll('__', ' · ');
 
 /** `leg` e legătura cu calculatorul (aceeași pe PC și pe telefon), `scena` sfera, `anunta` mesajul scurt de sub antet. */
-export function creeazaGraf({ leg, scena, anunta, laDiscutie }) {
+export function creeazaGraf({ leg, scena, anunta, laDiscutie, laRaport }) {
   const sectiune = $('#graf'), plansa = $('#graf-plansa'), fire = $('#graf-fire'), noduri = $('#graf-noduri'), miez = $('#graf-miez'), detalii = $('#graf-detalii'), total = $('#graf-total'), cereAcord = $('#graf-acord');
   cereAcord.onclick = () => laDiscutie?.(); // cererea de acord se citește și se aprobă în discuție
+  $('#graf-raport').onclick = () => laRaport?.();
   const vii = new Map(), greseli = new Map(), el = new Map(); // lucrări în curs, ultima eroare pe agent, elementele fiecărui nod
   let date = null, deschis = false, ales = null, ceas = null, turaDetalii = 0;
 
@@ -138,7 +139,7 @@ export function creeazaGraf({ leg, scena, anunta, laDiscutie }) {
   return {
     get deschis() { return deschis; },
     deschide() { deschis = true; sectiune.hidden = false; document.body.dataset.vedere = 'agenti'; scena.loc = miez; incarca(); },
-    inchide() { deschis = false; inchideDetalii(); sectiune.hidden = true; delete document.body.dataset.vedere; scena.loc = null; },
+    inchide() { deschis = false; inchideDetalii(); sectiune.hidden = true; if (document.body.dataset.vedere === 'agenti') delete document.body.dataset.vedere; scena.loc = null; },
     /** Ce știe calculatorul la deschidere sau după o pană de legătură. */
     sesiune(x) { vii.clear(); for (const l of x.lucrari) vii.set(l.id, { agent: l.agent ?? '', unealta: l.unealta ?? null, acorduri: new Set(l.acorduri.map((q) => q.id)) }); improspateaza(); if (deschis) incarcaCurand(); },
     /** Fiecare eveniment al conversației comune trece și pe aici. */

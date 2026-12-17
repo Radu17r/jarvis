@@ -24,6 +24,7 @@
       <button id="b-proiecte" hidden>Proiecte</button>
       <button id="b-conversatii" hidden>Conversații</button>
       <button id="b-agenti" aria-pressed="false">Agenți</button>
+      <button id="b-raport" aria-pressed="false">Raport<span id="raport-punct" class="punct" hidden></span></button>
       <button class="ingust" data-panou="decizie" aria-expanded="false">Model</button>
       <button id="configurare" hidden>Configurare</button>
     </div>
@@ -41,9 +42,12 @@
 
   <section id="graf" aria-label="Agenți" hidden>
     <button type="button" id="graf-acord" class="buton plin" hidden>Îți cere acordul · Vezi</button>
+    <button type="button" id="graf-raport" class="buton">Raportul săptămânii</button>
     <div id="graf-plansa"><svg id="graf-fire" aria-hidden="true"></svg><div id="graf-miez" aria-hidden="true"></div><div id="graf-noduri"></div><p id="graf-total" role="status"></p></div>
     <div id="graf-detalii" role="complementary" aria-label="Detalii agent" hidden></div>
   </section>
+
+  <section id="raport" aria-label="Raport săptămânal" tabindex="-1" hidden><div id="raport-corp"></div></section>
 
   <aside id="decizie" aria-label="Alegerea modelului">
     <h2>Model ales pentru ultima cerere</h2>

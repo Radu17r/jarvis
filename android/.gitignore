@@ -1,0 +1,10 @@
+# Nu se pun niciodată în vreun depozit sau arhivă trimisă altcuiva:
+semnare/*.jks
+semnare/parola.txt
+semnare/semnare.properties
+# Rezultate de construire
+.gradle/
+build/
+app/build/
+local.properties
+proba-banca/build/

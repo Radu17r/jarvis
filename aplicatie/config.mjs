@@ -16,7 +16,7 @@ export const ps = (script, intrare, timeout = 30000) => new Promise((ok, nu) => 
 
 /* ---------- Configurarea ---------- */
 // `personal` se scrie doar de mână, pe calculatorul propriu. Interfața nu îl poate seta.
-const IMPLICIT = { nume: '', motor: null, folder: '', siteuri: [], plafonLunar: 10, gata: false, autonom: false, agentiOpriti: [], personal: null };
+const IMPLICIT = { nume: '', motor: null, folder: '', siteuri: [], plafonLunar: 10, gata: false, autonom: false, agentiOpriti: [], raport: { zi: 0, ora: 20, pornit: true }, personal: null };
 let curent = null;
 export function config() {
   if (curent) return curent;
@@ -53,6 +53,10 @@ export function dinInterfata(o) {
   if (o.plafonLunar !== undefined) { const p = Number(o.plafonLunar); if (!(p >= 1 && p <= 1000)) throw new Error('Plafonul lunar trebuie să fie între 1 și 1000 de dolari.'); n.plafonLunar = p; }
   if (o.gata !== undefined) n.gata = o.gata === true;
   if (o.autonom !== undefined) n.autonom = o.autonom === true;
+  if (o.raport !== undefined) { // când se face raportul săptămânal: ziua (0 = duminică) și ora
+    const zi = Number(o.raport?.zi), ora = Number(o.raport?.ora); if (!Number.isInteger(zi) || zi < 0 || zi > 6 || !Number.isInteger(ora) || ora < 0 || ora > 23) throw new Error('Alege o zi a săptămânii și o oră între 0 și 23.');
+    n.raport = { zi, ora, pornit: o.raport.pornit !== false };
+  }
   return salveaza(n);
 }
 

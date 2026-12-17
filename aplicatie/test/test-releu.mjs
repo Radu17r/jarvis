@@ -237,6 +237,17 @@ test('pagina Agenți: graful, detaliile și pornit/oprit trec prin releu doar cu
   await trimite(1, { tip: 'comutaAgent', id: 'vreme', pornit: 'da', personal: { x: 1 }, cale: 'C:\\x' }); await trimite(2, { tip: 'agent', id: { $ne: 1 }, memorie: true });
   await pana(() => w.apeluri.length >= 5, 5000, 'cererile brute'); assert.deepEqual(w.apeluri.slice(-2), [{ tip: 'comutaAgent', id: 'vreme' }, { tip: 'agent' }]);
 });
+test('pagina Raport: comenzile trec doar cu câmpurile lor; rezumatul telefonului vine în bucăți', async () => {
+  const w = await pereche(); w.gest = async (c, emite) => emite(c.tip === 'raport' ? { tip: 'raport', raport: { id: c.id ?? 'ultimul' }, lista: [], nou: false } : { tip: 'primit' });
+  assert.equal((await w.leg.raport('2026-12-13', true)).raport.id, '2026-12-13'); assert.deepEqual(w.apeluri.at(-1), { tip: 'raport', id: '2026-12-13', vazut: true });
+  await w.leg.raportActiune('2026-12-13', 'npm'); assert.deepEqual(w.apeluri.at(-1), { tip: 'raportActiune', raport: '2026-12-13', id: 'npm' });
+  await w.leg.telefonRaport({ id: 'g1', parte: 1, din: 2, date: 'xyz' }); assert.deepEqual(w.apeluri.at(-1), { tip: 'telefon-raport', id: 'g1', parte: 1, din: 2, date: 'xyz' });
+  // Un telefon împerecheat nu poate strecura o cale, o comandă sau alt fel de câmp.
+  const s = w.telStare(), trimite = async (n, cerere) => w.brut({ a: 'schimb', canal: s.canal, rol: 'tel', trimite: [await C.sigileaza(await C.cheie(s.kTP), s.canal, 'tp', Date.now() + 200 + n, { c: 'z' + n, cerere })] }, s.tok);
+  await trimite(1, { tip: 'raportActiune', raport: '2026-12-13', id: 'temp', cale: 'G:\\', fisiere: ['C:\\x'], laCos: false }); await trimite(2, { tip: 'telefon-raport', id: 7, parte: '0', din: 1, date: { a: 1 }, dosar: 'C:\\' }); await trimite(3, { tip: 'raportTelefon', date: '{}' });
+  await pana(() => w.apeluri.length >= 5, 5000, 'cererile brute'); await pauza(600);
+  assert.deepEqual(w.apeluri.slice(3), [{ tip: 'raportActiune', raport: '2026-12-13', id: 'temp' }, { tip: 'telefon-raport', din: 1 }]);
+});
 test('urmărire: liniștea nu ține releul ocupat, iar un eveniment nou ajunge repede', async () => {
   const w = await pereche({ limite: { asteptare: 20 } }); let emit, gata;
   w.gest = (c, emite) => (c.tip === 'urmareste' ? new Promise((g) => { emit = emite; gata = g; }) : emite({ tip: 'stare', bun: 1 }));

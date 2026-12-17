@@ -1,0 +1,11 @@
+Aici stă cheia cu care se semnează aplicația Jarvis pentru Android.
+
+  jarvis.jks           cheia
+  parola.txt           parola ei
+  semnare.properties   aceleași date, în forma citită la construire
+
+Nu le trimite nimănui și nu le pune în niciun depozit de cod sau arhivă (sunt trecute în android/.gitignore).
+Păstrează-le: o versiune nouă a aplicației se poate instala peste cea veche doar dacă e semnată cu aceeași cheie.
+Dacă se pierd, aplicația trebuie dezinstalată de pe telefon înainte de a instala una semnată cu altă cheie.
+
+Cheia se creează o singură dată cu unelte/creeaza-cheia.sh.

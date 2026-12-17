@@ -194,6 +194,10 @@ export function creeazaLegatura({ laStare } = {}) {
     async agenti() { return cerut(await scurt({ tip: 'agenti' }, 'agenti')); },
     async agent(id) { return cerut(await scurt({ tip: 'agent', id: String(id ?? '') }, 'agent')); },
     async comutaAgent(id, pornit) { return cerut(await scurt({ tip: 'comutaAgent', id: String(id), pornit: pornit === true }, 'agent-comutat')); },
+    async raport(id, vazut) { return cerut(await scurt({ tip: 'raport', ...(id ? { id: String(id) } : {}), vazut: vazut === true }, 'raport')); },
+    async raportActiune(raport, id) { return cerut(await scurt({ tip: 'raportActiune', raport: String(raport), id: String(id) }, 'primit')); },
+    /** Rezumatul săptămânal strâns de aplicația de pe telefon, ca text JSON. */
+    async telefonRaport({ id, parte, din, date }) { return cerut(await scurt({ tip: 'telefon-raport', id, parte, din, date }, 'primit')); },
     mesaj({ text, autonom }) { return asculta({ tip: 'mesaj', text: String(text ?? ''), autonom: autonom === true }); },
     async acord(id, da) { await scurt({ tip: 'acord', id, da: da === true }); },
     async opreste() { await scurt({ tip: 'stop' }); },

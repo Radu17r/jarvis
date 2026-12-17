@@ -5,6 +5,7 @@ import { config, dinInterfata } from './config.mjs';
 import { ruleaza } from './creier.mjs';
 import { comutaAgent } from './graf.mjs';
 import { adauga, ultimele } from './istoric.mjs';
+import { aplica, daAcord, descriereActiune } from './raport.mjs';
 
 const epoca = randomUUID().slice(0, 8), PASTREZ = 3000, LOT = 60_000, RASPUNS = 30_000;
 const flux = [], treziri = new Set(), lucrari = new Map(), terminate = new Set(), acorduri = new Map();
@@ -16,12 +17,12 @@ function publica(id, e) {
 }
 // Cererea de acord, pe înțelesul oricui: ce vrea să facă și exact cu ce.
 const VREAU = { Write: 'să scriu fișierul acesta', Edit: 'să modific fișierul acesta', NotebookEdit: 'să modific fișierul acesta', Bash: 'să rulez comanda aceasta', PowerShell: 'să rulez comanda aceasta', WebFetch: 'să deschid pagina aceasta', Read: 'să citesc fișierul acesta', mcp__jarvis__tine_minte: 'să țin minte asta' };
-const titluAcord = (u, o) => (VREAU[u] ? 'Îmi dai voie ' + VREAU[u] + '?' : 'Îmi dai voie? ' + (o.title ?? o.displayName ?? u.replace(/^mcp__/, '').replaceAll('__', ' · ')));
+const titluAcord = (u, o) => (o.intrebare ? o.intrebare : VREAU[u] ? 'Îmi dai voie ' + VREAU[u] + '?' : 'Îmi dai voie? ' + (o.title ?? o.displayName ?? u.replace(/^mcp__/, '').replaceAll('__', ' · ')));
 const detaliiAcord = (i) => (i.file_path ? [i.file_path, i.content ?? (i.new_string !== undefined ? `Scot:\n${i.old_string}\n\nPun:\n${i.new_string}` : null)].filter((x) => x != null).join('\n\n') : String(i.command ?? i.url ?? i.text ?? JSON.stringify(i, null, 1))).slice(0, 20_000);
 const scurt = (t, max) => (t.length > max ? t.slice(0, max) + '\n[… restul e pe calculator, în istoricul lui Jarvis]' : t);
 
 /* ---------- Ce vede un ecran când se deschide ---------- */
-const pentruEcran = ({ nr, id, la, deLa, cerere, raspuns, eroare, model, effort, nivel, motiv, portofel, dece, agent }) => ({ nr, id, la, deLa, cerere: scurt(cerere, 4000), raspuns: scurt(raspuns, 6000), eroare, model, effort, nivel, motiv, portofel, dece, agent });
+const pentruEcran = ({ nr, id, la, deLa, cerere, raspuns, eroare, model, effort, nivel, motiv, portofel, dece, agent, anunt, raport }) => ({ nr, id, la, deLa, cerere: scurt(cerere, 4000), raspuns: scurt(raspuns, 6000), eroare, model, effort, nivel, motiv, portofel, dece, agent, ...(anunt ? { anunt: true, raport } : {}) });
 // Cât încape într-un mesaj spre telefon: dacă schimburile sunt lungi, vin mai puține, iar restul la cerere.
 export function istoric(inainte, cate = 20) {
   const l = ultimele(cate, inainte).map(pentruEcran); let loc = 110_000, i = l.length;
@@ -57,7 +58,28 @@ export function trimite({ id, text, autonom, conversatie }, deLa) {
   return { tip: 'primit', id };
 }
 
-async function executa(l, { autonom, conversatie }) {
+/** Jarvis spune ceva din proprie inițiativă (raportul e gata). Apare în conversație pe toate ecranele și rămâne în istoric. */
+export function anunta(text, extra = {}) {
+  const id = randomUUID(), la = new Date().toISOString(); text = String(text).slice(0, 2000);
+  try { adauga({ id, la, deLa: 'jarvis', cerere: '', raspuns: text, anunt: true, ...extra }); } catch (e) { console.error(e); }
+  publica(id, { tip: 'anunt', text, la, ...extra }); return id;
+}
+
+/** O acțiune din raportul săptămânal, cerută dintr-un buton. Nu trece prin model: întreabă cu același card de acord și abia apoi o face. */
+export function actiuneRaport({ raport, id: propunere }, deLa) {
+  const d = descriereActiune(raport, propunere), id = randomUUID(); // aruncă dacă propunerea nu există sau nu are acțiune
+  const l = { id, text: d.text, deLa, la: new Date().toISOString(), decizie: null, agent: null, unealta: null, curent: '', tampon: '', ceas: null, intrebari: [], opreste: new AbortController() };
+  lucrari.set(id, l); publica(id, { tip: 'cerere', text: l.text, deLa, la: l.la });
+  executa(l, { lucru: async ({ emite, cereAcord }) => {
+    emite({ tip: 'decizie', model: 'Fără model', effort: null, nivel: 0, motiv: 'acțiune din raportul săptămânal', portofel: 'gratuit', dece: '' });
+    const r = await cereAcord('raport', { text: d.detalii }, { signal: l.opreste.signal, intrebare: d.titlu });
+    if (r.behavior !== 'allow') return emite({ tip: 'gata', raspuns: 'Bine, nu am atins nimic.' });
+    emite({ tip: 'unealta', nume: 'curățenie' }); emite({ tip: 'gata', raspuns: await aplica(raport, propunere) });
+  } });
+  return { tip: 'primit', id };
+}
+
+async function executa(l, { autonom, conversatie, lucru }) {
   const { id } = l; let gata = false;
   // Textul vine literă cu literă; îl adunăm puțin, ca telefonul să nu primească sute de mesaje.
   const goleste = () => { clearTimeout(l.ceas); l.ceas = null; if (!l.tampon) return; const bucata = l.tampon; l.tampon = ''; l.curent += bucata; publica(id, { tip: 'text', bucata }); };
@@ -79,14 +101,16 @@ async function executa(l, { autonom, conversatie }) {
     publica(id, e);
   };
   const cereAcord = (unealta, intrare, o) => new Promise((raspunde) => {
-    const q = { id: randomUUID(), titlu: titluAcord(unealta, o), detalii: detaliiAcord(intrare) };
-    const inchide = (da, motiv) => { if (!acorduri.delete(q.id)) return; clearTimeout(ceas); l.intrebari = l.intrebari.filter((x) => x !== q); publica(id, { tip: 'acord-inchis', acord: q.id }); raspunde(da ? { behavior: 'allow', updatedInput: intrare } : { behavior: 'deny', message: motiv }); };
+    // Curățarea cerută de model prin unealtă: cardul arată ce scrie în raport, nu ce a scris modelul.
+    let dinRaport = null; if (unealta === 'mcp__jarvis__aplica_curatare') { try { dinRaport = descriereActiune(intrare?.raport, intrare?.id); } catch {} }
+    const q = { id: randomUUID(), titlu: dinRaport?.titlu ?? titluAcord(unealta, o), detalii: dinRaport?.detalii ?? detaliiAcord(intrare) };
+    const inchide = (da, motiv) => { if (!acorduri.delete(q.id)) return; clearTimeout(ceas); if (da && dinRaport) { try { daAcord(intrare?.raport, intrare?.id); } catch { da = false; motiv = 'Propunerea nu mai există în raport.'; } } l.intrebari = l.intrebari.filter((x) => x !== q); publica(id, { tip: 'acord-inchis', acord: q.id }); raspunde(da ? { behavior: 'allow', updatedInput: intrare } : { behavior: 'deny', message: motiv }); };
     const ceas = setTimeout(() => inchide(false, 'Utilizatorul nu a răspuns în 10 minute.'), 600_000);
     acorduri.set(q.id, (da) => inchide(da, 'Utilizatorul a spus nu. Nu încerca pe altă cale.'));
     o.signal.addEventListener('abort', () => inchide(false, 'Oprit.'));
     goleste(); l.intrebari.push(q); publica(id, { tip: 'acord', acord: q });
   });
-  try { await ruleaza(l.text, { autonom, conversatie, emite, cereAcord, opreste: l.opreste }); if (!gata) incheie('Nu am primit niciun răspuns.', true); }
+  try { await (lucru ? lucru({ emite, cereAcord }) : ruleaza(l.text, { autonom, conversatie, emite, cereAcord, opreste: l.opreste })); if (!gata) incheie('Nu am primit niciun răspuns.', true); }
   catch (e) { const oprit = l.opreste.signal.reason === 'utilizator'; if (!oprit) console.error(e); incheie(oprit ? 'M-am oprit.' : 'A apărut o eroare: ' + String(e.message).slice(0, 300), true); }
 }
 

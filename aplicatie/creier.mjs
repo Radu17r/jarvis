@@ -57,7 +57,7 @@ function local(d) {
 // Ultimele trei schimburi intră aproape întregi, ca o lucrare să poată continua de pe alt ecran; cele dinainte, pe scurt.
 const cand = (la) => new Date(la).toLocaleString('ro-RO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 function cuContext(text, { conversatie, cunostinte } = {}) {
-  const t = ultimele(14).filter((x) => !x.eroare), h = t.map((x, i) => { const max = t.length - i <= 3 ? 3000 : 400; return `[${cand(x.la)}${x.deLa ? ', de pe ' + x.deLa : ''}] Utilizator: ${x.cerere.slice(0, max)}\nJarvis: ${x.raspuns.slice(0, max)}`; }).join('\n');
+  const t = ultimele(14).filter((x) => !x.eroare), h = t.map((x, i) => { const max = t.length - i <= 3 ? 3000 : 400; return x.anunt ? `[${cand(x.la)}] Jarvis, din proprie inițiativă: ${x.raspuns.slice(0, max)}` : `[${cand(x.la)}${x.deLa ? ', de pe ' + x.deLa : ''}] Utilizator: ${x.cerere.slice(0, max)}\nJarvis: ${x.raspuns.slice(0, max)}`; }).join('\n');
   return `${cunostinte ? cunostinte + '\n\n' : ''}${h ? `<conversatia_recenta>\n${h}\n</conversatia_recenta>\n\n` : ''}${conversatie ? `Cererea ține de conversația lui veche cu id-ul ${conversatie}. O citești întâi cu unealta citeste_conversatie.\n` : ''}Acum este ${new Date().toLocaleString('ro-RO')}.\nRăspunsul se citește cu voce: începe cu rezultatul, în 1-3 propoziții simple, fără markdown. Detaliile, dacă trebuie, vin după un rând gol.\n\nCererea utilizatorului: ${text}`;
 }
 // Ce știe deja din lucrul cu Claude Code; ca și conversațiile, rămâne la Claude. Se citește de fiecare dată din fișierele originale, deci e mereu la zi și nu există o a doua copie.
@@ -70,14 +70,14 @@ function cumFunctionez() {
 }
 function despre() {
   const c = config(), m = citesteMemoria();
-  return `Ești Jarvis, asistentul personal al omului cu care vorbești. ${c.nume ? `Îl cheamă ${c.nume}; îi spui pe nume rar.` : 'Nu folosești niciun nume pentru el.'} Îi spui „tu”, de exemplu „sunt asistentul tău”. Răspunzi în română, ca un om, fără markdown. Nu inventezi: dacă nu știi, spui. ${personal().despre ?? ''} Când îți spune direct o preferință sau o decizie de ținut minte, o notezi cu unealta tine_minte. Folderul lui de lucru este ${c.folder}.\n\nAgenții tăi, cărora aplicația le dă singură cererile din domeniul lor: ${agentiActivi().filter((a) => a.val === 1).map((a) => a.nume).join(', ')}.${agenti().some((a) => a.oprit) ? ` Agenți opriți de el, pe care nu îi folosești: ${agenti().filter((a) => a.oprit).map((a) => a.nume).join(', ')}.` : ''}${personal().conversatii && c.motor === 'claude' ? ' La „ce am hotărât despre…”, „unde am rămas cu…” sau „ce prefer la…” folosești întâi unealta ce_stiu_despre.' : ''}\n\n${cumFunctionez()}${stiut()}${m ? `\n\nCe ai notat până acum (la contradicții câștigă linia cea mai nouă):\n${m}` : ''}`;
+  return `Ești Jarvis, asistentul personal al omului cu care vorbești. ${c.nume ? `Îl cheamă ${c.nume}; îi spui pe nume rar.` : 'Nu folosești niciun nume pentru el.'} Îi spui „tu”, de exemplu „sunt asistentul tău”. Răspunzi în română, ca un om, fără markdown. Nu inventezi: dacă nu știi, spui. ${personal().despre ?? ''} Când îți spune direct o preferință sau o decizie de ținut minte, o notezi cu unealta tine_minte. Folderul lui de lucru este ${c.folder}.\n\nAgenții tăi, cărora aplicația le dă singură cererile din domeniul lor: ${agentiActivi().filter((a) => a.val === 1).map((a) => a.nume).join(', ')}.${agenti().some((a) => a.oprit) ? ` Agenți opriți de el, pe care nu îi folosești: ${agenti().filter((a) => a.oprit).map((a) => a.nume).join(', ')}.` : ''} La „cât am stat în…” sau „ce am folosit cel mai mult” folosești unealta utilizare_aplicatii; despre raportul săptămânal, raport_saptamanal.${personal().conversatii && c.motor === 'claude' ? ' La „ce am hotărât despre…”, „unde am rămas cu…” sau „ce prefer la…” folosești întâi unealta ce_stiu_despre.' : ''}\n\n${cumFunctionez()}${stiut()}${m ? `\n\nCe ai notat până acum (la contradicții câștigă linia cea mai nouă):\n${m}` : ''}`;
 }
 // Conversațiile vechi cu Claude rămân la Claude: ChatGPT nu primește unealta care le citește.
-const serverUnelte = (conversatii) => ({ command: process.execPath, args: [join(AICI, 'unelte-mcp.mjs')], env: { JARVIS_DATE: PRIVAT, JARVIS_SITEURI: JSON.stringify(config().siteuri), ...(conversatii && personal().conversatii ? { JARVIS_CONVERSATII: '1', JARVIS_REGISTRE: JSON.stringify({ proiecte: personal().proiecte ?? '', taskuri: personal().taskuri ?? '' }) } : {}) } });
+const serverUnelte = (conversatii) => ({ command: process.execPath, args: [join(AICI, 'unelte-mcp.mjs')], env: { JARVIS_DATE: PRIVAT, JARVIS_SITEURI: JSON.stringify(config().siteuri), ...(conversatii ? { JARVIS_CURATARE: '1' } : {}), ...(conversatii && personal().conversatii ? { JARVIS_CONVERSATII: '1', JARVIS_REGISTRE: JSON.stringify({ proiecte: personal().proiecte ?? '', taskuri: personal().taskuri ?? '' }) } : {}) } });
 
 /* ---------- Claude ---------- */
 // Ajunge la alți oameni sau șterge: întreabă mereu, chiar și pe Autonom.
-const INTREABA_MEREU = '^mcp__(?!premiere-pro__).*__(send_message|reply|forward|share_file|respond_to_event|trash_\\w+|delete_\\w+|mark_\\w+_spam)$';
+const INTREABA_MEREU = '^mcp__(?!premiere-pro__).*__(send_message|reply|forward|share_file|respond_to_event|trash_\\w+|delete_\\w+|mark_\\w+_spam|aplica_curatare)$';
 const intreaba = async () => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: 'Ajunge la alți oameni sau șterge ceva.' } });
 // Claude Code lasă orice agent să scrie în agent-memory fără să întrebe. Aici fiecare rămâne în memoria lui; doar Watchtower le atinge pe toate.
 const MEMORII = (resolve(homedir(), '.claude', 'agent-memory') + sep).toLowerCase();
@@ -227,11 +227,11 @@ export async function ruleaza(text, { autonom, emite, cereAcord, opreste, testMe
 
 /* ---------- Întrebări mărunte, fără unelte (rezumatele de noapte) ---------- */
 /** Un singur apel la cel mai ieftin model Claude, cu răspuns după schemă. Plătește din creditul API cât mai e, altfel din abonament; fără niciunul întoarce null. Doar Claude: ce se trimite aici nu ajunge la alt furnizor. */
-export async function intreabaIeftin({ sistem, text, schema, semnal }) {
+export async function intreabaIeftin({ sistem, text, schema, semnal, buget }) {
   const c = config(); if (c.motor !== 'claude' || !instalat('claude')) return null;
   const s = await stare(), p = s.api && s.creditApi > 1 ? 'api' : s.abonament ? 'abonament' : null; if (!p) return null;
   const { query } = await incarca('claude'), opreste = new AbortController(); semnal?.addEventListener('abort', () => opreste.abort());
-  const q = query({ prompt: text, options: { model: MODELE['Haiku 5.5'], effort: 'low', env: { ...mediuCurat(), ...(p === 'api' ? { ANTHROPIC_API_KEY: await cheia('claude') } : {}) }, pathToClaudeCodeExecutable: exe('claude'), cwd: PRIVAT, persistSession: false, settingSources: [], tools: [], maxTurns: 3, title: 'Jarvis', abortController: opreste, systemPrompt: sistem, outputFormat: { type: 'json_schema', schema } } });
+  const q = query({ prompt: text, options: { model: MODELE['Haiku 5.5'], effort: 'low', env: { ...mediuCurat(), ...(p === 'api' ? { ANTHROPIC_API_KEY: await cheia('claude') } : {}) }, pathToClaudeCodeExecutable: exe('claude'), cwd: PRIVAT, persistSession: false, settingSources: [], tools: [], maxTurns: 3, title: 'Jarvis', abortController: opreste, systemPrompt: sistem, outputFormat: { type: 'json_schema', schema }, ...(buget ? { maxBudgetUsd: buget } : {}) } });
   let r = null, cost = 0;
   for await (const m of q) if (m.type === 'result') { r = m.structured_output ?? null; cost = m.total_cost_usd ?? 0; }
   if (p === 'api' && cost) cheltuit(cost);

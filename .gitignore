@@ -9,3 +9,11 @@
 /construire/config-personal.mjs
 node_modules/
 *.log
+!/android/
+/android/semnare/*.jks
+/android/semnare/parola.txt
+/android/semnare/semnare.properties
+/android/local.properties
+/android/**/build/
+/android/.gradle/
+/android/.kotlin/

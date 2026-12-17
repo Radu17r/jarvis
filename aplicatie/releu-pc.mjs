@@ -8,7 +8,9 @@ const VALABIL = 5 * 60_000, IMPERECHERE = 10 * 60_000, TTL = 10 * 60_000, CLAR_M
 const marime = (x) => Buffer.byteLength(JSON.stringify(x));
 
 // Celelalte comenzi permise de pe telefon și câmpurile lor. Ce nu e aici nu ajunge mai departe.
-const SCURTE = Object.assign(Object.create(null), { stare: {}, stop: {}, sesiune: {}, urmareste: { epoca: 'string', de: 'number' }, trimite: { id: 'string', text: 'string', autonom: 'boolean', conversatie: 'string' }, istoric: { inainte: 'number' }, autonom: { v: 'boolean' }, proiecte: {}, conversatii: { cautare: 'string' }, agenti: {}, agent: { id: 'string' }, comutaAgent: { id: 'string', pornit: 'boolean' } });
+const SCURTE = Object.assign(Object.create(null), { stare: {}, stop: {}, sesiune: {}, urmareste: { epoca: 'string', de: 'number' }, trimite: { id: 'string', text: 'string', autonom: 'boolean', conversatie: 'string' }, istoric: { inainte: 'number' }, autonom: { v: 'boolean' }, proiecte: {}, conversatii: { cautare: 'string' }, agenti: {}, agent: { id: 'string' }, comutaAgent: { id: 'string', pornit: 'boolean' },
+  // Raportul săptămânal: citirea lui, o acțiune din el (PC-ul cere mereu acordul) și rezumatul strâns de telefon, ca text JSON.
+  raport: { id: 'string', vazut: 'boolean' }, raportActiune: { raport: 'string', id: 'string' }, 'telefon-raport': { id: 'string', parte: 'number', din: 'number', date: 'string' } });
 export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, fetch: cerereHttp = globalThis.fetch, acum = Date.now }) {
   const baza = String(url).replace(/\/+$/, ''), fisier = join(dosar, 'telefoane.json'), vii = new Map();
   let oprit = false, date = { v: 1, telefoane: [], deSters: [] }, ceasSalvare = null, ceasSters = null;

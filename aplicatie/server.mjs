@@ -4,17 +4,20 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { agenti } from './agenti.mjs';
+import * as colector from './colector.mjs';
 import { PRIVAT, config, dinInterfata, pregateste, ps, puneCheia, stergeCheia } from './config.mjs';
 import { intreabaIeftin, stare } from './creier.mjs';
 import { conecteazaChatGPT, instaleaza, stareMotoare } from './motoare.mjs';
 import { proiecte } from './proiecte.mjs';
+import * as R from './raport.mjs';
 import { creeazaReleu } from './releu-pc.mjs';
 import { detaliiAgent, grafAgenti } from './graf.mjs';
-import { acord, istoric, mesajVechi, opresteTot, puneAgent, puneAutonom, sesiune, trimite, urmareste } from './sesiune.mjs';
+import { acord, actiuneRaport, anunta, istoric, mesajVechi, opresteTot, puneAgent, puneAutonom, sesiune, trimite, urmareste } from './sesiune.mjs';
 
 const AICI = dirname(fileURLToPath(import.meta.url)), VERSIUNE = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')).version;
 const TIPURI = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
-const WEB = new Set(['index.html', 'app.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs',
+const WEB = new Set(['index.html', 'app.mjs', 'raport.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs',
   // Cuvântul de trezire: detectorul, rularea lui și modelele, toate de pe acest calculator.
   'trezire.mjs', 'trezire-nucleu.mjs', 'trezire-lucrator.mjs', 'trezire-sunet.mjs', ...['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm', 'melspectrogram.onnx', 'embedding_model.onnx', 'hey_jarvis_v0.1.onnx'].map((f) => 'trezire/' + f)]);
 // 'wasm-unsafe-eval' lasă doar rularea modelelor de trezire (WebAssembly din fișierele proprii), nu și eval.
@@ -31,8 +34,20 @@ if (aduse && !process.env.JARVIS_FARA_CEASURI) aduse.porneste({ importa: (f) => 
 if (fise && !process.env.JARVIS_FARA_CEASURI) fise.porneste({ intreaba: intreabaIeftin, inainte: () => conv.actualizeaza() });
 const listaConversatii = (cautare) => ({ tip: 'conversatii', lista: conv ? conv.recente({ limita: 40, cautare: String(cautare ?? '').slice(0, 100) }) : [], import: aduse?.ultimulImport() ?? null, fise: fise?.stareRezumate() ?? null });
 
+/* ---------- Raportul săptămânal: colectorul de utilizare, ceasul și ce cere pagina ---------- */
+const col = process.env.JARVIS_FARA_CEASURI ? null : colector.porneste();
+const pentruRaport = {
+  azi: () => col?.azi() ?? null, intreaba: intreabaIeftin, anunta, fara: (process.env.JARVIS_RAPORT_FARA || '').split(',').filter(Boolean), // variabila e pentru teste
+  // Titlurile proiectelor ajung doar la Claude (intreabaIeftin nu folosește alt furnizor) și doar la proprietar.
+  proiecte: () => (proiecte()?.clienti ?? []).flatMap((c) => c.proiecte.filter((p) => !p.inchis).map((p) => `${p.titlu} (${c.client}): ${p.stadiu}`)),
+  agenti: () => agenti().filter((a) => !a.oprit && a.val !== 2).map((a) => `${a.nume}${a.descriere ? ' (' + a.descriere + ')' : ''}`),
+};
+if (!process.env.JARVIS_FARA_CEASURI) R.porneste({ setari: () => config().raport, ...pentruRaport });
+const raportPagina = (c) => R.pentruPagina({ id: c.id, vazut: c.vazut === true }, config().raport);
+const raportAcum = () => { col?.scrie(); R.fa(pentruRaport).catch((e) => { console.error(e); anunta('Nu am reușit să fac raportul: ' + String(e.message).slice(0, 200)); }); return raportPagina({}); };
+
 // `proprii`: ce panouri are rost să arate pagina.
-const stareCompleta = async () => ({ versiune: VERSIUNE, proprii: { proiecte: !!config().personal?.proiecte, conversatii: !!conv }, ...(await stare()) });
+const stareCompleta = async () => ({ versiune: VERSIUNE, proprii: { proiecte: !!config().personal?.proiecte, conversatii: !!conv }, raportNou: R.areNou(), ...(await stare()) });
 
 /* ---------- Telefonul ---------- */
 const fisierReleu = [join(PRIVAT, 'releu.json'), join(AICI, 'releu.json')].find(existsSync);
@@ -49,6 +64,9 @@ const releu = fisierReleu ? creeazaReleu({ dosar: PRIVAT, ...JSON.parse(readFile
   if (c.tip === 'agenti') return emite(grafAgenti());
   if (c.tip === 'agent') return emite(detaliiAgent(c.id));
   if (c.tip === 'comutaAgent') return emite(puneAgent(c.id, c.pornit));
+  if (c.tip === 'raport') return emite(raportPagina(c));
+  if (c.tip === 'raportActiune') return emite(actiuneRaport(c, 'telefon')); // doar pornește cererea de acord; nimic nu se face fără Da
+  if (c.tip === 'telefon-raport') { R.primesteBucata(c); return emite({ tip: 'primit' }); } // rezumatul telefonului, în bucăți (android/INTEGRARE_PC.md §4.3)
   if (c.tip === 'acord') return void acord(c.id, c.da);
   if (c.tip === 'stop') return void opresteTot();
   if (c.tip === 'mesaj') return mesajVechi(c, emite, semnal);
@@ -76,6 +94,10 @@ const COMENZI = {
   },
   '/api/agent': async (b, res) => json(res, 200, detaliiAgent(b.id)),
   '/api/agent/comuta': async (b, res) => json(res, 200, puneAgent(b.id, b.pornit)),
+  '/api/raport': async (b, res) => json(res, 200, raportPagina(b)),
+  '/api/raport/acum': async (_, res) => json(res, 200, raportAcum()),
+  '/api/raport/actiune': async (b, res) => json(res, 200, actiuneRaport(b, 'calculator')),
+  '/api/raport/setari': async (b, res) => { dinInterfata({ raport: b }); json(res, 200, raportPagina({})); },
   '/api/config': async (b, res) => { dinInterfata(b); json(res, 200, await configPublica()); },
   '/api/folder': async (_, res) => json(res, 200, { folder: await ps("Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d = New-Object Windows.Forms.FolderBrowserDialog; $d.Description = 'Alege folderul de lucru pentru Jarvis'; if ($d.ShowDialog($f) -eq 'OK') { $d.SelectedPath }", '', 300_000) }),
   '/api/motor/instaleaza': async (b, res) => { const emite = flux(res); try { await instaleaza(b.motor, emite); emite({ tip: 'gata' }); } catch (e) { console.error(e); emite({ tip: 'eroare', mesaj: e.message }); } res.end(); },
@@ -112,4 +134,4 @@ server.on('listening', () => { writeFileSync(join(PRIVAT, 'port.txt'), String(po
 server.listen(port, '127.0.0.1');
 
 // Pictograma Jarvis închide intrarea când utilizatorul alege Oprește: cererile în curs se opresc, apoi ieșim.
-if (process.env.JARVIS_PORNITOR) process.stdin.on('end', () => { opresteTot(); releu?.opreste(); setTimeout(() => process.exit(0), 500); }).resume();
+if (process.env.JARVIS_PORNITOR) process.stdin.on('end', () => { opresteTot(); releu?.opreste(); col?.opreste(); setTimeout(() => process.exit(0), 500); }).resume();

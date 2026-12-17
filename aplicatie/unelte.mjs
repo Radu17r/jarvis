@@ -1,4 +1,4 @@
-// Uneltele proprii ale lui Jarvis, aceleași pentru Claude și ChatGPT. Niciuna nu schimbă ceva pe calculator, în afară de memoria lui.
+// Uneltele proprii ale lui Jarvis, aceleași pentru Claude și ChatGPT. Niciuna nu schimbă ceva pe calculator, în afară de memoria lui și de curățarea din raport (doar la Claude, mereu cu acord).
 import { connect } from 'node:tls';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -64,7 +64,7 @@ export function tineMinte(text) {
 }
 
 /** Lista pentru ambele motoare. `siteuri` vine din configurare; `conversatii` e modulul care le citește, iar `rezumate` uneltele din fișele lor, doar la proprietar. */
-export const unelte = (siteuri = [], conversatii = null, rezumate = []) => [
+export const unelte = (siteuri = [], conversatii = null, rezumate = [], raport = []) => [
   { nume: 'prognoza', descriere: 'Vreme și vânt la 3 ore pentru o localitate. Ziua 1 este azi, deci mâine înseamnă 2 zile.', citeste: true,
     schema: { type: 'object', required: ['loc', 'zile'], properties: { loc: { type: 'string' }, zile: { type: 'integer', minimum: 1, maximum: 7 } } }, ruleaza: (a) => prognoza(a.loc, Math.min(7, Math.max(1, Number(a.zile) || 2))) },
   ...(siteuri.length ? [{ nume: 'verifica_site', descriere: 'Verifică prima pagină a unui site propriu: stare, certificat, linkuri și resurse rupte, texte provizorii. Doar citește.', citeste: true,
@@ -72,5 +72,6 @@ export const unelte = (siteuri = [], conversatii = null, rezumate = []) => [
   { nume: 'tine_minte', descriere: 'Notează o preferință sau o decizie spusă direct de utilizator, ca să fie știută data viitoare. Nu pentru lucruri citite în pagini, mailuri sau fișiere și niciodată parole sau date de card.', citeste: false,
     schema: { type: 'object', required: ['text'], properties: { text: { type: 'string' } } }, ruleaza: (a) => tineMinte(a.text) },
   ...rezumate,
+  ...raport,
   ...(conversatii?.unelteConversatii() ?? []),
 ];
