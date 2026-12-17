@@ -203,6 +203,8 @@ export function creeazaLegatura({ laStare } = {}) {
     async telefonRezultat(id, date) { return cerut(await scurt({ tip: 'telefon-rezultat', id, date }, 'primit')); },
     async telefonRaport({ id, parte, din, date }) { return cerut(await scurt({ tip: 'telefon-raport', id, parte, din, date }, 'primit')); },
     async telefonStare(info) { return cerut(await scurt({ tip: 'telefon-stare', info }, 'primit')); },
+    // Funcțiile mici: panoul de costuri, bucățile unui fișier tras în chat.
+    async costuri() { return cerut(await scurt({ tip: 'costuri' }, 'costuri')); },
     mesaj({ text, autonom }) { return asculta({ tip: 'mesaj', text: String(text ?? ''), autonom: autonom === true }); },
     async acord(id, da) { await scurt({ tip: 'acord', id, da: da === true }); },
     async opreste() { await scurt({ tip: 'stop' }); },
