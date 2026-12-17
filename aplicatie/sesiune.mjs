@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { PRIVAT, config, dinInterfata } from './config.mjs';
 import { ruleaza } from './creier.mjs';
 import { comutaAgent } from './graf.mjs';
+import { leagaFisiere } from './fisiere.mjs';
 import { adauga, ultimele } from './istoric.mjs';
 import { aplica, daAcord, descriereActiune } from './raport.mjs';
 import { puneSetari } from './setari.mjs';
@@ -53,7 +54,8 @@ export async function urmareste({ epoca: e, de }, emite, { semnal, durata = Infi
 
 /* ---------- Lucrările ---------- */
 /** Pornește o cerere și întoarce imediat id-ul ei. Aceeași cerere trimisă de două ori (rețea proastă) pornește o singură dată. */
-export function trimite({ id, text, autonom, conversatie }, deLa) {
+export function trimite({ id, text, autonom, conversatie, fisiere }, deLa) {
+  if (fisiere != null) { if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id)) id = randomUUID(); text = leagaFisiere(id, text, fisiere); } // fișierele trase în chat: calea și datele lor intră în cerere
   if (typeof text !== 'string' || !text.trim() || text.length > 100_000) throw new Error('Nu am primit niciun text.');
   if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id)) id = randomUUID();
   if (lucrari.has(id) || terminate.has(id)) return { tip: 'primit', id };

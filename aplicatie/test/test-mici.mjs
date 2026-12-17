@@ -198,5 +198,62 @@ test('copia: se face doar de pe calculator, din Setări › Memorie; restaurarea
   for (const f of [readFileSync(join(AICI, 'server.mjs'), 'utf8'), sursa('sw.js')]) assert.ok(f.includes("'copie-ui.mjs'"));
 });
 
+/* ---------- Fișierele trase în chat ---------- */
+const F = await import('../fisiere.mjs'), fc = await import('../web/fisiere-chat.mjs');
+test('fișiere: ajung în „Primite” din folderul de lucru, cu nume curat și fără să scrie peste altele; limita se respectă', async () => {
+  const { Readable } = await import('node:stream'), { existsSync, readdirSync, readFileSync: rf } = await import('node:fs');
+  assert.equal(F.numeCurat('..\\..\\Windows\\rău<>:"|?*.exe'), 'rău_______.exe'); assert.equal(F.numeCurat('/etc/passwd'), 'passwd'); assert.equal(F.numeCurat('  ...  '), 'fisier'); assert.equal(F.numeCurat('a'.repeat(300) + '.mp4').length, 120);
+  assert.deepEqual(['clip.MOV', 'p.JPG', 'x.pdf', 'a.docx', 's.wav', 'k.zip', 'ceva'].map(F.felul), ['clip', 'imagine', 'pdf', 'document', 'sunet', 'arhiva', 'fisier']);
+  const a = await F.primesteFlux(Readable.from([Buffer.from('unu'), Buffer.from('doi')]), { nume: 'C:\\altundeva\\notă.txt' });
+  assert.equal(a.cale, join(F.dosarPrimite(), 'notă.txt')); assert.ok(a.cale.startsWith(D), 'în folderul de lucru sau, fără el, în cel de date'); assert.equal(rf(a.cale, 'utf8'), 'unudoi'); assert.deepEqual([a.marime, a.fel, a.copiat], [6, 'document', true]);
+  const b = await F.primesteFlux(Readable.from([Buffer.from('alt')]), { nume: 'notă.txt' }); assert.equal(b.cale, join(F.dosarPrimite(), 'notă (2).txt')); assert.equal(rf(a.cale, 'utf8'), 'unudoi', 'primul rămâne neatins');
+  await assert.rejects(F.primesteFlux(Readable.from([Buffer.alloc(600), Buffer.alloc(600)]), { nume: 'mare.bin', limita: 1000 }), /prea mare/); await assert.rejects(F.primesteFlux(Readable.from([]), { nume: 'gol.bin' }), /gol/);
+  assert.deepEqual(readdirSync(F.dosarPrimite()).sort(), ['notă (2).txt', 'notă.txt'], 'nimic rămas pe jumătate');
+  assert.deepEqual(Object.keys(F.pentruEcran(a)).sort(), ['fel', 'id', 'marime', 'nume'], 'calea nu pleacă spre pagină');
+  const c = F.primesteCale(a.cale); assert.equal(c.copiat, false); assert.equal(c.cale, a.cale); assert.throws(() => F.primesteCale('relativ.txt'), /Nu găsesc/); assert.throws(() => F.primesteCale(F.dosarPrimite()), /Nu găsesc/);
+  assert.ok(existsSync(a.cale));
+});
+test('fișiere: Jarvis primește calea și datele în cerere; pozele și PDF-urile mici merg și ca atașamente la Claude', async () => {
+  const { writeFileSync, mkdirSync } = await import('node:fs'), d = F.dosarPrimite(); mkdirSync(d, { recursive: true });
+  const pune = (nume, date) => { writeFileSync(join(d, nume), date); return F.primesteCale(join(d, nume)); };
+  const poza = pune('cadru.png', Buffer.from('fals-png')), pdf = pune('contract.pdf', Buffer.from('%PDF-1.4 fals')), clip = pune('nunta.mp4', Buffer.alloc(3 * 1048576)), mare = pune('uriasa.jpg', Buffer.alloc(F.LIMITE.poza + 1));
+  const text = F.leagaFisiere('cerere-0001', '  Ce vezi aici?  ', [poza.id, pdf.id, clip.id, mare.id]);
+  assert.ok(text.startsWith('Ce vezi aici?\n\n[Fișier atașat: cadru.png (imagine, 1 KB), calea: ' + poza.cale + ']')); assert.match(text, /nunta\.mp4 \(clip video, 3 MB\)/); assert.match(text, /contract\.pdf \(PDF, /);
+  assert.deepEqual(F.atasamente('cerere-0001').map((x) => [x.type, x.source.media_type]), [['image', 'image/png'], ['document', 'application/pdf']], 'clipul și poza prea mare rămân doar cale');
+  assert.equal(Buffer.from(F.atasamente('cerere-0001')[0].source.data, 'base64').toString(), 'fals-png'); assert.deepEqual(F.atasamente('alta-cerere'), []);
+  assert.equal(F.leagaFisiere('cerere-0002', '', [clip.id]), '[Fișier atașat: nunta.mp4 (clip video, 3 MB), calea: ' + clip.cale + ']', 'merge și fără text'); assert.equal(F.leagaFisiere('cerere-0003', 'doar text', []), 'doar text');
+  assert.throws(() => F.leagaFisiere('c', 'x', ['id-necunoscut']), /nu mai e pe calculator/); assert.throws(() => F.leagaFisiere('c', 'x', Array(11).fill(poza.id)), /cel mult 10/); assert.throws(() => F.leagaFisiere('c', 'x', { 0: poza.id }), /cel mult 10/);
+  const ses = readFileSync(join(AICI, 'sesiune.mjs'), 'utf8'), cr = readFileSync(join(AICI, 'creier.mjs'), 'utf8');
+  assert.match(ses, /if \(fisiere != null\) \{.*text = leagaFisiere\(id, text, fisiere\); \}/); assert.match(cr, /const atasate = atasamente\(lucrare\)/); assert.match(cr, /\[\{ type: 'text', text: cerere \}, \.\.\.atasate\]/);
+});
+test('fișiere de pe telefon: vin în bucăți prin releu, pe rând, cu limita lui; bucata repetată nu strică nimic', async () => {
+  const { randomBytes } = await import('node:crypto'), { readFileSync: rf, readdirSync } = await import('node:fs');
+  assert.deepEqual(fc.bucati(0), [[0, 0]]); assert.deepEqual(fc.bucati(10, 4), [[0, 4], [4, 8], [8, 10]]); assert.equal(fc.bucati(fc.LIMITE.telefon).length, Math.ceil(fc.LIMITE.telefon / fc.LIMITE.bucata));
+  assert.deepEqual([fc.LIMITE.pc, fc.LIMITE.telefon, fc.LIMITE.cate], [F.LIMITE.pc, F.LIMITE.telefon, F.LIMITE.cate], 'pagina și calculatorul au aceleași limite');
+  assert.ok(Math.ceil(fc.LIMITE.bucata / 3) * 4 <= F.LIMITE.bucata, 'bucata paginii încape în cea a calculatorului');
+  // Un plic al releului ține cel mult 349.000 de caractere după criptare și base64.
+  const plic = JSON.stringify({ c: 'x'.repeat(32), cerere: { tip: 'fisier', id: 'i'.repeat(36), nume: 'n'.repeat(300), parte: 400, din: 400, date: 'A'.repeat(F.LIMITE.bucata) } }); assert.ok(Math.ceil((plic.length + 64) / 3) * 4 < 349_000, 'bucata încape într-un plic');
+  const date = randomBytes(400_000), fisier = new File([date], 'poză de pe telefon.jpg'), cereri = [];
+  const f = await fc.urcaInBucati(fisier, async (c) => { cereri.push(c.parte); const r = F.primesteBucata(c); if (c.parte === 2) assert.deepEqual(F.primesteBucata(c), { primit: 2 }, 'retrimisă'); return r; });
+  assert.deepEqual(cereri, [1, 2, 3]); assert.deepEqual([f.nume, f.marime, f.fel], ['poză de pe telefon.jpg', 400_000, 'imagine']); assert.ok(rf(join(F.dosarPrimite(), f.nume)).equals(date));
+  assert.match(F.leagaFisiere('cerere-tel-1', 'uite', [f.id]), /poză de pe telefon\.jpg \(imagine, 391 KB\)/);
+  const b = (parte, din, id = 'urcare-000001', octeti = 10) => ({ id, nume: 'x.bin', parte, din, date: Buffer.alloc(octeti).toString('base64') });
+  assert.throws(() => F.primesteBucata(b(2, 3)), /neterminat/); F.primesteBucata(b(1, 3)); assert.throws(() => F.primesteBucata(b(3, 3)), /amestecat/);
+  for (const rau of [{ ...b(1, 1), id: '../x' }, b(0, 1), b(2, 1), b(1, 401), { ...b(1, 1), date: 'A'.repeat(F.LIMITE.bucata + 1) }, { ...b(1, 1), date: 5 }]) assert.throws(() => F.primesteBucata(rau), /nu e bună/);
+  const multe = Math.ceil(F.LIMITE.telefon / 160_000) + 1; assert.throws(() => { for (let i = 1; i <= multe; i++) F.primesteBucata(b(i, multe, 'urcare-prea-mare', 160_000)); }, /De pe telefon încap cel mult 8 MB/);
+  assert.ok(!readdirSync(F.dosarPrimite()).some((n) => n.startsWith('x') && !n.endsWith('.parte') && n !== 'x.bin.parte'), 'fișierul prea mare nu rămâne');
+  const { CERERI_TELEFON_MICI } = await import('../setari-mici.mjs'); assert.deepEqual(CERERI_TELEFON_MICI.fisier, { id: 'string', nume: 'string', parte: 'number', din: 'number', date: 'string' });
+  assert.match(readFileSync(join(AICI, 'releu-pc.mjs'), 'utf8'), /conversatie: 'string', fisiere: 'object' \}/); assert.match(sursa('legatura-telefon.mjs'), /\.\.\.\(fisiere\?\.length \? \{ fisiere \} : \{\}\)/);
+});
+test('fișiere în pagină: agrafă, tras peste pagină și lipit; etichetele pleacă odată cu cererea', () => {
+  const p = sursa('fisiere-chat.mjs'), app = sursa('app.mjs'); for (const e of ['dragenter', 'dragover', 'dragleave', 'drop', 'paste']) assert.ok(p.includes(`'${e}'`), e);
+  assert.match(p, /'\/api\/fisier\/urca'/); assert.match(p, /'\/api\/fisier\/alege'/); assert.match(p, /leg\(\)\.mici\('fisier', date\)/);
+  assert.match(app, /const fisiere = mici\.iaFisiere\(\)/); assert.match(app, /fisiere: fisiere\.map\(\(f\) => f\.id\)/); assert.match(app, /mici\.inapoiFisiere\(fisiere\)/); assert.match(app, /disabled = !mici\.poateTrimite\(camp\.value\)/);
+  const m = readFileSync(join(AICI, 'mici-server.mjs'), 'utf8'); assert.match(m, /'\/api\/fisier\/urca'/); assert.match(m, /c\.tip === 'fisier'/);
+  assert.match(readFileSync(join(AICI, 'server.mjs'), 'utf8'), /cale\.startsWith\('\/api\/fisier\/'\) \? null/, 'corpul fișierului nu se citește ca JSON');
+  const constr = readFileSync(join(AICI, '..', 'construire', 'construieste.mjs'), 'utf8'); assert.ok(constr.includes("'fisiere.mjs'") && constr.split("'fisiere-chat.mjs'").length === 3);
+  for (const f of [readFileSync(join(AICI, 'server.mjs'), 'utf8'), sursa('sw.js')]) assert.ok(f.includes("'fisiere-chat.mjs'"));
+});
+
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }
 rmSync(D, { recursive: true, force: true }); console.log(`\n${teste.length - rele} din ${teste.length} teste trecute.`); process.exit(rele ? 1 : 0);

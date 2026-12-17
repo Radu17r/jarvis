@@ -48,3 +48,23 @@
 .copie-mesaj { overflow-wrap: anywhere; }
 .copie-mesaj:empty { display: none; }
 .copie-inceput { display: grid; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--linie); }
+
+/* ---------- Fișierele trase în chat ---------- */
+#fisiere { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 8px; min-width: 0; }
+#fisiere[hidden] { display: none; }
+.fisier { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 36px; padding: 2px 4px 2px 14px; border: 1px solid var(--contur); border-radius: 18px; background: var(--cutie); font-size: 14px; }
+.fisier { min-width: 0; }
+.fisier b { flex: 0 1 auto; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.fisier small { color: var(--stins); font-size: 13px; white-space: nowrap; }
+.fisier.urc { border-style: dashed; }
+.fisier.rau { border-color: var(--alarma); }
+.fisier.rau small { color: var(--alarma); white-space: normal; }
+.fisier button { flex: none; width: 32px; height: 32px; border-radius: 50%; color: var(--stins); font-size: 18px; line-height: 1; }
+.fisier button:hover { color: var(--text); background: var(--adanc); }
+/* Cu agrafa sunt trei butoane lângă câmp: pe ecrane înguste câmpul cedează el locul, nu se lățește pagina. */
+#intrare { min-width: 0; }
+#b-fisier { color: var(--stins); }
+#b-fisier:hover { color: var(--text); background: var(--adanc); }
+body[data-vedere] #fisiere { display: none; }
+/* Cât ții un fișier deasupra paginii: un chenar și un rând care spune unde îl lași. */
+body[data-trag]::after { content: attr(data-trag-text); position: fixed; inset: 12px; z-index: 20; display: grid; place-items: center; border: 2px dashed var(--jarvis); border-radius: 18px; background: var(--voal); color: var(--text); font-size: 20px; pointer-events: none; }

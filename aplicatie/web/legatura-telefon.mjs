@@ -186,7 +186,7 @@ export function creeazaLegatura({ laStare } = {}) {
     async sesiune() { return cerut(await scurt({ tip: 'sesiune' }, 'sesiune')); },
     /** Dă loturi de evenimente cât ține o tură (~1 minut). Apelantul o reia de unde a rămas. */
     async *urmareste({ epoca, n }) { for await (const e of asculta({ tip: 'urmareste', epoca, de: n })) { if (e.tip === 'eroare') throw new Error(e.mesaj); if (e.tip === 'lot') yield e; } },
-    async trimite({ id, text, autonom, conversatie }) { return cerut(await scurt({ tip: 'trimite', id, text, ...(autonom === undefined ? {} : { autonom }), ...(conversatie ? { conversatie } : {}) }, 'primit')); },
+    async trimite({ id, text, autonom, conversatie, fisiere }) { return cerut(await scurt({ tip: 'trimite', id, text, ...(autonom === undefined ? {} : { autonom }), ...(conversatie ? { conversatie } : {}), ...(fisiere?.length ? { fisiere } : {}) }, 'primit')); },
     async istoric(inainte) { return cerut(await scurt({ tip: 'istoric', inainte }, 'istoric')).lista; },
     async autonom(v) { await scurt({ tip: 'autonom', v }); },
     // Setările: fără argument le citește; cu `pune` schimbă ce are voie telefonul să schimbe.

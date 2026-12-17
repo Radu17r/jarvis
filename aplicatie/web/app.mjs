@@ -274,15 +274,16 @@ let deContinuat = null; const netrimise = new Map(); // text → id: aceeași ce
 function continua(c) { deContinuat = c; $('#continua').hidden = !c; $('#continua span').textContent = c ? T('continua', c.titlu) : ''; if (c) camp.focus(); }
 $('#continua button').onclick = () => continua(null);
 async function trimite(text) {
-  text = text.trim(); if (!text) return;
+  text = text.trim(); if (!mici.poateTrimite(text)) return;
   if (ocupat() && /^(stop|opreste|opreste-te|gata opreste)$/.test(curata(text))) { leg.opreste().catch(() => {}); return; }
+  const fisiere = mici.iaFisiere(); // fișierele trase în chat pleacă odată cu cererea
   const id = netrimise.get(text) ?? crypto.randomUUID(), a = ++tura, conversatie = deContinuat;
   taci(); opresteAscultarea(); continua(null); turele.get(id)?.el.remove(); mele.set(id, a);
-  const t = turaNoua(id, { text, la: new Date().toISOString() }); t.netrimisa = true; incepe(t); puneZilele(); jos(true); pune('gandesc'); arataOcupat();
-  try { await leg.trimite({ id, text, autonom: liber, ...(conversatie ? { conversatie: conversatie.id } : {}) }); t.netrimisa = false; netrimise.delete(text); }
+  const t = turaNoua(id, { text: [text, ...fisiere.map((f) => `[${f.nume}]`)].filter(Boolean).join('\n'), la: new Date().toISOString() }); t.netrimisa = true; incepe(t); puneZilele(); jos(true); pune('gandesc'); arataOcupat();
+  try { await leg.trimite({ id, text, autonom: liber, ...(conversatie ? { conversatie: conversatie.id } : {}), ...(fisiere.length ? { fisiere: fisiere.map((f) => f.id) } : {}) }); t.netrimisa = false; netrimise.delete(text); }
   catch (e) {
     if (turele.get(id) !== t || !t.netrimisa) return; // cererea a ajuns totuși: evenimentele ei au venit deja
-    netrimise.set(text, id); incheie(t, e.message, true); arataOcupat(); if (conversatie) continua(conversatie); if (!camp.value) puneText(text);
+    netrimise.set(text, id); incheie(t, e.message, true); arataOcupat(); if (conversatie) continua(conversatie); mici.inapoiFisiere(fisiere); if (!camp.value) puneText(text);
     if (a === tura && mod === 'conversatie') spune(e.message, a);
   }
 }
@@ -290,7 +291,7 @@ $('#opreste').onclick = () => leg.opreste().catch((x) => anunta(PC ? OPRIT() : x
 
 /* ---------- Câmpul de scris ---------- */
 const camp = $('#camp');
-function potriveste() { camp.style.height = '46px'; camp.style.height = camp.scrollHeight + 'px'; $('#trimite').disabled = !camp.value.trim(); jos(); }
+function potriveste() { camp.style.height = '46px'; camp.style.height = camp.scrollHeight + 'px'; $('#trimite').disabled = !mici.poateTrimite(camp.value); jos(); }
 function puneText(t) { camp.value = t; potriveste(); camp.scrollTop = camp.scrollHeight; }
 camp.addEventListener('input', potriveste); addEventListener('resize', potriveste);
 // Pe calculator Enter trimite, iar Shift+Enter face rând nou. Pe telefon Enter face rând nou și se trimite din buton.
@@ -456,7 +457,7 @@ $('#mic').onclick = () => {
   if (mod === 'scris') alegeMod(PC ? 'dictare' : 'conversatie');
   asculta();
 };
-$('#intrare').onsubmit = (e) => { e.preventDefault(); const t = camp.value; if (!t.trim()) return; puneText(''); baza = ''; trimite(t); };
+$('#intrare').onsubmit = (e) => { e.preventDefault(); const t = camp.value; if (!mici.poateTrimite(t)) return; puneText(''); baza = ''; trimite(t); };
 
 /* ---------- Tasta de vorbit (din Setări): ții apăsat, vorbești, dai drumul și cererea pleacă ---------- */
 let tinTasta = false;
@@ -514,5 +515,5 @@ if (PC) {
     if (android) { android.laConectare(); setInterval(() => android.laConectare(), 4 * 60_000); } // calculatorul socotește telefonul conectat 10 minute de la ultimul semn
   }
 }
-mici.porneste({ scena, setari: () => S, pePC: PC, leg: () => leg, local, redeseneaza: () => setari.redeseneaza(), puneSetari: (x) => leg.setari(x).then((r) => aplicaSetari(r.setari), (e) => anunta(e.message)) });
+mici.porneste({ scena, setari: () => S, pePC: PC, leg: () => leg, local, laFisiere: () => potriveste(), redeseneaza: () => setari.redeseneaza(), puneSetari: (x) => leg.setari(x).then((r) => aplicaSetari(r.setari), (e) => anunta(e.message)) });
 traieste();

@@ -22,6 +22,8 @@ export const TEXTE_MICI = {
     'm.copie.pune': 'Pune', 'm.copie.schimba': 'Schimbă', 'm.copie.scoate': 'Scoate', 'm.copie.folder': 'Folderul copiilor', 'm.copie.folder.implicit': 'Acum sunt în folderul de date al lui Jarvis. Dacă ai alt disc, alege un folder de pe el.',
     'm.copie.rest': 'Restaurează dintr-o copie', 'm.copie.rest.nota': 'Pune la loc memoria, setările și istoricul. Ce e acum se mută în „inainte-de-restaurare”, nu se șterge.', 'm.copie.rest.cale': 'Calea fișierului .zip', 'm.copie.rest.parola': 'Parola copiei', 'm.copie.rest.alege': 'Alege fișierul', 'm.copie.rest.fa': 'Restaurează',
     'm.copie.rest.lipsa': 'Alege fișierul și scrie parola.', 'm.copie.rest.sigur': 'Sigur? Apasă din nou', 'm.copie.rest.gata': 'Am pus la loc {0} fișiere. Pagina se reîncarcă.', 'm.copie.rest.inceput': 'Am o copie de siguranță', 'm.copie.rest.inceput.nota': 'Vii de pe alt calculator? Pune la loc memoria, setările și istoricul din copia ta.',
+    'm.fis.ataseaza': 'Atașează fișiere', 'm.fis.ataseaza.pc': 'Alege fișiere de pe disc (rămân unde sunt) sau trage-le peste pagină', 'm.fis.ataseaza.tel': 'Atașează fișiere, cel mult {0} fiecare', 'm.fis.lasa': 'Lasă fișierele aici', 'm.fis.scoate': 'Scoate {0}', 'm.fis.urc': 'se trimite…', 'm.fis.faranume': 'fișier',
+    'm.fis.esuat': 'Fișierul nu a ajuns la calculator. Încearcă din nou.', 'm.fis.preamulte': 'Cel mult {0} fișiere la o cerere.', 'm.fis.preamare.pc': 'Prea mare pentru tras în chat (cel mult {0}). Alege-l cu agrafa: rămâne pe disc.', 'm.fis.preamare.tel': 'Prea mare pentru telefon (cel mult {0}).',
   },
   en: {
     'm.sunete': 'Short sounds', 'm.sunete.nota': 'On wake-up, when done, when it needs your approval and on errors. Quiet and short.', 'm.sunete.volum': 'Sound volume', 'm.sunete.asculta': 'Listen',
@@ -43,6 +45,8 @@ export const TEXTE_MICI = {
     'm.copie.pune': 'Set', 'm.copie.schimba': 'Change', 'm.copie.scoate': 'Remove', 'm.copie.folder': 'Backup folder', 'm.copie.folder.implicit': 'They are now in the Jarvis data folder. If you have another drive, choose a folder on it.',
     'm.copie.rest': 'Restore from a backup', 'm.copie.rest.nota': 'Puts back memory, settings and history. What is here now is moved to "inainte-de-restaurare", not deleted.', 'm.copie.rest.cale': 'Path of the .zip file', 'm.copie.rest.parola': 'Backup password', 'm.copie.rest.alege': 'Choose the file', 'm.copie.rest.fa': 'Restore',
     'm.copie.rest.lipsa': 'Choose the file and type the password.', 'm.copie.rest.sigur': 'Sure? Press again', 'm.copie.rest.gata': 'Put back {0} files. The page will reload.', 'm.copie.rest.inceput': 'I have a backup', 'm.copie.rest.inceput.nota': 'Coming from another computer? Put back memory, settings and history from your backup.',
+    'm.fis.ataseaza': 'Attach files', 'm.fis.ataseaza.pc': 'Choose files from disk (they stay where they are) or drag them onto the page', 'm.fis.ataseaza.tel': 'Attach files, up to {0} each', 'm.fis.lasa': 'Drop the files here', 'm.fis.scoate': 'Remove {0}', 'm.fis.urc': 'sending…', 'm.fis.faranume': 'file',
+    'm.fis.esuat': 'The file did not reach the computer. Try again.', 'm.fis.preamulte': 'At most {0} files per request.', 'm.fis.preamare.pc': 'Too large to drag into the chat (at most {0}). Choose it with the paperclip: it stays on disk.', 'm.fis.preamare.tel': 'Too large for the phone (at most {0}).',
   },
 };
 for (const l of Object.keys(TEXTE_MICI)) Object.assign(TEXTE[l], TEXTE_MICI[l]);
