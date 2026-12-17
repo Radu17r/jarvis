@@ -49,7 +49,7 @@ export function proiectPentru({ cwd = '', titlu = '', proiect = '' } = {}, lista
     const bun = lista.map((p) => [potrivire(p.chei, text), p]).filter(([s]) => s > 0).sort((a, b) => b[0] - a[0])[0];
     if (bun) return { nume: bun[1].nume, cunoscut: true };
   }
-  // Titlurile sesiunilor încep adesea cu un cod de task: „A10 · Reel trupă” → „Reel trupă”.
+  // Titlurile sesiunilor încep adesea cu un cod de task: „B3 · Reclamă pâine” → „Reclamă pâine”.
   const dinTitlu = String(titlu).match(/^[A-Z]\d+[a-z]?\s*[·:–-]\s*(.{3,60})$/)?.[1];
   return { nume: peRand(proiect || dinTitlu || basename(String(cwd)) || '', 60), cunoscut: false };
 }

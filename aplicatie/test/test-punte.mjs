@@ -26,7 +26,7 @@ const ruleazaHook = (arg, intrare, mediu = {}) => { const t0 = Date.now(), r = s
 
 /* ---------- Proiecte și context ---------- */
 test('proiectul unei sesiuni: după titlu, după folder, apoi numele folderului; cele închise nu se potrivesc', () => {
-  assert.deepEqual(P.proiectPentru({ titlu: 'A10 · reclama brutaria luca v2' }), { nume: 'Reclamă Brutăria Luca', cunoscut: true });
+  assert.deepEqual(P.proiectPentru({ titlu: 'B3 · reclama brutaria luca v2' }), { nume: 'Reclamă Brutăria Luca', cunoscut: true });
   assert.equal(P.proiectPentru({ cwd: 'C:\\Lucru\\site-cabinet-ionescu' }).nume, 'Site cabinet avocat Ionescu');
   assert.deepEqual(P.proiectPentru({ cwd: 'C:\\Altceva\\joaca', titlu: '' }), { nume: 'joaca', cunoscut: false });
   assert.equal(P.proiectPentru({ titlu: 'B2 · Ceva nou' }).nume, 'Ceva nou');
