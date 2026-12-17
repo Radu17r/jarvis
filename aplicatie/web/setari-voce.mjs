@@ -33,7 +33,7 @@ export function parteVoci(u, d, proba) {
 
 /**
  * „Ce am învățat despre cum vorbești”: corecturi, cuvinte pentru recunoaștere, așteptarea după tăcere. Totul se poate șterge.
- * @param vorbire (o) => Promise<date noi>: { sterge: {corectie|cuvant|tot} } sau { adauga: {gresit, corect} }
+ * @param vorbire (o) => Promise<date noi>: { sterge: {corectie|cuvant|tot} } sau { adauga: {gresit, corect, context} }
  * @param laDate (date noi) => void: ecranul se redesenează cu ele
  */
 export function parteVorbire(u, d, vorbire, laDate) {
@@ -41,16 +41,19 @@ export function parteVorbire(u, d, vorbire, laDate) {
   const fa = async (o) => { try { laDate(await vorbire(o)); } catch (e) { stare(e.message, true); } };
   const felul = (c) => (!c.sigura ? t('s.vorb.proba') : c.sursa === 'personal' ? t('s.vorb.personal') : c.sursa === 'manual' ? t('s.vorb.manual') : t('s.vorb.invatat', c.vazut));
   const gresit = h('input', { type: 'text', placeholder: t('s.vorb.gresit'), 'aria-label': t('s.vorb.gresit'), maxLength: 60, autocomplete: 'off', spellcheck: false }), corect = h('input', { type: 'text', placeholder: t('s.vorb.corect'), 'aria-label': t('s.vorb.corect'), maxLength: 60, autocomplete: 'off', spellcheck: false });
-  const adauga = () => { if (gresit.value.trim() && corect.value.trim()) fa({ adauga: { gresit: gresit.value.trim(), corect: corect.value.trim() } }); };
-  corect.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); adauga(); } };
+  // Contextul e opțional: „video” sau câteva cuvinte; cu el, corectura se aplică doar când vorbești despre acel lucru.
+  const context = h('input', { type: 'text', placeholder: t('s.vorb.context'), 'aria-label': t('s.vorb.context'), maxLength: 200, autocomplete: 'off', spellcheck: false });
+  const adauga = () => { if (gresit.value.trim() && corect.value.trim()) fa({ adauga: { gresit: gresit.value.trim(), corect: corect.value.trim(), ...(context.value.trim() ? { context: context.value.trim() } : {}) } }); };
+  corect.onkeydown = context.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); adauga(); } };
   const are = v.corectii.length || v.cuvinte.length || v.mesaje;
   return [
     h('h3', { textContent: t('s.vorb.titlu') }),
     rand(t('s.vorb.invata'), t('s.vorb.invata.nota'), comutator(s.voce.invata, (x) => pune({ voce: { invata: x } }))),
     h('p', { className: 'nota', textContent: t('s.vorb.stare', v.mesaje, secunde(v.tacere.scurt)) + (v.cuvintePeMinut ? t('s.vorb.stare.ritm', v.cuvintePeMinut) : '') }),
     h('div', { className: 'set-bloc' }, h('p', { textContent: t('s.vorb.corectii') }),
-      v.corectii.length ? h('ul', { className: 'set-lista' }, v.corectii.map((c) => h('li', {}, h('span', {}, h('b', { textContent: c.gresit }), ' → ', h('b', { textContent: c.corect }), h('span', { className: 'nota', textContent: ' · ' + felul(c) })), buton(t('s.sterge'), () => fa({ sterge: { corectie: c.gresit } }), { 'aria-label': t('s.vorb.scoate', c.gresit) })))) : h('p', { className: 'nota', textContent: t('s.vorb.corectii.gol') }),
-      h('div', { className: 'set-sir' }, gresit, corect, buton(t('s.vorb.adauga'), adauga))),
+      v.corectii.length ? h('ul', { className: 'set-lista' }, v.corectii.map((c) => h('li', {}, h('span', {}, h('b', { textContent: c.gresit }), ' → ', h('b', { textContent: c.corect }), h('span', { className: 'nota', textContent: ' · ' + felul(c) + (c.context ? ' · ' + t('s.vorb.doar', c.context) : '') })), buton(t('s.sterge'), () => fa({ sterge: { corectie: c.gresit } }), { 'aria-label': t('s.vorb.scoate', c.gresit) })))) : h('p', { className: 'nota', textContent: t('s.vorb.corectii.gol') }),
+      h('div', { className: 'set-sir' }, gresit, corect, context, buton(t('s.vorb.adauga'), adauga)),
+      h('p', { className: 'nota', textContent: t('s.vorb.context.nota') })),
     h('div', { className: 'set-bloc' }, h('p', { textContent: t('s.vorb.cuvinte') }),
       v.hotwords.length ? h('ul', { className: 'set-jetoane' }, v.hotwords.map((c) => h('li', {}, h('span', { textContent: c }), v.cuvinte.some((x) => x.cuvant === c) ? h('button', { type: 'button', textContent: '×', 'aria-label': t('s.vorb.scoate', c), onclick: () => fa({ sterge: { cuvant: c } }) }) : h('span', { className: 'jeton-fix', textContent: ' ' })))) : h('p', { className: 'nota', textContent: t('s.vorb.cuvinte.gol') })),
     are ? h('div', {}, buton(t('s.vorb.sterge.tot'), (e) => { const b = e.currentTarget; if (b.dataset.sigur !== '1') { b.dataset.sigur = '1'; b.textContent = t('s.memorie.sigur'); return; } fa({ sterge: { tot: true } }); })) : null,

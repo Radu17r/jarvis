@@ -13,6 +13,26 @@ const COMUNE = new Set('si sau este sunt pentru care din cu la in pe nu da ca ma
 const FEREASTRA = 120_000, TACERE = { scurt: 1400, lung: 2200, local: 1300 };
 const intre = (v, a, b) => Math.min(b, Math.max(a, v));
 
+/* ---------- Contextul unei corecturi ----------
+   „Business → Seedance” e bună când se vorbește despre clipuri generate, nu în „planul de business”. O corectură poate avea deci un context:
+   se aplică doar dacă în restul propoziției apare un cuvânt din el. Contextul e un domeniu cu nume (mai jos) sau o listă de cuvinte. */
+const DOMENII = {
+  video: 'video videoclip clip cadru cadre shot shoturi genera generez generat generare prompt model modelul imagine imagini poza poze animatie animat render randare randez film filmare filmat montaj secunde referinta referinte upscale lipsync storyboard scena scene personaj 480p 720p 1080p 4k AI seedance higgsfield dreamina kling veo wan hailuo sora runway midjourney firefly flux',
+};
+/** Cuvintele unui context, din domeniu, listă sau text cu virgule. Cele scrise cu literă mare („AI”) se caută exact așa; restul fără diacritice, și ca început de cuvânt. */
+export function termeniContext(context) {
+  const lista = (Array.isArray(context) ? context : String(context ?? '').split(/[,;]+/)).map((x) => String(x).trim()).filter(Boolean);
+  return [...new Set(lista.flatMap((x) => (Object.hasOwn(DOMENII, simplu(x)) ? DOMENII[simplu(x)].split(' ') : cuvinte(x))))].slice(0, 120);
+}
+const potrivit = (termen, brut) => (/\p{Lu}/u.test(termen) ? brut === termen : (() => { const t = simplu(termen), w = simplu(brut); return w === t || (t.length >= 4 && w.startsWith(t)) || (w.length >= 5 && t.startsWith(w)); })());
+/** E propoziția (fără cuvintele corecturii înseși) în contextul dat? */
+export function inContext(text, termeni, fara = []) {
+  const afara = new Set(fara.flatMap((x) => cuvinte(x)).map(simplu)), c = cuvinte(text).filter((w) => !afara.has(simplu(w)));
+  return termeni.some((t) => c.some((w) => potrivit(t, w)));
+}
+/** Cuvintele cu înțeles dintr-o propoziție, pentru contextul învățat din mers. */
+const sac = (text, fara = []) => { const afara = new Set(fara.flatMap((x) => cuvinte(x)).map(simplu)); return [...new Set(cuvinte(text).map(simplu).filter((w) => w.length >= 4 && !COMUNE.has(w) && !afara.has(w) && !/^\d+$/.test(w)))]; };
+
 /** Cuvintele schimbate între ce a înțeles recunoașterea și ce a scris omul imediat după: [{ gresit, corect }]. Gol dacă textele nu seamănă destul. */
 export function perechi(auzit, scris) {
   const a = cuvinte(auzit), b = cuvinte(scris), A = a.map(simplu), B = b.map(simplu), n = a.length, m = b.length;
@@ -57,7 +77,7 @@ export function creeazaVorbire({ fisier, personale = () => [], pornit = () => tr
   /** Toate corecturile: cele învățate sau scrise de mână, plus cele personale care nu au fost șterse. */
   function corectii() {
     const s = citeste(), are = new Set(s.corectii.map((c) => cheie(c.gresit))), sterse = new Set(s.sterse);
-    const p = (personale() ?? []).filter((c) => c?.gresit && c?.corect && !are.has(cheie(c.gresit)) && !sterse.has(cheie(c.gresit))).map((c) => ({ gresit: String(c.gresit), corect: String(c.corect), vazut: 0, respins: 0, sursa: 'personal' }));
+    const p = (personale() ?? []).filter((c) => c?.gresit && c?.corect && !are.has(cheie(c.gresit)) && !sterse.has(cheie(c.gresit))).map((c) => ({ gresit: String(c.gresit), corect: String(c.corect), vazut: 0, respins: 0, sursa: 'personal', ...(c.context ? { context: c.context } : {}) }));
     return [...s.corectii, ...p].map((c) => ({ ...c, sigura: sigura(c) }));
   }
 
@@ -69,16 +89,22 @@ export function creeazaVorbire({ fisier, personale = () => [], pornit = () => tr
     for (const c of corectii().filter((x) => x.sigura).sort((x, y) => y.gresit.length - x.gresit.length)) {
       const model = cuvinte(c.gresit).map((w) => [...w].map((l) => { const b = simplu(l); return /[a-z]/.test(b) ? `[${b}${b.toUpperCase()}${VARIANTE[b] ?? ''}]` : l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('')).join('[\\s-]+');
       if (!model) continue;
+      // Corectura cu context (dat de om sau învățat după ce a fost întoarsă o dată) se aplică doar când restul propoziției e despre același lucru.
+      const termeni = c.context ? termeniContext(c.context) : c.legat && c.cu?.length ? c.cu : null;
+      if (termeni && !inContext(text, termeni, [c.gresit, c.corect])) continue;
+      // Și invers: propozițiile în care omul a scris cuvântul înapoi arată unde corectura nu are ce căuta.
+      if (!termeni && c.nu?.length && inContext(text, c.nu, [c.gresit, c.corect])) continue;
       r = r.replace(new RegExp(`(?<![\\p{L}\\p{N}])${model}(?![\\p{L}\\p{N}])`, 'gu'), (gasit) => { if (gasit === c.corect) return gasit; schimbari.push({ din: gasit, in: c.corect }); return c.corect; });
     }
     return schimbari.length ? { text: r, original: text, schimbari } : { text, schimbari };
   }
 
-  function invata(gresit, corect, sursa = 'invatat') {
+  function invata(gresit, corect, sursa = 'invatat', propozitie = '') {
     const s = citeste(), k = cheie(gresit); let c = s.corectii.find((x) => cheie(x.gresit) === k);
     if (c && sursa === 'invatat' && simplu(c.corect) !== simplu(corect)) { if (c.sursa !== 'invatat') return c; c.respins = (c.respins ?? 0) + 1; if (c.respins > c.vazut) { c.corect = corect; c.vazut = 1; c.respins = 0; } return c; } // omul a scris altceva de data asta
     if (!c) { if (s.corectii.length >= 300) s.corectii.splice(s.corectii.findIndex((x) => x.sursa === 'invatat'), 1); s.corectii.push(c = { gresit, corect, vazut: 0, respins: 0, sursa }); }
     c.corect = corect; c.vazut++; c.la = new Date(acum()).toISOString(); if (sursa !== 'invatat') c.sursa = sursa;
+    if (propozitie) c.cu = [...new Set([...(c.cu ?? []), ...sac(propozitie, [gresit, corect])])].slice(-40);
     s.sterse = s.sterse.filter((x) => x !== k); return c;
   }
 
@@ -106,9 +132,14 @@ export function creeazaVorbire({ fisier, personale = () => [], pornit = () => tr
       let schimbat = false;
       // Scris imediat după un mesaj rostit și aproape la fel: diferențele sunt cuvintele pe care recunoașterea le-a greșit.
       if (ultima && t - ultima.la < FEREASTRA) {
-        for (const p of perechi(ultima.original, text)) { invata(p.gresit, p.corect); schimbat = true; }
+        for (const p of perechi(ultima.original, text)) { invata(p.gresit, p.corect, 'invatat', text); schimbat = true; }
         // Omul a scris înapoi cuvântul pe care i l-am „corectat”: corectura aceea era greșită.
-        for (const x of ultima.schimbari) if (new RegExp(`(?<![\\p{L}\\p{N}])${x.din.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu').test(text) && !text.includes(x.in)) { const c = s.corectii.find((y) => cheie(y.gresit) === cheie(x.din)); if (c) { c.respins = (c.respins ?? 0) + 1; schimbat = true; } }
+        for (const x of ultima.schimbari) if (new RegExp(`(?<![\\p{L}\\p{N}])${x.din.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu').test(text) && !text.includes(x.in)) { const c = s.corectii.find((y) => cheie(y.gresit) === cheie(x.din)) ?? pastreazaPersonala(x.din);
+          if (!c) continue; schimbat = true; c.nu = [...new Set([...(c.nu ?? []), ...sac(text, [c.gresit, c.corect])])].slice(-40);
+          // Întoarsă într-o propoziție despre altceva decât cele în care a fost învățată: corectura rămâne bună, dar doar în contextul ei.
+          if (!c.context && c.cu?.length && !inContext(text, c.cu, [c.gresit, c.corect])) c.legat = true;
+          else if (c.context) c.respins = c.respins ?? 0; // are deja context: o întoarcere în afara lui nu ar fi trebuit să se întâmple, iar una în context e o excepție
+          else c.respins = (c.respins ?? 0) + 1; }
         if (schimbat) ultima = null;
       }
       for (const n of nume(text.slice(0, 2000))) { const k = n; const e = s.cuvinte[k] ?? (s.cuvinte[k] = { n: 0 }); e.n++; e.la = t; schimbat = true; }
@@ -117,6 +148,9 @@ export function creeazaVorbire({ fisier, personale = () => [], pornit = () => tr
     }
     return { text, schimbari: [] };
   }
+
+  /** O corectură personală întoarsă de om trece în fișier, ca să-și poată ține socotelile; null dacă nu e una personală. */
+  function pastreazaPersonala(gresit) { const p = corectii().find((c) => c.sursa === 'personal' && cheie(c.gresit) === cheie(gresit)); if (!p) return null; const { sigura: _, ...c } = p; citeste().corectii.push(c); return c; }
 
   /** Cuvintele date recunoașterii, ca să le scrie corect: formele bune din corecturi și numele folosite de cel puțin trei ori. */
   function hotwords(max = 30) {
@@ -145,18 +179,19 @@ export function creeazaVorbire({ fisier, personale = () => [], pornit = () => tr
     scrie(); return pentruPagina();
   }
   /** O corectură scrisă de mână în Setări: sigură din prima. */
-  function adauga({ gresit, corect }) {
+  function adauga({ gresit, corect, context }) {
     gresit = String(gresit ?? '').replace(/\s+/g, ' ').trim().slice(0, 60); corect = String(corect ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
     if (cuvinte(gresit).length < 1 || cuvinte(corect).length < 1 || simplu(gresit).length < 3) throw new Error('Scrie cuvântul cum îl aude Jarvis (cel puțin 3 litere) și cum trebuie scris.');
     if (simplu(gresit) === simplu(corect) && gresit === corect) throw new Error('Cele două forme sunt la fel.');
     if (COMUNE.has(simplu(gresit))) throw new Error('Cuvântul acesta e prea obișnuit ca să fie înlocuit mereu.');
-    invata(gresit, corect, 'manual'); scrie(); return pentruPagina();
+    const c = invata(gresit, corect, 'manual'), ctx = termeniContext(String(context ?? '').slice(0, 200)).length ? String(context).replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+    if (ctx) c.context = ctx; else delete c.context; delete c.legat; delete c.nu; scrie(); return pentruPagina();
   }
 
   function pentruPagina() {
     const s = citeste();
     return { tip: 'vorbire', pornit: pornit(), mesaje: s.mesaje, reluari: s.reluari, la: s.la,
-      corectii: corectii().map(({ gresit, corect, vazut, sursa, sigura: ok }) => ({ gresit, corect, vazut, sursa, sigura: ok })),
+      corectii: corectii().map(({ gresit, corect, vazut, sursa, sigura: ok, context, legat, cu }) => ({ gresit, corect, vazut, sursa, sigura: ok, ...(context ? { context: Array.isArray(context) ? context.join(', ') : String(context) } : legat && cu?.length ? { context: cu.slice(-6).join(', '), invatat: true } : {}) })),
       cuvinte: Object.entries(s.cuvinte).sort((a, b) => b[1].n - a[1].n).slice(0, 40).map(([cuvant, e]) => ({ cuvant, n: e.n })),
       hotwords: hotwords(), tacere: tacere(), pauze: s.pauze.length, cuvintePeMinut: s.vorbit.ms >= 20_000 ? Math.round(s.vorbit.cuvinte / (s.vorbit.ms / 60_000)) : null };
   }

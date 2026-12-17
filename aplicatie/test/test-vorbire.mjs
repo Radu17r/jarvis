@@ -37,9 +37,12 @@ test('scrisul după prea mult timp nu învață nimic; corectura pe care omul o 
   spus('deschide proiectul figmar de ieri'); trece(121_000); scris('deschide proiectul Figma de ieri'); assert.deepEqual(v.corectii(), []);
   for (let i = 0; i < 2; i++) { spus('caută clipul cu business de ieri'); trece(3000); scris('caută clipul cu Lightroom de ieri'); trece(3000); }
   assert.equal(spus('planul de business pentru mâine').text, 'planul de Lightroom pentru mâine');
-  // Omul scrie înapoi cuvântul lui: corectura era greșită aici. După destule respingeri nu se mai aplică.
-  trece(2000); scris('planul de business pentru mâine'); assert.equal(v.corectii()[0].respins, 1); assert.equal(v.corectii()[0].sigura, false);
-  assert.equal(spus('planul de business pentru joi').text, 'planul de business pentru joi');
+  // Omul scrie înapoi cuvântul lui într-o propoziție despre altceva: corectura rămâne, dar doar unde a fost învățată.
+  trece(2000); scris('planul de business pentru mâine'); assert.equal(v.corectii()[0].respins, 0); assert.equal(v.corectii()[0].sigura, true);
+  assert.equal(spus('planul de business pentru joi').text, 'planul de business pentru joi'); assert.equal(spus('caută clipul cu business de azi').text, 'caută clipul cu Lightroom de azi');
+  // Întoarsă chiar în contextul ei, era greșită de-a binelea: își pierde încrederea și nu se mai aplică.
+  trece(2000); scris('caută clipul cu business de azi'); assert.equal(v.corectii()[0].respins, 1); assert.equal(v.corectii()[0].sigura, false);
+  assert.equal(spus('caută clipul cu business de luni').text, 'caută clipul cu business de luni');
 });
 test('corecturile proprietarului: sigure din prima, se pot șterge, iar cele scrise de mână la fel', async () => {
   const { v, spus, fisier } = noua({ personale: () => [{ gresit: 'Blendar', corect: 'Blender' }, { gresit: 'Figmar', corect: 'Figma' }, { gresit: '', corect: 'x' }] });
@@ -150,6 +153,38 @@ test('acordul în browserul telefonului: notificarea paginii, doar când pagina 
   sw.mesaj({ data: { tip: 'acord-raspuns', id: 'w1', da: true } }); await pauza(5); assert.deepEqual(date, [['w1', true]]); assert.equal(aratate.length, 0);
   ascuns = false; tel.aplica({ tip: 'acord', acord: { id: 'w2', titlu: 'T', detalii: '' } }); permis = 'default'; ascuns = true; tel.aplica({ tip: 'acord', acord: { id: 'w3', titlu: 'T', detalii: '' } }); await pauza(5); assert.equal(aratate.length, 0);
   tel.opreste();
+});
+
+test('corectura cu context: „Business → Seedance” doar când se vorbește despre video și generare, nu la orice „business”', async () => {
+  const { v, spus, scris, trece } = noua({ personale: () => [{ gresit: 'Business', corect: 'Seedance', context: 'video' }, { gresit: 'Hixel', corect: 'Higgsfield' }] });
+  // În context: clip, generare, modele, „AI” scris cu litere mari.
+  for (const [auzit, corect] of [['generează un clip de 5 secunde cu Business', 'generează un clip de 5 secunde cu Seedance'], ['fă promptul pentru business, cu lacul la apus', 'fă promptul pentru Seedance, cu lacul la apus'],
+    ['cât costă un video pe Business la 1080p', 'cât costă un video pe Seedance la 1080p'], ['compară business cu Veo', 'compară Seedance cu Veo'], ['ce model AI e mai bun, Business sau Kling', 'ce model AI e mai bun, Seedance sau Kling'], ['pune referința în business și generează', 'pune referința în Seedance și generează']])
+    assert.equal(spus(auzit).text, corect, auzit);
+  // În afara lui: cuvântul rămâne cum a fost spus.
+  for (const text of ['fă-mi un plan de business pentru studio', 'ai un business card pentru client?', 'zborul e la business class', 'Business-ul merge bine luna asta', 'trimite oferta de business la Ana', 'ai văzut mailul despre business?'])
+    assert.deepEqual(spus(text), { text, schimbari: [] }, text);
+  assert.equal(spus('deschide Hixel').text, 'deschide Higgsfield', 'o corectură fără context se aplică oriunde, ca înainte');
+  const p = v.pentruPagina().corectii.find((c) => c.gresit === 'Business'); assert.equal(p.context, 'video'); assert.equal(v.pentruPagina().corectii.find((c) => c.gresit === 'Hixel').context, undefined);
+  // Scrisă de mână în Setări, cu context din cuvinte proprii; contextul gol o lasă fără.
+  v.adauga({ gresit: 'lumen', corect: 'Lumion', context: 'randare, arhitectură' });
+  assert.equal(spus('pornește randarea în lumen').text, 'pornește randarea în Lumion'); assert.equal(spus('proiectul de arhitectura din lumen').text, 'proiectul de arhitectura din Lumion'); assert.equal(spus('becul are 800 de lumen').text, 'becul are 800 de lumen');
+  assert.equal(v.pentruPagina().corectii.find((c) => c.gresit === 'lumen').context, 'randare, arhitectură');
+  v.adauga({ gresit: 'lumen', corect: 'Lumion' }); assert.equal(spus('becul are 800 de lumen').text, 'becul are 800 de Lumion', 'fără context, se aplică peste tot');
+});
+test('contextul se învață singur: o corectură întoarsă într-o propoziție despre altceva rămâne doar unde a fost învățată', async () => {
+  const { v, spus, scris, trece, fisier } = noua();
+  for (const [a, b] of [['generează clipul cu lacul în business acum', 'generează clipul cu lacul în Seedance acum'], ['fă promptul pentru business cu pescarul', 'fă promptul pentru Seedance cu pescarul']]) { spus(a); trece(3000); scris(b); trece(3000); }
+  assert.equal(v.corectii()[0].sigura, true); assert.equal(spus('scrie planul de business pentru studio').text, 'scrie planul de Seedance pentru studio', 'până la prima întoarcere nu are de unde ști');
+  trece(3000); scris('scrie planul de business pentru studio'); trece(3000);
+  const c = JSON.parse(readFileSync(fisier, 'utf8')).corectii[0]; assert.equal(c.legat, true); assert.equal(c.respins, 0, 'întoarcerea în alt context nu îi scade încrederea'); assert.ok(c.cu.includes('clipul') && c.cu.includes('promptul'));
+  assert.equal(spus('trimite planul de business la contabil').text, 'trimite planul de business la contabil'); assert.equal(spus('ce business are clientul').text, 'ce business are clientul');
+  assert.equal(spus('mai generează un clip în business').text, 'mai generează un clip în Seedance'); assert.equal(spus('schimbă promptul din business').text, 'schimbă promptul din Seedance');
+  assert.equal(v.pentruPagina().corectii[0].invatat, true);
+  // O corectură personală veche, fără context: după ce omul scrie cuvântul înapoi, propozițiile de felul acela rămân neatinse.
+  const w = noua({ personale: () => [{ gresit: 'Business', corect: 'Seedance' }] });
+  assert.equal(w.spus('fă planul de business pentru studio').text, 'fă planul de Seedance pentru studio'); w.trece(3000); w.scris('fă planul de business pentru studio'); w.trece(3000);
+  assert.equal(w.spus('arată-mi planul de business').text, 'arată-mi planul de business'); assert.equal(w.spus('generează un clip cu Business').text, 'generează un clip cu Seedance');
 });
 
 let picate = 0;
