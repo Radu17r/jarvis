@@ -203,7 +203,7 @@ export function creeazaPC({ publica, executor, setari, deschide, laOprire = () =
     const l = curenta; if (!l || l.pc.pauza || l.semnal?.aborted) return;
     const ctl = new AbortController(), inceput = acum();
     const titlu = `Am pus pauză, fiindcă ${fel === 'tastatura' ? 'ai scris la tastatură' : 'ai mișcat mouse-ul'}. Continui?`;
-    l.pc.pauza = { ctl, raspuns: Promise.resolve(l.cereAcord('pc', { text: 'Lucrez pe calculatorul tău și m-am oprit ca să nu ne încurcăm. Spune „continuă” sau apasă Da când pot relua; Nu oprește lucrul.' }, { signal: l.semnal ? AbortSignal.any([l.semnal, ctl.signal]) : ctl.signal, intrebare: titlu }))
+    l.pc.pauza = { ctl, raspuns: Promise.resolve(l.cereAcord('pc', { text: 'Lucrez pe calculatorul tău și m-am oprit ca să nu ne încurcăm. Spune „continuă” sau apasă Da când pot relua; Nu oprește lucrul.' }, { signal: l.semnal ? AbortSignal.any([l.semnal, ctl.signal]) : ctl.signal, intrebare: titlu, voce: `Am pus pauză, fiindcă ${fel === 'tastatura' ? 'ai scris la tastatură' : 'ai mișcat mouse-ul'}. Spune „continuă” când pot relua.` }))
       .then((r) => r?.behavior === 'allow' || ctl.signal.reason === 'continua', () => false).finally(() => { l.pc.asteptat += acum() - inceput; }) };
     publica(l.id, { tip: 'pc-pauza', lucrare: l.id, fel });
     if (setari().overlay) ex('pilula', { text: PAUZA_PILULA });
