@@ -98,6 +98,8 @@ test('costuri: ajung la pagină pe calculator și pe telefon, iar panoul folose�
   assert.deepEqual(sursa('mici.css').match(/#[0-9a-f]{3,8}\b/gi) ?? [], [], 'nicio culoare scrisă direct');
   for (const f of ['mici.mjs', 'inel.mjs', 'mici.css', 'panou-costuri.mjs', 'sunete.mjs', 'texte-mici.mjs', 'setari-mici.mjs', 'nu-deranja.mjs']) { assert.ok(srv.includes(`'${f}'`), f + ' nu e servit'); assert.ok(sursa('sw.js').includes(`'${f}'`), f + ' lipsește din sw.js'); }
   const constr = readFileSync(join(AICI, '..', 'construire', 'construieste.mjs'), 'utf8'); for (const f of ['costuri.mjs', 'mici-server.mjs', 'setari-mici.mjs', 'liniste.mjs', 'nu-deranja.mjs', 'texte-mici.mjs']) assert.ok(constr.includes(`'${f}'`), f);
+  // Construirea pune manifestul înaintea foii stil.css: locul trebuie să fie unul singur în pagină, chiar dacă sunt două foi de stil.
+  const loc = constr.match(/schimba\('index\.html', '([^']+)'/)[1]; assert.equal(sursa('index.html').split(loc).length, 2, 'locul manifestului în index.html');
 });
 
 /* ---------- „Nu deranja” ---------- */

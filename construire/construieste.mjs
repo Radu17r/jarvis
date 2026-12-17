@@ -34,7 +34,7 @@ for (const f of ['api.php', '.htaccess']) cpSync(join(SURSA, 'releu', f), join(H
 const PAGINA = ['index.html', 'stil.css', 'app.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'router.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'telefon.mjs', 'android.mjs', 'graf.mjs', 'raport.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'mici.mjs', 'inel.mjs', 'mici.css', 'panou-costuri.mjs', 'sunete.mjs', 'texte-mici.mjs', 'setari-mici.mjs', 'nu-deranja.mjs', 'copie-ui.mjs', 'fisiere-chat.mjs', 'manifest.webmanifest', 'sw.js', 'icoane/icon-192.png', 'icoane/icon-512.png', 'icoane/maskable-512.png'];
 for (const f of PAGINA) cpSync(join(SURSA, 'web', f), join(HOSTING, f), { recursive: true });
 const schimba = (f, a, b) => { const t = readFileSync(join(HOSTING, f), 'utf8'); if (t.split(a).length !== 2) throw new Error(`Nu găsesc locul în ${f}`); writeFileSync(join(HOSTING, f), t.replace(a, b)); };
-schimba('index.html', '<link rel="stylesheet"', '<link rel="manifest" href="manifest.webmanifest">\n<link rel="stylesheet"');
+schimba('index.html', '<link rel="stylesheet" href="stil.css">', '<link rel="manifest" href="manifest.webmanifest">\n<link rel="stylesheet" href="stil.css">'); // pagina are două foi de stil (stil.css și mici.css): locul e prima
 const amprenta = createHash('sha256'); for (const f of PAGINA) amprenta.update(readFileSync(join(HOSTING, f)));
 schimba('sw.js', "'jarvis-v1'", `'jarvis-${amprenta.digest('hex').slice(0, 12)}'`); // altă amprentă = telefonul ia fișierele noi
 verifica(HOSTING);
