@@ -1,0 +1,70 @@
+/* Funcțiile mici: panoul de costuri, „nu deranja”, fișierele trase în chat, copia de siguranță. Doar culori din temă (stil.css), deci merg pe întunecat și pe luminos. */
+
+/* ---------- Butonul Costuri din panoul Model ---------- */
+#b-costuri { margin-top: 10px; }
+
+/* ---------- Panoul de costuri ---------- */
+.costuri { display: grid; gap: 4px; --accent: var(--jarvis); }
+.costuri h3 { margin-top: 26px !important; }
+.c-cifre { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 4px; }
+.c-cifra-mare { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--linie); border-radius: 12px; background: var(--cutie); min-width: 0; }
+.c-cifra-mare span { color: var(--stins); font-size: 13.5px; line-height: 1.3; }
+.c-cifra-mare b { font-size: 26px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.c-cifra-mare small { color: var(--stins); font-size: 13px; }
+.c-grafic { display: block; margin-top: 8px; overflow: visible; }
+.c-bara { fill: color-mix(in srgb, var(--accent) 50%, var(--adanc)); }
+.c-bara.varf { fill: var(--accent); }
+.c-axa { stroke: var(--linie); stroke-width: 1; }
+.c-eticheta { fill: var(--stins); font-size: 12px; font-family: var(--font); }
+#sertar .c-lista li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; }
+.c-nume { overflow-wrap: anywhere; }
+.c-cifra { color: var(--stins); font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
+.c-pista { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--adanc); overflow: hidden; }
+.c-pista i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+@media (max-width: 560px) {
+  .c-cifre { grid-template-columns: 1fr 1fr; }
+  .c-cifre .c-cifra-mare:last-child { grid-column: 1 / -1; }
+  .c-cifra-mare b { font-size: 22px; }
+}
+
+/* ---------- „Nu deranja” ---------- */
+#liniste { color: var(--jarvis); }
+#b-liniste { margin: 10px 0 0 8px; }
+#b-liniste[aria-pressed="true"] { color: var(--pe-plin); background: var(--plin); border-color: var(--plin); }
+.nd-ora { width: 7.5em; min-height: 40px; padding: 4px 8px; background: var(--fond); border: 1px solid var(--contur); border-radius: 8px; }
+/* Pe telefon semnul stă lângă nume și e scurt (o lună), ca să nu acopere meniul; sub „Offline”, dacă apar amândouă. */
+@media (max-width: 560px) {
+  #liniste { font-size: 0; padding: 2px 6px; }
+  #liniste::before { content: '☾'; font-size: 13px; line-height: 1; }
+  #retea:not([hidden]) ~ #liniste { top: 24px; }
+}
+
+/* ---------- Copia de siguranță ---------- */
+.copie-sir { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.copie-sir input:is([type="password"], [type="text"]) { flex: 1 1 220px; min-width: 0; min-height: 40px; padding: 6px 12px; background: var(--fond); border: 1px solid var(--contur); border-radius: 8px; }
+.copie-bifa { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; white-space: nowrap; }
+.copie-bifa input { width: 18px; height: 18px; accent-color: var(--jarvis); }
+.copie-rest { display: grid; gap: 10px; padding: 4px 0 12px; }
+.copie-mesaj { overflow-wrap: anywhere; }
+.copie-mesaj:empty { display: none; }
+.copie-inceput { display: grid; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--linie); }
+
+/* ---------- Fișierele trase în chat ---------- */
+#fisiere { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 8px; min-width: 0; }
+#fisiere[hidden] { display: none; }
+.fisier { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 36px; padding: 2px 4px 2px 14px; border: 1px solid var(--contur); border-radius: 18px; background: var(--cutie); font-size: 14px; }
+.fisier { min-width: 0; }
+.fisier b { flex: 0 1 auto; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.fisier small { color: var(--stins); font-size: 13px; white-space: nowrap; }
+.fisier.urc { border-style: dashed; }
+.fisier.rau { border-color: var(--alarma); }
+.fisier.rau small { color: var(--alarma); white-space: normal; }
+.fisier button { flex: none; width: 32px; height: 32px; border-radius: 50%; color: var(--stins); font-size: 18px; line-height: 1; }
+.fisier button:hover { color: var(--text); background: var(--adanc); }
+/* Cu agrafa sunt trei butoane lângă câmp: pe ecrane înguste câmpul cedează el locul, nu se lățește pagina. */
+#intrare { min-width: 0; }
+#b-fisier { color: var(--stins); }
+#b-fisier:hover { color: var(--text); background: var(--adanc); }
+body[data-vedere] #fisiere { display: none; }
+/* Cât ții un fișier deasupra paginii: un chenar și un rând care spune unde îl lași. */
+body[data-trag]::after { content: attr(data-trag-text); position: fixed; inset: 12px; z-index: 20; display: grid; place-items: center; border: 2px dashed var(--jarvis); border-radius: 18px; background: var(--voal); color: var(--text); font-size: 20px; pointer-events: none; }

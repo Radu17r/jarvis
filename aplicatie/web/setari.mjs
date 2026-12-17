@@ -2,6 +2,7 @@
 // Adresele și comenzile de pe calculator se pot schimba doar de pe calculator; pe telefon apar doar ca stare.
 import { t, limba } from './i18n.mjs';
 import { parteVoci, parteVorbire } from './setari-voce.mjs';
+import { PARTI_MICI } from './setari-mici.mjs';
 
 const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (v == null) continue; if (k.startsWith('aria-') || k === 'role' || k === 'for') e.setAttribute(k, v); else e[k] = v; } e.append(...copii.flat().filter((x) => x != null)); return e; };
 const GRUPURI = ['general', 'voce', 'model', 'acces', 'memorie', 'dispozitive', 'raport', 'notificari', 'confidentialitate', 'despre'];
@@ -40,6 +41,8 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
     return [rand(t('s.punte'), text, comutator(p.carlige || p.mcp, async (x) => { stare(t('s.punte.lucrez')); let mesaj = t('s.salvat'); try { await cere('/api/punte', { ce: 'legatura', date: { pornit: x } }); } catch (e) { mesaj = e.message; } await incarca(); stare(mesaj, mesaj !== t('s.salvat')); }, !p.areClaudeCode)),
       h('p', { className: 'nota', textContent: t('s.punte.nota') + (p.copie ? ' ' + t('s.punte.copie', p.copie) : '') })];
   };
+  // Piesele, date și rândurilor funcțiilor mici (setari-mici.mjs).
+  const u = { h, rand, alegere, comutator, lista, glisor, campText, buton, semn, doarPC, pePC, cere, pune: (x, alt) => pune(x, alt), stare: (m, g) => stare(m, g), date: () => d, deseneaza: () => deseneaza() };
 
   /* ---------- Grupurile ---------- */
   const PARTI = {
@@ -125,6 +128,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
         m.are ? rand(t('s.memorie.import'), m.import ? t('s.memorie.import.ultim', cand(m.import.la), m.import.conversatii) : t('s.memorie.import.nota'), comutator(s.memorie.importAuto, (x) => pune({ memorie: { importAuto: x } }), !pePC)) : null,
         m.are ? null : h('p', { className: 'nota', textContent: t('s.memorie.fara') }),
         ...(pePC && d.punte ? legaturaClaude(d.punte) : []),
+        ...PARTI_MICI.memorie(s, u),
       ];
     },
     dispozitive: () => {
@@ -157,6 +161,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
         if (x && globalThis.Notification && Notification.permission !== 'granted') { const r = await Notification.requestPermission().catch(() => 'denied'); if (r !== 'granted') { deseneaza(); return stare(t('s.notif.sistem.refuzat'), true); } }
         pune({ notificari: { sistem: x } });
       }, !globalThis.Notification)),
+      ...PARTI_MICI.notificari(s, u),
     ],
     confidentialitate: (s) => {
       const m = d.motor === 'chatgpt' ? 'OpenAI (ChatGPT)' : 'Anthropic (Claude)';

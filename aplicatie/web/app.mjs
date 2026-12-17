@@ -9,6 +9,7 @@ import { creeazaVoceLocala } from './voce-locala.mjs';
 import { creeazaVoceJarvis } from './voce-jarvis.mjs';
 import { creeazaPaznic, eOprire } from './intrerupere.mjs';
 import { creeazaAcorduriTelefon, notificariWeb } from './acorduri-telefon.mjs';
+import * as mici from './mici.mjs';
 const PC = ['127.0.0.1', 'localhost'].includes(location.hostname), tactil = matchMedia('(pointer: coarse)').matches;
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const h = (tag, className, text) => { const e = document.createElement(tag); if (className) e.className = className; if (text != null) e.textContent = text; return e; };
@@ -31,7 +32,7 @@ function aplicaAspectul() {
 sistemLuminos.addEventListener('change', aplicaAspectul);
 /** Limba s-a schimbat: textele fixe din pagină și cele care depind de stare se rescriu. */
 function aplicaTextele() {
-  puneLimba(S.limba); aplicaLimba(); pune(st); puneLiber(liber); camp.placeholder = MODURI()[mod]; puneZilele(); if (ultimaDecizie) arata(ultimaDecizie); if (stareJ) arataConturile(stareJ); puneRetea(); punctRaport(!$('#raport-punct').hidden); setari.redeseneaza();
+  puneLimba(S.limba); aplicaLimba(); pune(st); puneLiber(liber); camp.placeholder = MODURI()[mod]; puneZilele(); if (ultimaDecizie) arata(ultimaDecizie); if (stareJ) arataConturile(stareJ); puneRetea(); punctRaport(!$('#raport-punct').hidden); setari.redeseneaza(); mici.laLimba();
 }
 function aplicaSetari(nou) {
   const veche = S.limba; S = { ...S, ...nou }; try { localStorage.setItem('jarvis-aspect', JSON.stringify({ limba: S.limba, tema: S.tema, text: S.text })); } catch {}
@@ -207,7 +208,7 @@ function arataOcupat() {
 let acorduriTel = null; // cardurile de acord ca notificări, doar pe telefon
 let android = null; // legătura cu aplicația Jarvis pentru Android; rămâne null în orice browser obișnuit
 function aplica(e) {
-  graf.eveniment(e); raport.eveniment(e); setari.eveniment(e); acorduriTel?.aplica(e);
+  graf.eveniment(e); raport.eveniment(e); setari.eveniment(e); acorduriTel?.aplica(e); mici.eveniment(e);
   if (e.tip === 'setari') return aplicaSetari(e.setari);
   if (e.tip === 'retea') { if (stareJ) stareJ.online = e.online; puneRetea(); arataStarea(); if (e.online) recCazut = false; return; }
   if (android?.aplica(e)) return; // un pas cerut de Jarvis pe acest telefon: îl execută aplicația
@@ -232,7 +233,7 @@ function aplica(e) {
     const text = e.raspuns ?? e.mesaj; incheie(t, text, e.tip === 'eroare', t.decizie && { ...t.decizie, cost: e.cost }); jos(); arataOcupat(); arataStarea(); mele.delete(e.id);
     if (a && a === tura) spune(text, a);
     // Fereastra e ascunsă: o notificare Windows spune că a terminat, dacă a fost cerută din Setări.
-    if (a && document.hidden && S.notificari?.sistem && globalThis.Notification?.permission === 'granted') { try { new Notification('Jarvis', { body: text.slice(0, 160), tag: 'jarvis-' + e.id }); } catch {} }
+    if (a && document.hidden && S.notificari?.sistem && mici.poateNotifica() && globalThis.Notification?.permission === 'granted') { try { new Notification('Jarvis', { body: text.slice(0, 160), tag: 'jarvis-' + e.id }); } catch {} }
   }
 }
 const pentruVoce = (t) => t.split(/\n\s*\n/)[0].replace(/```[\s\S]*?```/g, '').replace(/https?:\/\/\S+/g, 'link').replace(/[*_#`|>]/g, '').slice(0, 700);
@@ -289,15 +290,16 @@ let deContinuat = null; const netrimise = new Map(); // text → id: aceeași ce
 function continua(c) { deContinuat = c; $('#continua').hidden = !c; $('#continua span').textContent = c ? T('continua', c.titlu) : ''; if (c) camp.focus(); }
 $('#continua button').onclick = () => continua(null);
 async function trimite(text, rostit = null) {
-  text = text.trim(); if (!text) return;
+  text = text.trim(); if (!mici.poateTrimite(text)) return;
   if (ocupat() && /^(stop|opreste|opreste-te|gata opreste)$/.test(curata(text))) { leg.opreste().catch(() => {}); return; }
+  const fisiere = mici.iaFisiere(); // fișierele trase în chat pleacă odată cu cererea
   const id = netrimise.get(text) ?? crypto.randomUUID(), a = ++tura, conversatie = deContinuat;
   taci(); opresteAscultarea(); continua(null); turele.get(id)?.el.remove(); mele.set(id, a);
-  const t = turaNoua(id, { text, la: new Date().toISOString() }); t.netrimisa = true; incepe(t); puneZilele(); jos(true); pune('gandesc'); arataOcupat();
-  try { await leg.trimite({ id, text, autonom: liber, ...(conversatie ? { conversatie: conversatie.id } : {}), ...(rostit ? { voce: rostit } : {}) }); t.netrimisa = false; netrimise.delete(text); }
+  const t = turaNoua(id, { text: [text, ...fisiere.map((f) => `[${f.nume}]`)].filter(Boolean).join('\n'), la: new Date().toISOString() }); t.netrimisa = true; incepe(t); puneZilele(); jos(true); pune('gandesc'); arataOcupat();
+  try { await leg.trimite({ id, text, autonom: liber, ...(conversatie ? { conversatie: conversatie.id } : {}), ...(rostit ? { voce: rostit } : {}), ...(fisiere.length ? { fisiere: fisiere.map((f) => f.id) } : {}) }); t.netrimisa = false; netrimise.delete(text); }
   catch (e) {
     if (turele.get(id) !== t || !t.netrimisa) return; // cererea a ajuns totuși: evenimentele ei au venit deja
-    netrimise.set(text, id); incheie(t, e.message, true); arataOcupat(); if (conversatie) continua(conversatie); if (!camp.value) puneText(text);
+    netrimise.set(text, id); incheie(t, e.message, true); arataOcupat(); if (conversatie) continua(conversatie); mici.inapoiFisiere(fisiere); if (!camp.value) puneText(text);
     if (a === tura && mod === 'conversatie') spune(e.message, a);
   }
 }
@@ -305,7 +307,7 @@ $('#opreste').onclick = () => leg.opreste().catch((x) => anunta(PC ? OPRIT() : x
 
 /* ---------- Câmpul de scris ---------- */
 const camp = $('#camp');
-function potriveste() { camp.style.height = '46px'; camp.style.height = camp.scrollHeight + 'px'; $('#trimite').disabled = !camp.value.trim(); jos(); }
+function potriveste() { camp.style.height = '46px'; camp.style.height = camp.scrollHeight + 'px'; $('#trimite').disabled = !mici.poateTrimite(camp.value); jos(); }
 function puneText(t) { camp.value = t; potriveste(); camp.scrollTop = camp.scrollHeight; }
 camp.addEventListener('input', potriveste); addEventListener('resize', potriveste);
 // Pe calculator Enter trimite, iar Shift+Enter face rând nou. Pe telefon Enter face rând nou și se trimite din buton.
@@ -348,6 +350,7 @@ function trimiteRostit(text) {
 }
 function taci() { speechSynthesis.cancel(); vl?.taci(); vj.taci(); paznic.opreste(); }
 function vorbeste(text, a) {
+  if (!mici.poateVorbi()) return pauza(300); // „nu deranja”: răspunsul rămâne scris
   if (vocea !== '' && areVoceJarvis()) return vj.spune(text, { laStart: () => { if (a === tura) { pune('vorbesc'); pazeste(); } } }).then(() => { if (!vj.vorbeste) paznic.opreste(); }, (e) => { paznic.opreste(); return a === tura && e.rest ? vorbesteVechi(e.rest, a) : undefined; });
   return vorbesteVechi(text, a);
 }
@@ -409,7 +412,7 @@ function laTrezire() {
   if (mod !== 'conversatie') return;
   // Cât vorbește, propria voce nu îl trezește. Cu „întrerupere” pornită din Setări, chemarea îl oprește din vorbit și te ascultă.
   if (st === 'vorbesc') { if (!S.voce.intrerupere) return; if (paznic.activ) return void paznic.trezire(); tura++; taci(); intreruptLa = Date.now(); } // paznicul hotărăște dacă era vocea ta sau ecoul lui
-  trezitLa = Date.now(); treazPana = trezitLa + 12000; scena.puls = 1; camp.placeholder = T('asculta.da');
+  mici.trezit(); trezitLa = Date.now(); treazPana = trezitLa + 12000; scena.puls = 1; camp.placeholder = T('asculta.da');
   if (!rec) asculta();
 }
 
@@ -503,7 +506,7 @@ $('#mic').onclick = () => {
   if (mod === 'scris') alegeMod(PC ? 'dictare' : 'conversatie');
   asculta();
 };
-$('#intrare').onsubmit = (e) => { e.preventDefault(); const t = camp.value; if (!t.trim()) return; puneText(''); baza = ''; trimite(t); };
+$('#intrare').onsubmit = (e) => { e.preventDefault(); const t = camp.value; if (!mici.poateTrimite(t)) return; puneText(''); baza = ''; trimite(t); };
 
 /* ---------- Tasta de vorbit (din Setări): ții apăsat, vorbești, dai drumul și cererea pleacă ---------- */
 let tinTasta = false;
@@ -566,4 +569,5 @@ if (PC) {
     if (android) { android.laConectare(); setInterval(() => android.laConectare(), 4 * 60_000); } // calculatorul socotește telefonul conectat 10 minute de la ultimul semn
   }
 }
+mici.porneste({ scena, setari: () => S, pePC: PC, leg: () => leg, local, laFisiere: () => potriveste(), redeseneaza: () => setari.redeseneaza(), puneSetari: (x) => leg.setari(x).then((r) => aplicaSetari(r.setari), (e) => anunta(e.message)) });
 traieste();

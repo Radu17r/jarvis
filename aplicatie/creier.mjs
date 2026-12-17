@@ -8,6 +8,7 @@ import { agent, agenti, agentiActivi, promptAgent } from './agenti.mjs';
 import { ultimele } from './istoric.mjs';
 import { cont, conectat, exe, incarca, instalat, mediuCurat } from './motoare.mjs';
 import { alegeMotor, aplicaPlata, areNevoieDeNet, cerePlata, clasificaEroare, laPlanPlin } from './alegeri.mjs';
+import { atasamente } from './fisiere.mjs';
 import { discuta, stareLocal } from './local.mjs';
 import { proiecte } from './proiecte.mjs';
 import { unelteRaport } from './raport.mjs';
@@ -179,7 +180,7 @@ async function judeca(query, text, d, env) {
 
 // Conectorii din contul Claude se leagă după pornire. Cererea pleacă abia când cel necesar e gata, altfel agentul crede că nu are acces.
 async function* candEGata(nume, text, legatura, terminat) {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; nume && i < 40; i++) { // fără `nume` nu e nimic de așteptat: pleacă direct (cererea cu atașamente)
     await new Promise((r) => setTimeout(r, 250)); // întâi pauza: SDK-ul pornește generatorul înainte ca legatura.q să existe
     const g = (await legatura.q.mcpServerStatus().catch(() => [])).find((x) => x.name.toLowerCase().includes(nume));
     if (g && g.status !== 'pending') break;
@@ -190,7 +191,9 @@ async function* candEGata(nume, text, legatura, terminat) {
 
 async function cuClaude(query, text, d, p, env, { autonom, emite, cereAcord, opreste, testMediu, conversatie, lucrare }) {
   let final = '', cost = 0, eroare = null, limita = null, cautari = 0, gata; const terminat = new Promise((r) => (gata = r)), legatura = {}, a = agent(d.agent), cerere = cuContext(text, { conversatie, cunostinte: a && !a.prompt ? stiut().trim() : '' }), asteapta = agent(d.agent)?.asteaptaConector;
-  legatura.q = query({ prompt: asteapta && !testMediu ? candEGata(asteapta, cerere, legatura, terminat) : cerere, options: optiuniClaude(d, { autonom, env, cereAcord, opreste, portofel: p, lucrare, emite }) });
+  // Pozele și PDF-urile mici trase în chat merg ca atașamente; atunci cererea pleacă pe calea cu mesaje, ca și cea care așteaptă un conector.
+  const atasate = atasamente(lucrare), cuNume = asteapta && !testMediu ? asteapta : null;
+  legatura.q = query({ prompt: cuNume || atasate.length ? candEGata(cuNume, atasate.length ? [{ type: 'text', text: cerere }, ...atasate] : cerere, legatura, terminat) : cerere, options: optiuniClaude(d, { autonom, env, cereAcord, opreste, portofel: p, lucrare, emite }) });
   try { for await (const m of legatura.q) {
     if (m.type === 'result') gata();
     if (m.type === 'stream_event' && !m.parent_tool_use_id && m.event.type === 'content_block_delta' && m.event.delta.type === 'text_delta') emite({ tip: 'text', bucata: m.event.delta.text });

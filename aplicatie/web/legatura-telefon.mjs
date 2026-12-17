@@ -186,7 +186,7 @@ export function creeazaLegatura({ laStare } = {}) {
     async sesiune() { return cerut(await scurt({ tip: 'sesiune' }, 'sesiune')); },
     /** Dă loturi de evenimente cât ține o tură (~1 minut). Apelantul o reia de unde a rămas. */
     async *urmareste({ epoca, n }) { for await (const e of asculta({ tip: 'urmareste', epoca, de: n })) { if (e.tip === 'eroare') throw new Error(e.mesaj); if (e.tip === 'lot') yield e; } },
-    async trimite({ id, text, autonom, conversatie, voce }) { return cerut(await scurt({ tip: 'trimite', id, text, ...(autonom === undefined ? {} : { autonom }), ...(conversatie ? { conversatie } : {}), ...(voce ? { voce } : {}) }, 'primit')); },
+    async trimite({ id, text, autonom, conversatie, voce, fisiere }) { return cerut(await scurt({ tip: 'trimite', id, text, ...(autonom === undefined ? {} : { autonom }), ...(conversatie ? { conversatie } : {}), ...(voce ? { voce } : {}), ...(fisiere?.length ? { fisiere } : {}) }, 'primit')); },
     async istoric(inainte) { return cerut(await scurt({ tip: 'istoric', inainte }, 'istoric')).lista; },
     async autonom(v) { await scurt({ tip: 'autonom', v }); },
     // Setările: fără argument le citește; cu `pune` schimbă ce are voie telefonul să schimbe.
@@ -213,6 +213,8 @@ export function creeazaLegatura({ laStare } = {}) {
     async telefonRezultat(id, date) { return cerut(await scurt({ tip: 'telefon-rezultat', id, date }, 'primit')); },
     async telefonRaport({ id, parte, din, date }) { return cerut(await scurt({ tip: 'telefon-raport', id, parte, din, date }, 'primit')); },
     async telefonStare(info) { return cerut(await scurt({ tip: 'telefon-stare', info }, 'primit')); },
+    // Funcțiile mici: panoul de costuri, bucățile unui fișier tras în chat.
+    async mici(tip, date) { return cerut(await scurt({ tip, ...(date ?? {}) }, tip)); }, // răspunsul are același `tip` ca cererea
     mesaj({ text, autonom }) { return asculta({ tip: 'mesaj', text: String(text ?? ''), autonom: autonom === true }); },
     async acord(id, da) { await scurt({ tip: 'acord', id, da: da === true }); },
     async opreste() { await scurt({ tip: 'stop' }); },

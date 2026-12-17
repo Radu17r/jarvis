@@ -60,6 +60,9 @@ export function dinInterfata(o) {
   return salveaza(n);
 }
 
+/** Configurarea a fost scrisă pe disc de altcineva (restaurarea dintr-o copie de siguranță): se citește din nou. */
+export const reciteste = () => { curent = null; return config(); };
+
 /** Setările din meniul Setări, deja verificate de setari.mjs. */
 export const scrieSetari = (s) => salveaza({ setari: s }).setari;
 
@@ -82,6 +85,11 @@ export async function puneCheia(m, valoare) {
   const r = await fetch(m === 'claude' ? 'https://api.anthropic.com/v1/models' : 'https://api.openai.com/v1/models', { signal: AbortSignal.timeout(15000),
     headers: m === 'claude' ? { 'x-api-key': valoare, 'anthropic-version': '2023-06-01' } : { authorization: 'Bearer ' + valoare } }).catch(() => { throw new Error('Nu pot verifica cheia acum. Verifică internetul și încearcă din nou.'); });
   if (r.status === 401) throw new Error('Cheia nu e bună sau a fost ștearsă. Creează alta și lipește-o aici.');
+  await scrieCheia(m, valoare);
+}
+/** Păstrează cheia criptată pentru acest utilizator, fără s-o mai verifice la furnizor (așa o pune la loc restaurarea dintr-o copie de siguranță). */
+export async function scrieCheia(m, valoare) {
+  if (!CHEI[m]) throw new Error('Motor necunoscut.');
   await ps(`$k = [Console]::In.ReadToEnd().Trim(); ConvertTo-SecureString $k -AsPlainText -Force | ConvertFrom-SecureString | Set-Content -LiteralPath '${cale(m).replace(/'/g, "''")}'`, valoare);
   citite[m] = valoare;
 }

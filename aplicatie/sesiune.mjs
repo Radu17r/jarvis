@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { PRIVAT, config, dinInterfata } from './config.mjs';
 import { ruleaza } from './creier.mjs';
 import { comutaAgent } from './graf.mjs';
+import { leagaFisiere } from './fisiere.mjs';
 import { adauga, ultimele } from './istoric.mjs';
 import { aplica, daAcord, descriereActiune } from './raport.mjs';
 import { puneSetari } from './setari.mjs';
@@ -55,7 +56,8 @@ export async function urmareste({ epoca: e, de }, emite, { semnal, durata = Infi
 
 /* ---------- Lucrările ---------- */
 /** Pornește o cerere și întoarce imediat id-ul ei. Aceeași cerere trimisă de două ori (rețea proastă) pornește o singură dată. */
-export function trimite({ id, text, autonom, conversatie, voce }, deLa) {
+export function trimite({ id, text, autonom, conversatie, voce, fisiere }, deLa) {
+  if (fisiere != null) { if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id)) id = randomUUID(); text = leagaFisiere(id, text, fisiere); } // fișierele trase în chat: calea și datele lor intră în cerere
   if (typeof text !== 'string' || !text.trim() || text.length > 100_000) throw new Error('Nu am primit niciun text.');
   if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id)) id = randomUUID();
   if (lucrari.has(id) || terminate.has(id)) return { tip: 'primit', id };
@@ -114,7 +116,7 @@ async function executa(l, { autonom, conversatie, lucru }) {
   const cereAcord = (unealta, intrare, o) => new Promise((raspunde) => {
     // Curățarea cerută de model prin unealtă: cardul arată ce scrie în raport, nu ce a scris modelul.
     let dinRaport = null; if (unealta === 'mcp__jarvis__aplica_curatare') { try { dinRaport = descriereActiune(intrare?.raport, intrare?.id); } catch {} }
-    const q = { id: randomUUID(), titlu: dinRaport?.titlu ?? titluAcord(unealta, o), detalii: dinRaport?.detalii ?? detaliiAcord(intrare), ...(o.voce ? { voce: String(o.voce).slice(0, 200) } : {}) };
+    const q = { id: randomUUID(), titlu: dinRaport?.titlu ?? titluAcord(unealta, o), detalii: dinRaport?.detalii ?? detaliiAcord(intrare), ...(o.voce ? { voce: String(o.voce).slice(0, 200) } : {}), ...(o.urgent ? { urgent: true } : {}) }; // urgent: trece și de „nu deranja”
     const inchide = (da, motiv) => { if (!acorduri.delete(q.id)) return; clearTimeout(ceas); if (da && dinRaport) { try { daAcord(intrare?.raport, intrare?.id); } catch { da = false; motiv = 'Propunerea nu mai există în raport.'; } } l.intrebari = l.intrebari.filter((x) => x !== q); publica(id, { tip: 'acord-inchis', acord: q.id }); raspunde(da ? { behavior: 'allow', updatedInput: intrare } : { behavior: 'deny', message: motiv }); };
     const ceas = setTimeout(() => inchide(false, 'Utilizatorul nu a răspuns în 10 minute.'), 600_000);
     acorduri.set(q.id, (da) => inchide(da, 'Utilizatorul a spus nu. Nu încerca pe altă cale.'));

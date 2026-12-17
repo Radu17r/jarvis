@@ -16,6 +16,11 @@ Asistent personal pentru Windows, cu voce, scris și telefon. Vorbești cu un si
 - Când abonamentul Claude e plin, trece singur pe creditul API și spune până când; îi poți spune și cu vorba din ce să plătească („folosește creditul”, „treci pe abonament”). Sub fiecare răspuns vezi modelul, portofelul și costul.
 - Caută pe internet când are nevoie, și în conversația obișnuită.
 - Setări pe toate ecranele: limba (română, engleză), tema (întunecat, luminos), vocea, unde rulează (Automat, Internet, Local), din ce se plătește (Automat, Credit API, Abonament), aplicații blocate, memorie, notificări.
+- Inelul sferei arată starea (ascultă, gândește, vorbește, așteaptă acordul, eroare, fără internet), cu sunete scurte la trezire, la final, la acord și la eroare.
+- Panou de costuri: pe zi, pe agent, pe model, pe portofel și pe proiect, cu estimarea lunii.
+- „Nu deranja”: pornit de mână, după un program zilnic sau cât ține o filmare din calendar (adresa iCal sau un fișier .ics); fără sunete, notificări și voce, în afară de acordurile urgente.
+- Copie de siguranță: memoria, setările, istoricul și proiectele într-un zip criptat cu parola ta (AES-256, se deschide și cu 7-Zip); copie automată săptămânală într-un folder ales; restaurare pe alt calculator din primul pas al configurării. Cheile API intră doar dacă bifezi.
+- Fișiere în chat: tragi un clip, o poză, un PDF sau orice fișier peste pagină (ori îl lipești, ori îl alegi cu agrafa). Jarvis primește calea și datele lui; pozele și PDF-urile mici le vede direct. De pe telefon ajung criptat pe calculator, cel mult 8 MB fiecare.
 
 ## Instalare rapidă (din sursă)
 

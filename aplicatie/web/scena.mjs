@@ -2,7 +2,8 @@
 const $ = (s) => document.querySelector(s), cv = $('#scena'), loc = $('#loc'), c = cv.getContext('2d'), linistit = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let W, H, N, R = 0, CX = 0, CY = 0, tinta = [0, 0, 0];
 /** Ce urmează sfera: starea, puterea microfonului și pulsul vocii. */
-export const scena = { st: 'repaus', mic: 0, puls: 0, loc: null, luminos: false }; // `loc`: alt element după care se așază sfera (mijlocul paginii Agenți)
+// `inel`: o stare care trece peste cea de bază, pusă de inel.mjs: 'acord' (așteaptă acordul), 'eroare' (câteva secunde), 'offline' sau ''.
+export const scena = { st: 'repaus', mic: 0, puls: 0, loc: null, luminos: false, inel: '' }; // `loc`: alt element după care se așază sfera (mijlocul paginii Agenți)
 const P = [];
 // Locul sferei îl dă pagina (#loc): raza se ia după el, cu tot cu inele, deci nu mai ajunge peste panouri sau peste text.
 function asaza() {
@@ -17,19 +18,35 @@ function masoara() {
 }
 addEventListener('resize', masoara); masoara(); setInterval(() => (cv.clientWidth && (cv.clientWidth !== W || cv.clientHeight !== H) ? masoara() : asaza()), 250); // și când pânza își schimbă mărimea fără ca fereastra să anunțe
 
-const AUR = [255, 184, 103], ICE = [134, 220, 255], ALB = [255, 236, 214];
-const TINTE = { repaus: [AUR, .16, .05, .72], ascult: [ICE, .25, .12, .75], gandesc: [ALB, 1.5, .1, .85], vorbesc: [AUR, .4, .16, 1] };
+const AUR = [255, 184, 103], ICE = [134, 220, 255], ALB = [255, 236, 214], CHIHLIMBAR = [255, 150, 48], CORAL = [255, 122, 102], CENUSA = [176, 150, 120];
+// Fiecare stare: culoarea, viteza de rotire, cât se deformează sfera, cât de aprinsă e. Toate rămân în familia portocalie, în afară de „te ascult” (albastrul tău).
+const TINTE = { repaus: [AUR, .16, .05, .72], ascult: [ICE, .25, .12, .75], gandesc: [ALB, 1.5, .1, .85], vorbesc: [AUR, .4, .16, 1], acord: [CHIHLIMBAR, .1, .06, .95], eroare: [CORAL, 0, .03, .8], offline: [CENUSA, .05, .02, .42] };
 // Pe fond deschis lumina adunată nu se vede: aceleași culori, mai închise, desenate ca cerneala.
-const CERNEALA = new Map([[AUR, [214, 118, 10]], [ICE, [11, 110, 160]], [ALB, [150, 84, 12]]]);
+const CERNEALA = new Map([[AUR, [214, 118, 10]], [ICE, [11, 110, 160]], [ALB, [150, 84, 12]], [CHIHLIMBAR, [200, 96, 0]], [CORAL, [179, 48, 29]], [CENUSA, [110, 96, 80]]]);
 let cul = [...AUR], viteza = .16, amp = .05, lum = .5, unghi = 0, ultim = performance.now(), undaVal = 0;
 const raza = new Float32Array(96);
 
 function inel(r, a0, a1, gros, al) { c.beginPath(); c.arc(CX, CY, r, a0, a1); c.lineWidth = gros; c.strokeStyle = `rgba(${cul.map(Math.round)},${al})`; c.stroke(); }
 
+// Inelele din jurul sferei spun starea dintr-o privire: cum se mișcă, nu doar ce culoare au. Cu „mișcare redusă” din sistem rămân nemișcate.
+function inele(st, t) {
+  const a = unghi * 1.3, b = -unghi * .9, tare = .25 + lum * .45;
+  if (st === 'acord') { // un cerc întreg care respiră încet și patru semne: așteaptă un răspuns de la tine
+    inel(R * 1.62, 0, Math.PI * 2, 2.5, linistit ? .75 : .3 + .45 * (.5 + .5 * Math.sin(t * 4.4)));
+    for (let i = 0; i < 4; i++) { const u = i * Math.PI / 2 - Math.PI / 4; inel(R * 1.78, u - .07, u + .07, 3, .85); }
+    return inel(R * 1.72, b, b + 2.7, 1, .3);
+  }
+  if (st === 'eroare') { for (let i = 0; i < 4; i++) inel(R * 1.62, i * Math.PI / 2 + .35, i * Math.PI / 2 + 1.05, 2.5, .8); return; } // bucăți oprite pe loc
+  if (st === 'offline') { c.setLineDash([3, 8]); inel(R * 1.62, a, a + Math.PI * 2, 1.5, .45); c.setLineDash([]); return inel(R * 1.72, b, b + 2.7, 1, .18); } // linie întreruptă, aproape stinsă
+  inel(R * 1.62, a, a + 1.9, 2.5, tare); inel(R * 1.62, a + 3.2, a + 4.1, 2.5, tare);
+  inel(R * 1.72, b, b + 2.7, 1, .4); inel(R * 1.72, b + 3.5, b + 5.6, 1, .25);
+  if (st === 'gandesc' && !linistit) for (let i = 0; i < 8; i++) { const u = t * 3.1 - i * .07; inel(R * 1.62, u - .07, u, 3, .9 * (1 - i / 8)); } // o cometă care aleargă pe inel
+}
+
 function cadru(acum) {
   if (scena.loc) asaza(); // pe pagina Agenți mijlocul se mută odată cu graful
   const rar = acum - ultim > 400, dt = Math.min((acum - ultim) / 1000, .05); ultim = acum; // `rar`: fereastra e în fundal și primește cadre rar
-  const st = scena.st, [tc0, tv, ta, tl] = TINTE[st], zi = scena.luminos, tc = zi ? CERNEALA.get(tc0) : tc0, k = 1 - Math.exp(-dt * 5), t = acum / 1000;
+  const st = TINTE[scena.inel] ? scena.inel : scena.st, [tc0, tv, ta, tl] = TINTE[st] ?? TINTE.repaus, zi = scena.luminos, tc = zi ? CERNEALA.get(tc0) : tc0, k = 1 - Math.exp(-dt * 5), t = acum / 1000;
   if (rar) [CX, CY, R] = tinta; else { CX += (tinta[0] - CX) * k; CY += (tinta[1] - CY) * k; R += (tinta[2] - R) * k; }
   for (let i = 0; i < 3; i++) cul[i] += (tc[i] - cul[i]) * k;
   scena.puls *= Math.exp(-dt * 6);
@@ -73,8 +90,7 @@ function cadru(acum) {
     c.beginPath(); c.moveTo(CX + Math.cos(a) * r0, CY + Math.sin(a) * r0); c.lineTo(CX + Math.cos(a) * r1, CY + Math.sin(a) * r1);
     c.lineWidth = 1.6; c.strokeStyle = `rgba(${rgb},${Math.min(1, (.25 + lum * .4) * tare)})`; c.stroke();
   }
-  inel(R * 1.62, unghi * 1.3, unghi * 1.3 + 1.9, 2.5, .25 + lum * .45); inel(R * 1.62, unghi * 1.3 + 3.2, unghi * 1.3 + 4.1, 2.5, .25 + lum * .45);
-  inel(R * 1.72, -unghi * .9, -unghi * .9 + 2.7, 1, .4); inel(R * 1.72, -unghi * .9 + 3.5, -unghi * .9 + 5.6, 1, .25);
+  inele(st, t);
 
   // Firul către agentul care lucrează.
   const li = $('#agenti li.activ span');
