@@ -1,4 +1,5 @@
 // Rândurile funcțiilor mici din ecranul Setări. setari.mjs le cheamă cu piesele lui (rand, comutator, glisor…), ca totul să arate la fel.
+import { randuriCopie } from './copie-ui.mjs';
 import { t } from './i18n.mjs';
 import { ndSetari } from './mici.mjs';
 import { suna } from './sunete.mjs';
@@ -7,6 +8,8 @@ import './texte-mici.mjs';
 const IMPLICIT_SUNETE = { pornit: true, volum: 0.5 }, IMPLICIT_ND = { manual: false, program: false, de: '22:00', pana: '07:00', calendar: true };
 
 export const PARTI_MICI = {
+  /** Sub memorie: copia de siguranță. */
+  memorie: (s, u) => randuriCopie(u),
   /** Sub notificările existente: sunetele. */
   notificari: (s, u) => {
     const sn = { ...IMPLICIT_SUNETE, ...(s.sunete ?? {}) };

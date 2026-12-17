@@ -145,5 +145,58 @@ test('nu deranja în pagină: tace sunetele, notificările și vocea; acordul ur
   assert.match(readFileSync(join(AICI, 'sesiune.mjs'), 'utf8'), /\.\.\.\(o\.urgent \? \{ urgent: true \} : \{\}\)/);
 });
 
+/* ---------- Copia de siguranță ---------- */
+const K = await import('../copie.mjs'), { reciteste, config } = await import('../config.mjs');
+test('copia: zipul e criptat cu AES-256, se deschide doar cu parola și observă orice modificare', async () => {
+  const { randomBytes } = await import('node:crypto');
+  const intrari = [{ nume: 'memorie.md', date: Buffer.from('- preferă cafeaua fără zahăr\n'.repeat(50)) }, { nume: 'gol.txt', date: Buffer.alloc(0) }, { nume: 'raport/zi/a.bin', date: randomBytes(300_000) }];
+  const zip = K.faZip(intrari, 'parola-mea-lungă'); assert.equal(zip.readUInt32LE(0), 0x04034b50); assert.ok(!zip.includes('cafeaua'), 'conținutul nu e la vedere');
+  const inapoi = K.citesteZip(zip, 'parola-mea-lungă'); assert.deepEqual(inapoi.map((x) => x.nume), intrari.map((x) => x.nume)); for (const [i, x] of inapoi.entries()) assert.ok(x.date.equals(intrari[i].date), x.nume);
+  assert.throws(() => K.citesteZip(zip, 'alta-parolă'), /Parola nu e bună/);
+  const stricat = Buffer.from(zip); stricat[60] ^= 1; assert.throws(() => K.citesteZip(stricat, 'parola-mea-lungă'), /Parola nu e bună|stricată/);
+  assert.throws(() => K.citesteZip(Buffer.from('nu sunt zip'), 'x'), /nu e o copie/);
+  // Dacă 7-Zip e pe calculator, verifică și el: copia făcută de om trebuie să se deschidă și fără Jarvis. (Cu diacritice în parolă, 7-Zip o scrie altfel decât UTF-8; Jarvis o deschide oricum.)
+  const { existsSync, writeFileSync } = await import('node:fs'), sapte = 'C:\\Program Files\\7-Zip\\7z.exe';
+  if (existsSync(sapte)) { const f = join(D, 'proba.zip'); writeFileSync(f, K.faZip(intrari, 'parola-fara-diacritice')); const { execFileSync } = await import('node:child_process'); assert.match(execFileSync(sapte, ['t', '-pparola-fara-diacritice', f], { encoding: 'utf8' }), /Everything is Ok/); }
+});
+test('copia: export și restaurare cu memoria, setările, istoricul; cheile API doar la cerere; ce era înainte nu se șterge', async () => {
+  const { existsSync, mkdirSync, readFileSync: rf, writeFileSync, readdirSync } = await import('node:fs');
+  writeFileSync(join(D, 'memorie.md'), '- ține minte: copie\n'); writeFileSync(join(D, 'istoric.jsonl'), '{"id":"a1","cerere":"salut","raspuns":"bună"}\n'); mkdirSync(join(D, 'rezumate'), { recursive: true }); writeFileSync(join(D, 'rezumate', 'rezumate.json'), '{"conv":{}}');
+  puneSetari({ sunete: { volum: 0.2 } });
+  assert.throws(() => K.exporta({ parola: 'scurta' }), /cel puțin 8/);
+  const r = K.exporta({ parola: 'o parolă bună' }); assert.ok(existsSync(r.fisier) && r.fisier.startsWith(join(D, 'copii')), 'implicit, în folderul de date'); assert.equal(r.cuChei, false);
+  const nume = K.citesteZip(rf(r.fisier), 'o parolă bună').map((x) => x.nume); for (const n of ['manifest.json', 'config.json', 'memorie.md', 'istoric.jsonl', 'rezumate/rezumate.json']) assert.ok(nume.includes(n), n); assert.ok(!nume.includes('chei.json') && !nume.some((n) => /releu|copie\.json|copii\//.test(n)));
+  const cuChei = K.exporta({ parola: 'o parolă bună', chei: { claude: 'sk-ant-' + 'x'.repeat(30), chatgpt: null }, acum: new Date(Date.now() + 2000) }); assert.equal(cuChei.cuChei, true);
+  // Pe „alt calculator”: totul e altfel, apoi copia le pune la loc.
+  writeFileSync(join(D, 'memorie.md'), '- altceva\n'); puneSetari({ sunete: { volum: 0.9 } }); const puse = [];
+  await assert.rejects(K.restaureaza({ fisier: cuChei.fisier, parola: 'greșită' }), /Parola nu e bună/); assert.equal(rf(join(D, 'memorie.md'), 'utf8'), '- altceva\n', 'parola greșită nu atinge nimic');
+  await assert.rejects(K.restaureaza({ fisier: join(D, 'nu-exista.zip'), parola: 'x' }), /Nu găsesc/);
+  const x = await K.restaureaza({ fisier: cuChei.fisier, parola: 'o parolă bună', scrieCheia: async (m, v) => puse.push([m, v]), dupa: reciteste });
+  assert.equal(rf(join(D, 'memorie.md'), 'utf8'), '- ține minte: copie\n'); assert.equal(setari().sunete.volum, 0.2, 'setările din copie'); assert.deepEqual(puse, [['claude', 'sk-ant-' + 'x'.repeat(30)]]); assert.equal(x.chei, 1); assert.ok(x.fisiere >= 4);
+  const vechi = join(D, 'inainte-de-restaurare'); assert.equal(rf(join(vechi, readdirSync(vechi)[0], 'memorie.md'), 'utf8'), '- altceva\n');
+  assert.equal(config().folder, JSON.parse(rf(join(D, 'config.json'), 'utf8')).folder);
+});
+test('copia automată: se ține doar o cheie publică, nu parola; copia se deschide numai cu parola; o dată pe săptămână, ultimele opt', async () => {
+  const { readFileSync: rf, readdirSync, mkdirSync } = await import('node:fs'), folder = join(D, 'alt-disc', 'copii');
+  assert.equal(K.trebuieAuto(), false, 'fără parolă nu pornește'); assert.equal(K.exportaAuto(), null);
+  assert.throws(() => K.puneCopie({ folder: 'relativ' }), /calea completă/); assert.throws(() => K.puneCopie({ parola: '1234' }), /cel puțin 8/);
+  const st = K.puneCopie({ folder, parola: 'parola automată 1' }); assert.deepEqual([st.folder, st.areParola, st.auto, st.implicit], [folder, true, true, false]);
+  const pastrat = rf(join(D, 'copie.json'), 'utf8'); assert.ok(!pastrat.includes('parola automată') && /"pub"/.test(pastrat));
+  assert.equal(K.trebuieAuto(), true); const f = K.exportaAuto(); assert.match(f, /jarvis-copie-auto-/); assert.equal(K.trebuieAuto(), false, 'abia a făcut una'); assert.equal(K.trebuieAuto(Date.now() + 8 * 864e5), true);
+  assert.throws(() => K.citesteZip(rf(f), 'parola automată 1'), /Parola nu e bună/, 'zipul e închis cu o parolă făcută pe loc, aflată doar în plic');
+  await assert.rejects(K.restaureaza({ fisier: f, parola: 'alta parolă 22' }), /Parola nu e bună/);
+  const r = await K.restaureaza({ fisier: f, parola: 'parola automată 1', dupa: reciteste }); assert.ok(r.fisiere >= 3 && r.chei === 0);
+  for (let i = 1; i <= 10; i++) K.exportaAuto({ acum: new Date(Date.now() + i * 1000) }); assert.equal(readdirSync(folder).filter((n) => n.includes('-auto-')).length, K.PASTREZ_AUTO);
+  assert.equal(K.puneCopie({ faraParola: true }).areParola, false); K.puneCopie({ folder: '' });
+});
+test('copia: se face doar de pe calculator, din Setări › Memorie; restaurarea e și în primul pas al configurării', () => {
+  const m = readFileSync(join(AICI, 'mici-server.mjs'), 'utf8'); for (const c of ['/api/copie', '/api/copie/export', '/api/copie/alege', '/api/copie/restaureaza']) assert.ok(m.includes(`'${c}'`), c);
+  assert.doesNotMatch(m.slice(m.indexOf('export async function dePeTelefon'), m.indexOf('/** Ceasurile')), /copie/i, 'de pe telefon nu se poate');
+  assert.match(sursa('setari.mjs'), /\.\.\.PARTI_MICI\.memorie\(s, u\)/); assert.match(sursa('configurare.mjs'), /c\.gata \? null : restaurareLaInceput\(/);
+  assert.match(sursa('copie-ui.mjs'), /type: 'password'/); assert.doesNotMatch(sursa('copie-ui.mjs'), /localStorage|sessionStorage/, 'pagina nu ține minte parola');
+  const constr = readFileSync(join(AICI, '..', 'construire', 'construieste.mjs'), 'utf8'); assert.ok(constr.includes("'copie.mjs'") && constr.split("'copie-ui.mjs'").length === 3);
+  for (const f of [readFileSync(join(AICI, 'server.mjs'), 'utf8'), sursa('sw.js')]) assert.ok(f.includes("'copie-ui.mjs'"));
+});
+
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }
 rmSync(D, { recursive: true, force: true }); console.log(`\n${teste.length - rele} din ${teste.length} teste trecute.`); process.exit(rele ? 1 : 0);

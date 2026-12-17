@@ -1,4 +1,5 @@
 // Pașii de configurare. Apar singuri la prima pornire și se pot redeschide oricând. Există doar pe calculator.
+import { restaurareLaInceput } from './copie-ui.mjs';
 import { deseneaza } from './qr.mjs';
 
 const $ = (s) => document.querySelector(s);
@@ -29,6 +30,7 @@ const ECRANE = [
   () => foaie('Bună! Eu sunt Jarvis.', [
     p('Îmi ceri ceva cu vocea sau în scris, iar eu caut, scriu, verific și lucrez pe acest calculator. Configurarea durează câteva minute.'),
     camp('c-nume', 'Cum îți spun? (poți lăsa gol)', { value: c.nume, maxLength: 40 }),
+    c.gata ? null : restaurareLaInceput({ cere: trimite, laGata: () => location.reload() }), // vii de pe alt calculator: copia de siguranță pune totul la loc
   ], { inainte: async () => { c = await trimite('/api/config', { nume: $('#c-nume').value }); } }),
 
   () => {

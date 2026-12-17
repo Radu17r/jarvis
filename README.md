@@ -18,6 +18,7 @@ Asistent personal pentru Windows, cu voce, scris și telefon. Vorbești cu un si
 - Inelul sferei arată starea (ascultă, gândește, vorbește, așteaptă acordul, eroare, fără internet), cu sunete scurte la trezire, la final, la acord și la eroare.
 - Panou de costuri: pe zi, pe agent, pe model, pe portofel și pe proiect, cu estimarea lunii.
 - „Nu deranja”: pornit de mână, după un program zilnic sau cât ține o filmare din calendar (adresa iCal sau un fișier .ics); fără sunete, notificări și voce, în afară de acordurile urgente.
+- Copie de siguranță: memoria, setările, istoricul și proiectele într-un zip criptat cu parola ta (AES-256, se deschide și cu 7-Zip); copie automată săptămânală într-un folder ales; restaurare pe alt calculator din primul pas al configurării. Cheile API intră doar dacă bifezi.
 
 ## Instalare rapidă (din sursă)
 

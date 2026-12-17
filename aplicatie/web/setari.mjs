@@ -104,6 +104,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
         m.are ? rand(t('s.memorie.noapte'), m.fise ? t('s.memorie.noapte.nota', m.fise.fise) : t('s.memorie.noapte.nota0'), comutator(s.memorie.rezumate, (x) => pune({ memorie: { rezumate: x } }), !pePC)) : null,
         m.are ? rand(t('s.memorie.import'), m.import ? t('s.memorie.import.ultim', cand(m.import.la), m.import.conversatii) : t('s.memorie.import.nota'), comutator(s.memorie.importAuto, (x) => pune({ memorie: { importAuto: x } }), !pePC)) : null,
         m.are ? null : h('p', { className: 'nota', textContent: t('s.memorie.fara') }),
+        ...PARTI_MICI.memorie(s, u),
       ];
     },
     dispozitive: () => {
