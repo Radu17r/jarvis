@@ -5,6 +5,7 @@ import { t, limba } from './i18n.mjs';
 const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (v == null) continue; if (k.startsWith('aria-') || k === 'role' || k === 'for') e.setAttribute(k, v); else e[k] = v; } e.append(...copii.flat().filter((x) => x != null)); return e; };
 const GRUPURI = ['general', 'voce', 'model', 'acces', 'memorie', 'dispozitive', 'raport', 'notificari', 'confidentialitate', 'despre'];
 const TASTE = ['', 'F2', 'F4', 'F8', 'F9', 'Insert', 'ControlRight', 'AltRight'];
+const TASTE_PC = ['Ctrl+Alt+Esc', 'Ctrl+Alt+Pause', 'Ctrl+Alt+F12', 'Ctrl+Shift+F12', 'Ctrl+Alt+Q', ''];
 const cand = (d) => new Date(d).toLocaleString(limba() === 'en' ? 'en-GB' : 'ro-RO', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
 /** @param {{leg: object, pePC: boolean, laDiscutie: Function, configureaza?: Function, voci?: Function, proba?: Function, cere?: Function}} o */
@@ -84,15 +85,27 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
       ];
     },
     acces: (s) => {
+      // Lucrul pe ecranul calculatorului. Se schimbă doar de pe calculator; pe telefon se vede ca stare.
+      const ecran = (s) => { const p = s.pc; if (!p) return []; const fara = d.pc?.disponibil === false; return [
+        h('h3', { textContent: t('s.pc.titlu') }),
+        rand(t('s.pc'), fara ? t('s.pc.doarwindows') : t('s.pc.nota'), comutator(p.pornit && !fara, (x) => pune({ pc: { pornit: x } }), !pePC || fara)),
+        rand(t('s.pc.nivel'), p.nivel === 'autonom' ? t('s.pc.nivel.autonom') : t('s.pc.nivel.intreaba'), alegere(p.nivel, [['intreaba', t('perm.intreaba')], ['autonom', t('perm.autonom')]].map(([v, x]) => [v, x, !pePC || !p.pornit || fara]), (v) => pune({ pc: { nivel: v } }), t('s.pc.nivel'))),
+        h('p', { className: 'nota', textContent: t('s.pc.mereu') + ' ' + t('s.pc.pauza') }),
+        rand(t('s.pc.tasta'), t('s.pc.tasta.nota'), lista(p.tasta, TASTE_PC.map((k) => [k, k || t('s.pc.tasta.fara')]), (x) => pune({ pc: { tasta: x } }), !pePC || !p.pornit || fara)),
+        rand(t('s.pc.overlay'), t('s.pc.overlay.nota'), comutator(p.overlay, (x) => pune({ pc: { overlay: x } }), !pePC || !p.pornit || fara)),
+        pePC ? null : h('p', { className: 'nota', textContent: t('s.doarpc') }),
+      ]; };
       const nou = h('input', { type: 'text', placeholder: t('s.blocate.exemplu'), 'aria-label': t('s.blocate.adauga'), maxLength: 40, autocomplete: 'off' });
       const adauga = () => { const v = nou.value.trim(); if (v) pune({ aplicatiiBlocate: [...s.aplicatiiBlocate, v] }); };
       nou.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); adauga(); } };
       return [
         rand(t('s.acces'), d.autonom ? t('liber.da') : t('liber.nu'), alegere(d.autonom ? '1' : '0', [['0', t('perm.intreaba')], ['1', t('perm.autonom')]], async (v) => { try { await leg.autonom(v === '1'); d.autonom = v === '1'; deseneaza(); } catch (e) { stare(e.message, true); } }, t('s.acces'))),
         h('p', { className: 'nota', textContent: t('s.acces.mereu') }),
+        ...ecran(s),
         h('h3', { textContent: t('s.blocate') }), h('p', { className: 'nota', textContent: t('s.blocate.nota') }),
         s.aplicatiiBlocate.length ? h('ul', { className: 'set-jetoane' }, s.aplicatiiBlocate.map((a) => h('li', {}, h('span', { textContent: a }), h('button', { type: 'button', textContent: '×', 'aria-label': t('s.blocate.scoate', a), onclick: () => pune({ aplicatiiBlocate: s.aplicatiiBlocate.filter((x) => x !== a) }) })))) : null,
         h('div', { className: 'set-sir' }, nou, buton(t('s.blocate.adauga'), adauga)),
+        s.pc ? h('p', { className: 'nota', textContent: t('s.pc.blocate.mereu') }) : null,
       ];
     },
     memorie: (s) => {
@@ -143,7 +156,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
     confidentialitate: (s) => {
       const m = d.motor === 'chatgpt' ? 'OpenAI (ChatGPT)' : 'Anthropic (Claude)';
       return [h('ul', { className: 'set-puncte' }, [
-        t('s.conf.pc'), s.mod === 'local' ? t('s.conf.motor.local') : t('s.conf.motor', m), t('s.conf.local'), t('s.conf.voce'), t('s.conf.trezire'), t('s.conf.telefon'), t('s.conf.vreme'), t('s.conf.memorie'),
+        t('s.conf.pc'), s.mod === 'local' ? t('s.conf.motor.local') : t('s.conf.motor', m), t('s.conf.local'), t('s.conf.voce'), t('s.conf.trezire'), t('s.conf.telefon'), t('s.conf.ecran'), t('s.conf.vreme'), t('s.conf.memorie'),
       ].map((x) => h('li', { textContent: x }))),
       rand(t('s.conf.doarlocal'), t('s.conf.doarlocal.nota'), comutator(s.mod === 'local', (x) => pune({ mod: x ? 'local' : 'automat' }), !d.local.disponibil && s.mod !== 'local'))];
     },

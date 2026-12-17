@@ -4,9 +4,11 @@ import { readFileSync } from 'node:fs';
 import { unelte } from './unelte.mjs';
 
 const proprii = !!process.env.JARVIS_CONVERSATII; let cai = {}; try { cai = JSON.parse(process.env.JARVIS_REGISTRE || '{}'); } catch {}
-const lista = unelte(JSON.parse(process.env.JARVIS_SITEURI || '[]'), proprii ? await import('./conversatii.mjs') : null, proprii ? (await import('./rezumate.mjs')).unelteRezumate(cai) : [], (await import('./raport.mjs')).unelteRaport({ cuCuratare: !!process.env.JARVIS_CURATARE }), await telefon(), [...(await import('./noapte.mjs')).unelteNoapte(), ...(await import('./brief.mjs')).unelteBrief()]);
+const lista = unelte(JSON.parse(process.env.JARVIS_SITEURI || '[]'), proprii ? await import('./conversatii.mjs') : null, proprii ? (await import('./rezumate.mjs')).unelteRezumate(cai) : [], (await import('./raport.mjs')).unelteRaport({ cuCuratare: !!process.env.JARVIS_CURATARE }), [...await telefon(), ...await pc()], [...(await import('./noapte.mjs')).unelteNoapte(), ...(await import('./brief.mjs')).unelteBrief()]);
 // Unealta telefon există doar dacă serverul a spus unde să ducă pașii: portul lui, cheia acestei porniri și lucrarea din care vine cererea.
 async function telefon() { let t; try { t = JSON.parse(process.env.JARVIS_TELEFON || 'null'); } catch { t = null; } return t?.port && t.cheie && t.lucrare ? [(await import('./telefon-pc.mjs')).unealtaTelefon(t)] : []; }
+// La fel unealta pc, pentru lucrul pe ecranul calculatorului.
+async function pc() { let t; try { t = JSON.parse(process.env.JARVIS_PC || 'null'); } catch { t = null; } return t?.port && t.cheie && t.lucrare ? [(await import('./pc-control.mjs')).unealtaPC(t)] : []; }
 const VERSIUNE = (() => { try { return JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version; } catch { return '0'; } })();
 const scrie = (o) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\n');
 
@@ -19,7 +21,8 @@ createInterface({ input: process.stdin }).on('line', async (l) => {
   if (method === 'tools/list') return scrie({ id, result: { tools: lista.map((u) => ({ name: u.nume, description: u.descriere, inputSchema: u.schema, annotations: { readOnlyHint: u.citeste, destructiveHint: u.nume === 'aplica_curatare', openWorldHint: false } })) } });
   if (method === 'tools/call') {
     const u = lista.find((x) => x.nume === params?.name); if (!u) return scrie({ id, error: { code: -32602, message: 'Unealtă necunoscută' } });
-    try { return scrie({ id, result: { content: [{ type: 'text', text: await u.ruleaza(params.arguments ?? {}) }] } }); }
+    // O unealtă întoarce text; captura de ecran întoarce și o imagine (`continut`).
+    try { const r = await u.ruleaza(params.arguments ?? {}); return scrie({ id, result: { content: Array.isArray(r?.continut) ? r.continut : [{ type: 'text', text: r }] } }); }
     catch (e) { return scrie({ id, result: { isError: true, content: [{ type: 'text', text: String(e.cause?.message ?? e.message) }] } }); }
   }
   scrie({ id, error: { code: -32601, message: 'Metodă necunoscută' } });

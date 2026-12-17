@@ -4,11 +4,11 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { createHash, randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const AICI = dirname(fileURLToPath(import.meta.url)), SURSA = join(AICI, '..', 'aplicatie'), GATA = join(AICI, '..', 'gata'), LUCRU = join(process.env.TEMP, 'jarvis-construire'), PACHET = join(LUCRU, 'pachet');
 const VERSIUNE = JSON.parse(readFileSync(join(SURSA, 'package.json'), 'utf8')).version;
-const FISIERE = ['server.mjs', 'config.mjs', 'motoare.mjs', 'agenti.mjs', 'creier.mjs', 'unelte.mjs', 'unelte-mcp.mjs', 'istoric.mjs', 'sesiune.mjs', 'proiecte.mjs', 'conversatii.mjs', 'releu-pc.mjs', 'telefon-pc.mjs', 'graf.mjs', 'rezumate.mjs', 'import-auto.mjs', 'colector.mjs', 'verificari.mjs', 'raport.mjs', 'setari.mjs', 'alegeri.mjs', 'plata.mjs', 'retea.mjs', 'local.mjs', 'punte.mjs', 'punte-hook.mjs', 'punte-inregistrare.mjs', 'punte-mcp.mjs', 'punte-server.mjs', 'noapte.mjs', 'brief.mjs', 'propuneri-platite.mjs', 'package.json',
+const FISIERE = ['server.mjs', 'config.mjs', 'motoare.mjs', 'agenti.mjs', 'creier.mjs', 'unelte.mjs', 'unelte-mcp.mjs', 'istoric.mjs', 'sesiune.mjs', 'proiecte.mjs', 'conversatii.mjs', 'releu-pc.mjs', 'telefon-pc.mjs', 'graf.mjs', 'rezumate.mjs', 'import-auto.mjs', 'colector.mjs', 'verificari.mjs', 'raport.mjs', 'setari.mjs', 'alegeri.mjs', 'plata.mjs', 'retea.mjs', 'local.mjs', 'punte.mjs', 'punte-hook.mjs', 'punte-inregistrare.mjs', 'punte-mcp.mjs', 'punte-server.mjs', 'noapte.mjs', 'brief.mjs', 'propuneri-platite.mjs', 'pc-control.mjs', 'pc-executor.mjs', 'pc-legatura.mjs', 'package.json',
   ...['claude', 'chatgpt'].flatMap((m) => [`motoare/${m}/package.json`, `motoare/${m}/package-lock.json`]),
   ...['index.html', 'stil.css', 'app.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'noaptea.mjs', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'telefon.mjs', 'android.mjs', 'graf.mjs', 'raport.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'trezire.mjs', 'trezire-nucleu.mjs', 'trezire-lucrator.mjs', 'trezire-sunet.mjs', 'trezire', 'icoane/icon-192.png', 'icoane/icon-512.png'].map((f) => 'web/' + f)];
 
@@ -48,6 +48,9 @@ cpSync(process.execPath, join(PACHET, 'node', 'node.exe')); cpSync(join(node, 'n
 writeFileSync(join(PACHET, 'LICENTE.txt'), `Jarvis ${VERSIUNE} include Node.js ${process.version} (licență MIT, https://github.com/nodejs/node/blob/${process.version}/LICENSE) și npm (Artistic License 2.0, node/node_modules/npm/LICENSE).\r\nMotoarele se descarcă la configurare, de la producătorii lor: Claude Agent SDK (termenii Anthropic) sau Codex SDK (OpenAI, Apache 2.0).\r\nPrognoza vremii: Open-Meteo.com (CC BY 4.0).\r\nCuvântul de trezire (web/trezire): ONNX Runtime Web 1.22.0 (Microsoft, licență MIT, https://github.com/microsoft/onnxruntime) și modelele openWakeWord 0.5.1 „hey jarvis”, melspectrogram și embedding (David Scripka, https://github.com/dscripka/openWakeWord; modelele antrenate au licența CC BY-NC-SA 4.0: doar folosire necomercială, cu menționarea autorului și aceeași licență la redistribuire; modelul de embedding vine din Google speech_embedding, Apache 2.0).\r\n`);
 
 execFileSync(join(process.env.WINDIR, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe'), ['/nologo', '/codepage:65001', '/target:winexe', '/optimize+', `/win32icon:${join(AICI, 'jarvis.ico')}`, '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', `/out:${join(PACHET, 'Jarvis.exe')}`, join(AICI, 'Jarvis.cs')], { stdio: 'inherit' });
+// Programul care apasă și citește pe ecran (aplicatie/control/JarvisControl.cs): în pachet ajunge gata construit, lângă server.
+const { argumenteCsc, csc } = await import(pathToFileURL(join(SURSA, 'pc-executor.mjs')).href);
+execFileSync(csc(), argumenteCsc(join(PACHET, 'JarvisControl.exe')), { stdio: 'inherit' });
 if (process.argv.includes('--fara-installer')) { console.log('Pachet:', PACHET); process.exit(0); }
 // Inno citește diacriticele doar dacă fișierul are semnul UTF-8 la început.
 const iss = join(LUCRU, 'jarvis.iss'); writeFileSync(iss, '﻿' + readFileSync(join(AICI, 'jarvis.iss'), 'utf8').replace('SetupIconFile=jarvis.ico', `SetupIconFile=${join(AICI, 'jarvis.ico')}`));
