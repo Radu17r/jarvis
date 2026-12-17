@@ -11,9 +11,12 @@ export const IMPLICITE = {
   // Piesele pentru lucrul fără internet. Adresele goale înseamnă „nu am așa ceva”; Ollama se caută singur la adresa lui obișnuită.
   local: { ollama: 'http://127.0.0.1:11434', model: '', stt: '', tts: '', pornesteVoce: '', pentruMici: false },
   aplicatiiBlocate: [],
+  // Lucrul pe ecranul calculatorului (pc-control.mjs): pornit sau nu, cât de liber, tasta care îl oprește pe loc și semnele de pe ecran.
+  pc: { pornit: true, nivel: 'intreaba', tasta: 'Ctrl+Alt+Esc', overlay: true },
   memorie: { rezumate: true, importAuto: true },
   notificari: { retea: true, raport: true, plafon: true, sistem: false },
 };
+export const TASTE_PC = ['Ctrl+Alt+Esc', 'Ctrl+Alt+Pause', 'Ctrl+Alt+F12', 'Ctrl+Shift+F12', 'Ctrl+Alt+Q', ''];
 const ALEGERI = { limba: ['ro', 'en'], tema: ['intunecat', 'luminos', 'sistem'], text: ['mic', 'normal', 'mare'], mod: ['automat', 'internet', 'local'], plata: ['automat', 'api', 'abonament'] };
 // De pe telefon nu se pot schimba adresele și comenzile de pe calculator și nici ce ține de memoria de pe el.
 const DE_PE_TELEFON = new Set(['limba', 'tema', 'text', 'voce', 'mod', 'plata', 'avertizare80', 'aplicatiiBlocate', 'notificari', 'local.pentruMici']);
@@ -67,6 +70,13 @@ export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {})
         if (p && (!isAbsolute(p) || !/\.(cmd|bat)$/i.test(p) || !existsSync(p))) throw new Error('Comanda de pornire a vocii trebuie să fie calea completă a unui fișier .cmd sau .bat care există.');
         n.local.pornesteVoce = p ? resolve(p) : '';
       }
+    } else if (k === 'pc') {
+      if (!eObiect(v)) throw new Error('Setările pentru controlul calculatorului nu sunt bune.');
+      for (const c of Object.keys(v)) if (!(c in IMPLICITE.pc)) throw new Error('Setare necunoscută pentru controlul calculatorului.');
+      if (v.pornit !== undefined) n.pc.pornit = bool(v.pornit, 'Controlul calculatorului');
+      if (v.overlay !== undefined) n.pc.overlay = bool(v.overlay, 'Semnele de pe ecran');
+      if (v.nivel !== undefined) { if (!['intreaba', 'autonom'].includes(v.nivel)) throw new Error('Nivelul poate fi „Mă întreabă” sau „Autonom”.'); n.pc.nivel = v.nivel; }
+      if (v.tasta !== undefined) { if (!TASTE_PC.includes(v.tasta)) throw new Error('Tasta de oprire aleasă nu poate fi folosită.'); n.pc.tasta = v.tasta; }
     } else if (k === 'memorie' || k === 'notificari') {
       if (!eObiect(v)) throw new Error('Setarea nu e bună.');
       for (const [c, x] of Object.entries(v)) { if (!(c in IMPLICITE[k])) throw new Error('Setare necunoscută.'); n[k][c] = bool(x, c); }

@@ -193,7 +193,9 @@ function aplica(e) {
   if (android?.aplica(e)) return; // un pas cerut de Jarvis pe acest telefon: îl execută aplicația
   // Pe celelalte ecrane, pasul de pe telefon se vede doar ca stare.
   if (e.tip === 'telefon') { if (turele.get(e.lucrare)?.lucreaza) $('#lucru').textContent = T('lucru.telefon', e.ce ?? T('lucru.lucrez')); return; }
-  if (e.tip === 'telefon-gata' || e.tip === 'telefon-stare' || e.tip === 'raport-telefon') return;
+  if (e.tip === 'telefon-gata' || e.tip === 'telefon-stare' || e.tip === 'raport-telefon' || e.tip === 'pc-pauza') return;
+  // Un pas pe ecranul calculatorului: se vede ca stare, cu numărul lui.
+  if (e.tip === 'pc') { if (turele.get(e.lucrare)?.lucreaza) $('#lucru').textContent = T('lucru.pc', e.ce ?? T('lucru.lucrez'), e.pas, e.din); return; }
   if (e.tip === 'autonom') return puneLiber(e.v);
   if (e.tip === 'anunt') { if (!turele.has(e.id)) { anunt(e.id, e); puneZilele(); jos(); } return; }
   if (e.tip === 'agent-comutat') return void arataStarea();
@@ -204,7 +206,7 @@ function aplica(e) {
   else if (e.tip === 'pas') activ(e.agent);
   else if (e.tip === 'unealta') { $('#lucru').textContent = T('lucru.cu', e.nume.replace(/^mcp__/, '').replaceAll('__', ' · ').replaceAll('_', ' ')); if (e.agent) activ(e.agent); t.curent = ''; scrieViu(t); }
   else if (e.tip === 'text') { t.curent += e.bucata; scrieViu(t); jos(); }
-  else if (e.tip === 'acord') { cardAcord(t, e.acord); if (a && a === tura) vorbeste(T('acord.voce'), a).then(() => a === tura && linisteste()); }
+  else if (e.tip === 'acord') { cardAcord(t, e.acord); if (a && a === tura) vorbeste(e.acord.voce ?? T('acord.voce'), a).then(() => a === tura && linisteste()); }
   else if (e.tip === 'acord-inchis') document.getElementById('acord-' + e.acord)?.remove();
   else if (e.tip === 'gata' || e.tip === 'eroare') {
     const text = e.raspuns ?? e.mesaj; incheie(t, text, e.tip === 'eroare'); jos(); arataOcupat(); arataStarea(); mele.delete(e.id);

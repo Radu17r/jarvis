@@ -16,9 +16,10 @@ import * as R from './raport.mjs';
 import { creeazaReleu } from './releu-pc.mjs';
 import { coada, iaCoada, online, scoateDinCoada, urmaresteNet, verificaNet } from './retea.mjs';
 import { setari } from './setari.mjs';
+import { leagaPC, oprestePC } from './pc-legatura.mjs';
 import { MEMORIE } from './unelte.mjs';
 import { detaliiAgent, grafAgenti } from './graf.mjs';
-import { acord, actiuneRaport, anunta, istoric, mesajVechi, opresteTot, pasTelefon, puneAgent, puneAutonom, schimbaSetari, semnaleaza, sesiune, stareTelefon, telefon, trimite, urmareste } from './sesiune.mjs';
+import { acord, actiuneRaport, anunta, istoric, mesajVechi, opresteTot, pasPC, pasTelefon, puneAgent, puneAutonom, schimbaSetari, semnaleaza, sesiune, stareTelefon, telefon, trimite, urmareste } from './sesiune.mjs';
 
 const AICI = dirname(fileURLToPath(import.meta.url)), PACHET = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')), VERSIUNE = PACHET.version;
 const TIPURI = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
@@ -61,7 +62,7 @@ const paginaSetari = async (dePe = 'calculator') => {
   const c = config(), s = setari(), st = await stare(), t = telefon.stare();
   return { tip: 'setari-pagina', versiune: VERSIUNE, pagina: PACHET.homepage ?? '', setari: dePe === 'calculator' ? s : { ...s, local: { ...s.local, pornesteVoce: s.local.pornesteVoce ? 'da' : '' } }, local: await stareLocal(true), online: online(), coada: coada().map(({ id, text, la }) => ({ id, text: text.slice(0, 200), la })),
     motor: c.motor, conectat: st.conectat, abonament: st.abonament, api: st.api, areCredit: st.areCredit, cheltuit: st.cheltuit, plafon: st.plafon, plafonLunar: c.plafonLunar, autonom: c.autonom === true, raport: c.raport, propriu: !!c.personal,
-    memorie: { are: !!conv, linii: liniiMemorie().length, fise: fise?.stareRezumate() ?? null, import: aduse?.ultimulImport() ?? null }, telefoane: releu?.dispozitive() ?? null, android: t ? { viu: t.viu === true, model: t.model ?? '' } : null };
+    memorie: { are: !!conv, linii: liniiMemorie().length, fise: fise?.stareRezumate() ?? null, import: aduse?.ultimulImport() ?? null }, telefoane: releu?.dispozitive() ?? null, android: t ? { viu: t.viu === true, model: t.model ?? '' } : null, pc: { disponibil: process.platform === 'win32' } };
 };
 const liniiMemorie = () => { try { return readFileSync(MEMORIE, 'utf8').split(/\r?\n/).filter((l) => l.trim()); } catch { return []; } };
 // Șterge o linie anume (după textul ei) sau tot. Fișierul rămâne al utilizatorului: îl poate corecta și de mână.
@@ -173,6 +174,14 @@ const COMENZI = {
     let r; try { r = await pasTelefon(b.lucrare, b.cerere); } catch (e) { console.error(e); r = { ok: false, cod: 'eroare', mesaj: 'A apărut o eroare pe calculator.' }; }
     clearInterval(viu); res.end(JSON.stringify(r));
   },
+  // La fel pentru pașii de pe ecranul calculatorului (unealta pc). O captură vine în același răspuns, ca imagine.
+  '/api/pc/cere': async (b, res, req) => {
+    if (!eUnelte(req)) return json(res, 403, { mesaj: 'Doar unealta pc poate cere asta.' });
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.flushHeaders();
+    const viu = setInterval(() => { if (!res.writableEnded && !res.destroyed) res.write(' '); }, 20_000);
+    let r; try { r = await pasPC(b.lucrare, b.cerere); } catch (e) { console.error(e); r = { ok: false, cod: 'eroare', mesaj: 'A apărut o eroare pe calculator.' }; }
+    clearInterval(viu); res.end(JSON.stringify(r));
+  },
   '/api/telefon/nou': async (b, res) => { if (!releu) throw new Error('Legătura cu telefonul nu e inclusă în această versiune.'); json(res, 200, await releu.imperechere(String(b.nume ?? '').slice(0, 40) || undefined)); },
   '/api/telefon/sterge': async (b, res) => { await releu?.sterge(b.id); json(res, 200, await configPublica()); },
 };
@@ -205,11 +214,11 @@ const server = createServer(async (req, res) => {
 // Portul ales se scrie într-un fișier, ca pictograma Jarvis să știe ce pagină să deschidă.
 let port = Number(process.env.PORT) || 4777; const ultimul = port + 10;
 server.on('error', (e) => { if (e.code === 'EADDRINUSE' && port < ultimul) server.listen(++port, '127.0.0.1'); else { console.error(e); process.exit(1); } });
-server.on('listening', () => { leagaTelefonul({ stare: telefon.stare, port: () => port, cheie: cheieUnelte }); writeFileSync(join(PRIVAT, 'port.txt'), String(port)); console.log(`Jarvis ${VERSIUNE}: http://127.0.0.1:${port}`); });
+server.on('listening', () => { leagaTelefonul({ stare: telefon.stare, port: () => port, cheie: cheieUnelte }); leagaPC({ port: () => port, cheie: cheieUnelte }); writeFileSync(join(PRIVAT, 'port.txt'), String(port)); console.log(`Jarvis ${VERSIUNE}: http://127.0.0.1:${port}`); });
 server.listen(port, '127.0.0.1');
 
 // Pictograma Jarvis închide intrarea când utilizatorul alege Oprește: cererile în curs se opresc, apoi ieșim.
 if (process.env.JARVIS_PORNITOR) process.stdin.on('end', () => { opresteTot(); releu?.opreste(); col?.opreste(); opresteVocea(); setTimeout(() => process.exit(0), 500); }).resume();
 // La orice altă ieșire, serverele de voce pornite de Jarvis se opresc și ele; cele pornite de altcineva rămân.
-process.on('exit', () => opresteVocea());
+process.on('exit', () => { opresteVocea(); oprestePC(); });
 for (const semn of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(semn, () => process.exit(0));

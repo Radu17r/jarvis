@@ -9,6 +9,7 @@ import { adauga, ultimele } from './istoric.mjs';
 import { aplica, daAcord, descriereActiune } from './raport.mjs';
 import { puneSetari } from './setari.mjs';
 import { creeazaTelefon } from './telefon-pc.mjs';
+import { pornestePC } from './pc-legatura.mjs';
 
 const epoca = randomUUID().slice(0, 8), PASTREZ = 3000, LOT = 60_000, RASPUNS = 30_000;
 const flux = [], treziri = new Set(), lucrari = new Map(), terminate = new Set(), acorduri = new Map();
@@ -57,6 +58,7 @@ export function trimite({ id, text, autonom, conversatie }, deLa) {
   if (typeof text !== 'string' || !text.trim() || text.length > 100_000) throw new Error('Nu am primit niciun text.');
   if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id)) id = randomUUID();
   if (lucrari.has(id) || terminate.has(id)) return { tip: 'primit', id };
+  if (pc.inPauza() && CONTINUA.test(text)) return reiaPC(id, text.trim(), deLa);
   const l = { id, text: text.trim(), deLa, la: new Date().toISOString(), decizie: null, agent: null, unealta: null, curent: '', tampon: '', ceas: null, intrebari: [], opreste: new AbortController() };
   lucrari.set(id, l); publica(id, { tip: 'cerere', text: l.text, deLa, la: l.la });
   executa(l, { autonom: typeof autonom === 'boolean' ? autonom : config().autonom === true, conversatie });
@@ -93,6 +95,7 @@ async function executa(l, { autonom, conversatie, lucru }) {
     for (const q of [...l.intrebari]) acorduri.get(q.id)?.(false);
     const { tip, pasi, sigur, aplicatie, actiune, intrebare, doarAbonament, treapta, ...d } = l.decizie ?? {};
     try { adauga({ id, la: l.la, deLa: l.deLa, cerere: l.text, raspuns, ...(eroare ? { eroare: true } : {}), ...d, cost }); } catch (e) { console.error(e); }
+    if (l.pc) pc.gata(id).catch((e) => console.error(e));
     lucrari.delete(id); terminate.add(id); if (terminate.size > 500) terminate.delete(terminate.values().next().value);
     publica(id, eroare ? { tip: 'eroare', mesaj: raspuns } : { tip: 'gata', raspuns: scurt(raspuns, RASPUNS) });
   };
@@ -108,7 +111,7 @@ async function executa(l, { autonom, conversatie, lucru }) {
   const cereAcord = (unealta, intrare, o) => new Promise((raspunde) => {
     // Curățarea cerută de model prin unealtă: cardul arată ce scrie în raport, nu ce a scris modelul.
     let dinRaport = null; if (unealta === 'mcp__jarvis__aplica_curatare') { try { dinRaport = descriereActiune(intrare?.raport, intrare?.id); } catch {} }
-    const q = { id: randomUUID(), titlu: dinRaport?.titlu ?? titluAcord(unealta, o), detalii: dinRaport?.detalii ?? detaliiAcord(intrare) };
+    const q = { id: randomUUID(), titlu: dinRaport?.titlu ?? titluAcord(unealta, o), detalii: dinRaport?.detalii ?? detaliiAcord(intrare), ...(o.voce ? { voce: String(o.voce).slice(0, 200) } : {}) };
     const inchide = (da, motiv) => { if (!acorduri.delete(q.id)) return; clearTimeout(ceas); if (da && dinRaport) { try { daAcord(intrare?.raport, intrare?.id); } catch { da = false; motiv = 'Propunerea nu mai există în raport.'; } } l.intrebari = l.intrebari.filter((x) => x !== q); publica(id, { tip: 'acord-inchis', acord: q.id }); raspunde(da ? { behavior: 'allow', updatedInput: intrare } : { behavior: 'deny', message: motiv }); };
     const ceas = setTimeout(() => inchide(false, 'Utilizatorul nu a răspuns în 10 minute.'), 600_000);
     acorduri.set(q.id, (da) => inchide(da, 'Utilizatorul a spus nu. Nu încerca pe altă cale.'));
@@ -130,6 +133,24 @@ export async function pasTelefon(idLucrare, cerere) {
 }
 /** telefon-stare: aplicația de pe telefon spune ce poate. Ecranele află doar dacă s-a schimbat ceva de arătat. */
 export function stareTelefon(info) { if (telefon.primesteStare(info)) publica(null, { tip: 'telefon-stare' }); }
+
+/* ---------- Ecranul calculatorului (pc-control.mjs) ---------- */
+// Tasta de oprire sau Esc: se opresc pe loc lucrările care folosesc ecranul. Celelalte merg mai departe.
+export const pc = pornestePC({ publica, laOprire: () => { for (const l of lucrari.values()) if (l.pc) l.opreste.abort('utilizator'); } });
+/** Un pas pe ecranul calculatorului, cerut de unealta `pc` a unei lucrări în curs. Acordul și pauza apar în lucrarea aceea. */
+export async function pasPC(idLucrare, cerere) {
+  const l = lucrari.get(String(idLucrare ?? ''));
+  if (!l?.cereAcord) return { ok: false, cod: 'eroare', mesaj: 'Cererea din care venea pasul acesta s-a încheiat.' };
+  return pc.pas({ id: l.id, cereAcord: l.cereAcord, semnal: l.opreste.signal, pc: (l.pc ??= {}) }, cerere);
+}
+// „Continuă”, spus sau scris cât lucrul pe ecran e în pauză: reia lucrarea aceea, nu pornește alta.
+const CONTINUA = /^\s*(?:(?:hei|hey|ok)\s+)?(?:jarvis[\s,.!]*)?(?:continu[aă]|po[țt]i continua|mergi mai departe|reia|d[aă]-i drumul|continue|go on)[\s.!]*$/i;
+function reiaPC(id, text, deLa) {
+  const l = { id, text, deLa, la: new Date().toISOString(), decizie: null, agent: null, unealta: null, curent: '', tampon: '', ceas: null, intrebari: [], opreste: new AbortController() };
+  lucrari.set(id, l); publica(id, { tip: 'cerere', text, deLa, la: l.la });
+  executa(l, { lucru: async ({ emite }) => { emite({ tip: 'decizie', model: 'Fără model', effort: null, nivel: 0, motiv: 'reia lucrul de pe ecran', portofel: 'gratuit', dece: '' }); emite({ tip: 'gata', raspuns: pc.continua() ? 'Continui.' : 'Nu mai era nimic în pauză.' }); } });
+  return { tip: 'primit', id };
+}
 
 /** Acordul se poate da de pe orice ecran; primul răspuns contează. */
 export const acord = (id, da) => { const f = acorduri.get(id); f?.(da === true); return !!f; };
