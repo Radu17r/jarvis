@@ -14,8 +14,16 @@ async function deschide(titlu, ia, arata) {
   try { corp.replaceChildren(...arata(await ia()).filter(Boolean)); } catch (e) { corp.replaceChildren(nota(e.message)); }
 }
 
-export function proiecte({ leg, intreaba }) {
-  const buton = (t) => h('button', { type: 'button', className: 'intreaba', textContent: 'Unde am rămas?', ariaLabel: 'Unde am rămas cu ' + t, onclick: () => { inchide(); intreaba(`Unde am rămas cu ${t}?`); } });
+// Deschide un terminal cu Claude Code pe calculator: reia sesiunea dată sau pornește una nouă, cu predarea proiectului scrisă de Jarvis.
+function inClaudeCode(leg, date, eticheta) {
+  const stare = h('span', { className: 'nota', role: 'status' });
+  const b = h('button', { type: 'button', className: 'intreaba', textContent: 'Continuă în Claude Code', ariaLabel: 'Continuă în Claude Code: ' + eticheta, onclick: async () => { b.disabled = true; stare.textContent = ''; try { const r = await leg.punte('continua', date); stare.textContent = r.nou ? 'Am deschis un terminal cu o sesiune nouă și predarea de la Jarvis.' : 'Am deschis terminalul cu sesiunea aceasta.'; } catch (e) { stare.textContent = e.message; } b.disabled = false; } });
+  return [b, stare];
+}
+
+export function proiecte({ leg, intreaba, pePC }) {
+  const unde = (t) => h('button', { type: 'button', className: 'intreaba', textContent: 'Unde am rămas?', ariaLabel: 'Unde am rămas cu ' + t, onclick: () => { inchide(); intreaba(`Unde am rămas cu ${t}?`); } });
+  const buton = (t) => (pePC && leg.punte ? h('div', { className: 'butoane' }, unde(t), ...inClaudeCode(leg, { proiect: t }, t)) : unde(t));
   const rand = (p) => h('li', { className: p.inchis ? 'inchis' : '' }, h('b', { textContent: p.titlu }), p.stadiu ? h('p', { className: 'stadiu', textContent: p.stadiu }) : null, p.rest ? nota(p.rest) : null, buton(p.titlu));
   return deschide('Proiecte', () => leg.proiecte(), ({ clienti, laTine, actualizat }) => {
     const inchise = clienti.flatMap((c) => c.proiecte.filter((p) => p.inchis).map((p) => ({ ...p, titlu: `${p.titlu} (${c.client})` })));
@@ -32,7 +40,9 @@ export function conversatii({ leg, continua, pePC, adu }) {
   return deschide('Conversații', () => leg.conversatii(''), (prima) => {
     const lista = h('ul', {}), cauta = h('input', { type: 'search', placeholder: 'Caută după titlu sau cuvinte', ariaLabel: 'Caută în conversații' }); let ceas, tura = 0;
     const rand = (c) => h('li', {}, h('b', { textContent: c.titlu }), nota(`${data(c.ultima)} · ${c.sursa} · ${c.mesaje} ${c.mesaje === 1 ? 'mesaj' : 'mesaje'}`), c.ultimulMesaj ? h('p', { textContent: c.ultimulMesaj }) : null,
-      h('button', { type: 'button', className: 'intreaba', textContent: 'Continuă aici', ariaLabel: 'Continuă aici conversația ' + c.titlu, onclick: () => { inchide(); continua({ id: c.id, titlu: c.titlu }); } }));
+      h('div', { className: 'butoane' }, h('button', { type: 'button', className: 'intreaba', textContent: 'Continuă aici', ariaLabel: 'Continuă aici conversația ' + c.titlu, onclick: () => { inchide(); continua({ id: c.id, titlu: c.titlu }); } }),
+        // O sesiune Claude Code se poate relua în terminal; una din claude.ai nu are unde, deci pornește una nouă cu predarea.
+        ...(pePC && leg.punte ? inClaudeCode(leg, c.sursa === 'Claude Code' && /^[0-9a-f]{8}-[0-9a-f-]{27}$/.test(c.id) ? { id: c.id, folder: c.folder } : { titlu: c.titlu }, c.titlu) : [])));
     const umple = ({ lista: l }) => lista.replaceChildren(...(l.length ? l.map(rand) : [h('li', {}, nota(cauta.value.trim() ? 'Nimic găsit. Încearcă alt cuvânt.' : 'Conversațiile se citesc acum pentru prima dată. Revino peste un minut.'))]));
     const reia = async () => { const a = ++tura; try { const r = await leg.conversatii(cauta.value.trim()); if (a === tura) umple(r); } catch (e) { if (a === tura) lista.replaceChildren(h('li', {}, nota(e.message))); } };
     cauta.oninput = () => { clearTimeout(ceas); ceas = setTimeout(reia, 300); };

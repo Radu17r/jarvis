@@ -38,6 +38,8 @@ function cheltuit(plus = 0) {
   }
   return c.dolari;
 }
+/** Cheltuiala din creditul API făcută în afara cererilor obișnuite (tura de noapte) intră în aceeași socoteală lunară. */
+export const noteazaCheltuiala = (dolari) => { if (dolari > 0) cheltuit(dolari); };
 // Serverul leagă aici funcția cu care Jarvis spune ceva din proprie inițiativă, pe toate ecranele.
 let spune = null;
 export function leagaAnunturile(f) { spune = f; }

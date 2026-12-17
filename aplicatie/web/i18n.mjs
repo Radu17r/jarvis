@@ -71,6 +71,10 @@ export const TEXTE = {
     's.despre.actualizari': 'Verifică actualizările', 's.despre.actualizari.nota': 'Se deschide pagina de versiuni de pe GitHub. Jarvis nu se actualizează singur.', 's.despre.pagina': 'Pagina proiectului', 's.despre.licente': 'Licențe',
     's.lic.jarvis': 'Jarvis: MIT.', 's.lic.node': 'Node.js: MIT. npm: Artistic License 2.0.', 's.lic.motoare': 'Motoarele se descarcă de la producători: Claude Agent SDK (termenii Anthropic), Codex SDK (OpenAI, Apache 2.0).',
     's.lic.trezire': '„Hey Jarvis”: ONNX Runtime Web (MIT) și modelele openWakeWord (CC BY-NC-SA 4.0, doar uz necomercial).', 's.lic.vreme': 'Prognoza: Open-Meteo.com (CC BY 4.0).', 's.lic.local': 'Modelul local și vocea locală nu vin cu Jarvis: au licențele programelor pe care le instalezi tu.',
+    // Legătura cu Claude Code și butonul Noaptea (punte).
+    'b.noaptea': 'Noaptea', 's.punte': 'Legătura cu Claude Code', 's.punte.pornita': 'Pornită. Sesiunile Claude Code află unde ai rămas cu Jarvis și își lasă rezumatul în memoria lui.', 's.punte.oprita': 'Oprită. Jarvis și Claude Code nu știu unul de altul.',
+    's.punte.reparat': 'Pusă doar pe jumătate sau spre o instalare mai veche. Oprește și pornește din nou.', 's.punte.fara': 'Nu găsesc Claude Code pe acest calculator.', 's.punte.lucrez': 'Schimb legătura…', 's.punte.copie': 'Copia setărilor dinainte: {0}',
+    's.punte.nota': 'Jarvis scrie doar intrările lui în setările Claude Code (uneltele „jarvis” și două cârlige, la începutul și la sfârșitul unei sesiuni) și face întâi o copie a fișierului, lângă el. Chatul claude.ai nu poate fi legat automat: de acolo Jarvis aduce în continuare exporturile.',
   },
   en: {
     'st.repaus': 'idle', 'st.ascult': 'listening', 'st.gandesc': 'thinking', 'st.vorbesc': 'speaking',
@@ -141,6 +145,10 @@ export const TEXTE = {
     's.despre.actualizari': 'Check for updates', 's.despre.actualizari.nota': 'Opens the releases page on GitHub. Jarvis does not update itself.', 's.despre.pagina': 'Project page', 's.despre.licente': 'Licences',
     's.lic.jarvis': 'Jarvis: MIT.', 's.lic.node': 'Node.js: MIT. npm: Artistic License 2.0.', 's.lic.motoare': 'The engines are downloaded from their makers: Claude Agent SDK (Anthropic terms), Codex SDK (OpenAI, Apache 2.0).',
     's.lic.trezire': '"Hey Jarvis": ONNX Runtime Web (MIT) and the openWakeWord models (CC BY-NC-SA 4.0, non-commercial use only).', 's.lic.vreme': 'Forecast: Open-Meteo.com (CC BY 4.0).', 's.lic.local': 'The local model and the local voice do not ship with Jarvis: they carry the licences of the programs you install.',
+    // The link with Claude Code and the Night button (bridge).
+    'b.noaptea': 'Night', 's.punte': 'Link with Claude Code', 's.punte.pornita': 'On. Claude Code sessions learn where you left off with Jarvis and leave their summary in its memory.', 's.punte.oprita': 'Off. Jarvis and Claude Code do not know about each other.',
+    's.punte.reparat': 'Only half set, or pointing to an older install. Turn it off and on again.', 's.punte.fara': 'Claude Code was not found on this computer.', 's.punte.lucrez': 'Changing the link…', 's.punte.copie': 'Backup of the previous settings: {0}',
+    's.punte.nota': 'Jarvis writes only its own entries into the Claude Code settings (the "jarvis" tools and two hooks, at the start and at the end of a session) and first makes a copy of the file, next to it. The claude.ai chat cannot be linked automatically: Jarvis keeps importing its exports.',
   },
 };
 

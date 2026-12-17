@@ -27,7 +27,7 @@ const detaliiAcord = (i) => (i.file_path ? [i.file_path, i.content ?? (i.new_str
 const scurt = (t, max) => (t.length > max ? t.slice(0, max) + '\n[… restul e pe calculator, în istoricul lui Jarvis]' : t);
 
 /* ---------- Ce vede un ecran când se deschide ---------- */
-const pentruEcran = ({ nr, id, la, deLa, cerere, raspuns, eroare, model, effort, nivel, motiv, portofel, dece, agent, anunt, raport }) => ({ nr, id, la, deLa, cerere: scurt(cerere, 4000), raspuns: scurt(raspuns, 6000), eroare, model, effort, nivel, motiv, portofel, dece, agent, ...(anunt ? { anunt: true, raport } : {}) });
+const pentruEcran = ({ nr, id, la, deLa, cerere, raspuns, eroare, model, effort, nivel, motiv, portofel, dece, agent, anunt, raport, panou }) => ({ nr, id, la, deLa, cerere: scurt(cerere, 4000), raspuns: scurt(raspuns, 6000), eroare, model, effort, nivel, motiv, portofel, dece, agent, ...(anunt ? { anunt: true, raport, panou } : {}) });
 // Cât încape într-un mesaj spre telefon: dacă schimburile sunt lungi, vin mai puține, iar restul la cerere.
 export function istoric(inainte, cate = 20) {
   const l = ultimele(cate, inainte).map(pentruEcran); let loc = 110_000, i = l.length;

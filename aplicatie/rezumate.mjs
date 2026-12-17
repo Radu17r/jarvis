@@ -51,19 +51,20 @@ let inCurs = null;
  * Face fișele care lipsesc, în loturi, până la plafonul nopții. `intreaba({ sistem, text, schema, semnal })` întoarce { r, cost } sau null când nu are din ce plăti.
  * Întoarce { facute, cost, ramase, oprit }.
  */
-export function ruleazaRezumate({ intreaba, plafon = PLAFON_NOAPTE, acum = Date.now(), semnal } = {}) {
+export function ruleazaRezumate({ intreaba, plafon = PLAFON_NOAPTE, acum = Date.now(), semnal, doar = null } = {}) {
   return (inCurs ??= (async () => {
-    const st = citeste(), n = noaptea(acum); if (st.noaptea !== n) { st.noaptea = n; st.costNoapte = 0; }
-    const rand = deFacut(st, acum); let facute = 0, cost = 0, oprit = 'gata';
+    const st = citeste(), n = noaptea(acum), [ZIUA, COST] = doar ? ['ziPunte', 'costPunte'] : ['noaptea', 'costNoapte']; if (st[ZIUA] !== n) { st[ZIUA] = n; st[COST] = 0; } // fișele cerute anume au socoteala lor, ca să nu sară rularea de noapte
+    // `doar`: fișele cerute anume (o sesiune Claude Code abia încheiată), fără să aștepte noaptea; plafonul rămâne același.
+    const rand = doar ? fise().filter((k) => doar.includes(k.id) && k.mesaje >= 2 && st.conv[k.id]?.mesaje !== k.mesaje) : deFacut(st, acum); let facute = 0, cost = 0, oprit = 'gata';
     while (rand.length) {
       if (semnal?.aborted) { oprit = 'oprit'; break; }
-      if (st.costNoapte >= plafon) { oprit = 'plafon'; break; }
+      if (st[COST] >= plafon) { oprit = 'plafon'; break; }
       const lot = []; let marime = 0;
       while (rand.length && lot.length < LOT_CONVERSATII) { const k = rand[0], x = textul(k, st.conv[k.id]); if (lot.length && marime + x.text.length > LOT_CARACTERE) break; rand.shift(); lot.push({ k, ...x }); marime += x.text.length; }
       const text = lot.map((x, i) => `<conversatie id="c${i + 1}" titlu="${curat(x.k.titlu, 80).replace(/["<>]/g, ' ')}">\n${x.text}\n</conversatie>`).join('\n\n');
       let r; try { r = await intreaba({ sistem: SISTEM, text: `Fă câte o fișă pentru fiecare dintre cele ${lot.length} conversații de mai jos.\n\n${text}`, schema: SCHEMA, semnal }); } catch (e) { oprit = 'eroare: ' + String(e.message).slice(0, 120); break; }
       if (!r) { oprit = 'fara-plata'; break; }
-      cost += r.cost || 0; st.costNoapte += r.cost || 0;
+      cost += r.cost || 0; st[COST] += r.cost || 0;
       const primite = new Map((Array.isArray(r.r?.fise) ? r.r.fise : []).map((f) => [String(f?.id), f]));
       for (const [i, x] of lot.entries()) {
         const f = primite.get('c' + (i + 1)); if (!f) continue; // fără fișă în răspuns: rămâne pentru data viitoare
@@ -73,8 +74,10 @@ export function ruleazaRezumate({ intreaba, plafon = PLAFON_NOAPTE, acum = Date.
       scrie(st);
       if (!primite.size) { oprit = 'raspuns-gol'; break; }
     }
+    const r = { la: new Date().toISOString(), facute, cost: Math.round(cost * 1e4) / 1e4, ramase: deFacut(st, acum).length, oprit };
+    if (doar) { scrie(st); return r; }
     if (oprit === 'fara-plata' && !facute) st.noaptea = ''; // niciun cont din care să plătească acum: mai încearcă mai târziu
-    st.ultima = { la: new Date().toISOString(), facute, cost: Math.round(cost * 1e4) / 1e4, ramase: deFacut(st, acum).length, oprit }; scrie(st);
+    st.ultima = r; scrie(st);
     return st.ultima;
   })().finally(() => { inCurs = null; }));
 }
@@ -88,6 +91,8 @@ export function porneste({ intreaba, inainte = async () => {}, jurnal = console.
   setTimeout(verifica, 90_000).unref(); setInterval(verifica, 15 * 60_000).unref();
 }
 
+/** Fișa unei conversații, dacă există. */
+export const fisaPentru = (id) => citeste().conv[id] ?? null;
 /** Pentru panoul Conversații. */
 export function stareRezumate() { const st = citeste(); return { fise: Object.keys(st.conv).length, ultima: st.ultima }; }
 

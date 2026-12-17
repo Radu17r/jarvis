@@ -117,6 +117,7 @@ let leg = {
   stare: () => local('/api/stare'), sesiune: () => local('/api/sesiune'), proiecte: () => local('/api/proiecte'), conversatii: (cautare) => local('/api/conversatii', { cautare }),
   trimite: (m) => local('/api/trimite', m), istoric: async (inainte) => (await local('/api/istoric', { inainte })).lista,
   agenti: () => local('/api/agenti'), agent: (id) => local('/api/agent', { id }), comutaAgent: (id, pornit) => local('/api/agent/comuta', { id, pornit }),
+  punte: (ce, date) => local('/api/punte', { ce, date }),
   raport: (id, vazut) => local('/api/raport', { id, vazut }), raportActiune: (raport, id) => local('/api/raport/actiune', { raport, id }), raportAcum: () => local('/api/raport/acum', {}), raportSetari: (s) => local('/api/raport/setari', s),
   setari: (pune, alt) => local('/api/setari', { ...(pune ? { pune } : {}), ...(alt ?? {}) }), memorie: () => local('/api/memorie', {}),
   autonom: (v) => local('/api/autonom', { v }), acord: (id, da) => cere('/api/acord', { id, da }), opreste: () => cere('/api/stop'),
@@ -195,7 +196,7 @@ function aplica(e) {
   if (e.tip === 'telefon') { if (turele.get(e.lucrare)?.lucreaza) $('#lucru').textContent = T('lucru.telefon', e.ce ?? T('lucru.lucrez')); return; }
   if (e.tip === 'telefon-gata' || e.tip === 'telefon-stare' || e.tip === 'raport-telefon') return;
   if (e.tip === 'autonom') return puneLiber(e.v);
-  if (e.tip === 'anunt') { if (!turele.has(e.id)) { anunt(e.id, e); puneZilele(); jos(); } return; }
+  if (e.tip === 'anunt') { if (!turele.has(e.id)) { anunt(e.id, e); puneZilele(); jos(); if (e.panou && document.hidden && S.notificari?.sistem && globalThis.Notification?.permission === 'granted') { try { new Notification('Jarvis', { body: e.text.slice(0, 160), tag: 'jarvis-' + e.panou }); } catch {} } } return; }
   if (e.tip === 'agent-comutat') return void arataStarea();
   let t = turele.get(e.id); const a = mele.get(e.id);
   if (e.tip === 'cerere') { t ??= turaNoua(e.id, e); t.netrimisa = false; incepe(t); puneZilele(); jos(a !== undefined); return arataOcupat(); }
@@ -221,10 +222,11 @@ async function spune(text, a) {
 
 /** Reface ecranul din ce știe calculatorul: ultimele schimburi și lucrările în curs. */
 let celMaiVechi = 0;
-function dinIstoric(x, inainteDe = null) { if (x.anunt) return anunt(x.id ?? 'nr-' + x.nr, { text: x.raspuns, la: x.la, raport: x.raport }, inainteDe); incheie(turaNoua(x.id ?? 'nr-' + x.nr, { text: x.cerere, la: x.la, deLa: x.deLa }, inainteDe), x.raspuns, x.eroare); }
+function dinIstoric(x, inainteDe = null) { if (x.anunt) return anunt(x.id ?? 'nr-' + x.nr, { text: x.raspuns, la: x.la, raport: x.raport, panou: x.panou }, inainteDe); incheie(turaNoua(x.id ?? 'nr-' + x.nr, { text: x.cerere, la: x.la, deLa: x.deLa }, inainteDe), x.raspuns, x.eroare); }
 function anunt(id, e, inainteDe = null) {
   const t = turaNoua(id, { text: '', la: e.la, anunt: true }, inainteDe); incheie(t, e.text);
   if (e.raport) { const b = h('button', 'legatura', T('raport.deschide')); b.type = 'button'; b.onclick = () => arataVederea('raport'); t.el.append(b); }
+  if (e.panou === 'noapte' || e.panou === 'brief') { const b = h('button', 'legatura', e.panou === 'brief' ? 'Deschide briefingul' : 'Deschide Noaptea'); b.type = 'button'; b.onclick = () => deschideNoaptea(e.panou); t.el.append(b); }
 }
 function refa(s) {
   const ramase = [...turele.values()].filter((t) => t.netrimisa); turele.clear(); $('#ture').replaceChildren(); auzit = null; graf.sesiune(s);
@@ -479,7 +481,10 @@ $('#b-agenti').onclick = () => arataGraful(!graf.deschis);
 $('#b-raport').onclick = () => arataVederea(raport.deschis ? null : 'raport');
 $('#b-setari').onclick = () => arataVederea(setari.deschis ? null : 'setari');
 const panouri = () => import('./panouri.mjs');
-$('#b-proiecte').onclick = async () => { inchidePanourile(); (await panouri()).proiecte({ leg, intreaba: (t) => { puneText(t); camp.focus(); } }); };
+// Noaptea: tura de noapte, briefingul și legătura cu Claude Code, în aceeași foaie ca proiectele.
+async function deschideNoaptea(la) { inchidePanourile(); (await import('./noaptea.mjs')).noaptea({ leg, pePC: PC, la, spune: (t) => { const a = ++tura; vorbeste(pentruVoce(t), a).then(() => a === tura && linisteste()); } }); }
+$('#b-noaptea').onclick = () => deschideNoaptea();
+$('#b-proiecte').onclick = async () => { inchidePanourile(); (await panouri()).proiecte({ leg, pePC: PC, intreaba: (t) => { puneText(t); camp.focus(); } }); };
 $('#b-conversatii').onclick = async () => { inchidePanourile(); (await panouri()).conversatii({ leg, continua, pePC: PC, adu: () => local('/api/conversatii/adu', {}) }); };
 
 /* ---------- Setările ---------- */
