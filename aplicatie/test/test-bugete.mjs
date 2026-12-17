@@ -90,7 +90,7 @@ test('panoul de costuri primește bugetele, pe calculator și pe telefon; schimb
   assert.match(sursa('copie.mjs'), /'bugete\.json'/); assert.doesNotMatch(sursa('bugete.mjs'), /fetch\(|node:https?|node:net|node:child_process/);
 });
 
-test('uneltele lui Jarvis: „cât am cheltuit pe X” și „notează 12 dolari la Higgsfield pe X”; nu plătesc nimic', () => {
+test('uneltele lui Jarvis: „cât am cheltuit pe X” și „notează 12 dolari pe credite de generare la X”; nu plătesc nimic', () => {
   gol(); const [citeste, noteaza] = B.unelteBugete(() => costuri({ acum: ACUM, istoric: ISTORIC })); assert.deepEqual([citeste.nume, citeste.citeste, noteaza.nume, noteaza.citeste], ['buget', true, 'buget_noteaza', false]);
   assert.equal(noteaza.ruleaza({ actiune: 'buget', proiect: 'Clip de prezentare', client: 'Studio Exemplu', suma: 10 }, null, acum), 'Am pus bugetul lunar de $10.00 pentru Clip de prezentare. Te anunț la 80%.');
   assert.equal(noteaza.ruleaza({ actiune: 'cost_extern', proiect: 'Clip de prezentare', suma: '5,4', pentru: 'credite de generare' }, null, acum), 'Am notat $5.40 pentru credite de generare, pe Clip de prezentare. Clip de prezentare (Studio Exemplu) e aproape de bugetul lunii: $8.40 din $10.00, adică 84% ($3.00 din creditul API și $5.40 costuri din afară).');

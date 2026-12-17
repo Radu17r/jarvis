@@ -31,6 +31,7 @@ const ECRANE = {
   'fișierele din chat': ['fisiere-chat.mjs'],
   'Clienți': ['clienti.mjs', 'studio.mjs'],
   'bugetele din Costuri': ['bugete.mjs'],
+  'Gust': ['gust.mjs'],
   'pagina de pe telefon (împerecherea, legătura, acordurile, aplicația Android)': ['telefon.mjs', 'legatura-telefon.mjs', 'acorduri-telefon.mjs', 'android.mjs', 'cripto.mjs'],
 };
 const DIN_ECRANE = Object.values(ECRANE).flat();

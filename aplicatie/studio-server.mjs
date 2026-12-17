@@ -3,6 +3,7 @@
 import { ps } from './config.mjs';
 import * as B from './bugete.mjs';
 import * as K from './clienti.mjs';
+import * as G from './gust.mjs';
 import { costuri } from './costuri.mjs';
 import { setari } from './setari.mjs';
 
@@ -36,8 +37,20 @@ export function verificaBugete({ anunta = anuntaStudio, acum = Date.now() } = {}
   const text = 'Buget: ' + noi.map(B.textBuget).join(' ');
   B.marcheazaAnuntate(noi, c.start); anunta?.(text, { panou: 'costuri' }); return text;
 }
-/** Uneltele lui Jarvis pentru clienți și bugete, la ambele motoare și la modelul local. */
-export const unelteStudio = () => [...K.unelteClienti(), ...B.unelteBugete(() => costuri())];
+/* ---------- Gustul învățat ---------- */
+/** Cererile foii Gust. De pe telefon se văd regulile și se pot confirma, șterge sau adăuga; fișierul de gust se alege și se schimbă doar de pe calculator. */
+export function cereGust(ce, date, dePe = 'calculator', acum = Date.now()) {
+  const pePC = dePe === 'calculator'; date = obiect(date);
+  if (ce === 'aproba') { doarPC(pePC); const r = G.aplicaPropunere(date.chei, { aprobat: date.aprobat === true, pePC, acum }); semn({ tip: 'gust' }); return { ...G.pagina({ pePC, acum }), adaugate: r.adaugate }; }
+  if (ce !== 'stare') { if (!G.eSchimbare(ce)) throw new Error('Cerere necunoscută.'); G.schimba(ce, ce === 'noteaza' ? { ...date, explicit: true, sursa: 'om' } : date, { acum, pePC }); semn({ tip: 'gust' }); }
+  return G.pagina({ pePC, acum });
+}
+/** Regulile de gust pentru cererea unui agent (montaj, fotografie); gol pentru ceilalți. */
+export const gustPentruAgent = (id) => { try { return G.textPentruAgent(id); } catch { return ''; } };
+/** Regulile sigure, pentru propunerile turei de noapte. */
+export const gustPentruPropuneri = () => G.pentruPropuneri();
+/** Uneltele lui Jarvis pentru clienți, bugete și gust, la ambele motoare și la modelul local. */
+export const unelteStudio = () => [...K.unelteClienti(), ...B.unelteBugete(() => costuri()), ...G.unelteGust()];
 
 /* ---------- Ce se leagă în server ---------- */
 const ALEGE = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d = New-Object Windows.Forms.OpenFileDialog; $d.Title = '{titlu}'; $d.Filter = '{filtru}'; if ($d.ShowDialog($f) -eq 'OK') { $d.FileName }";
@@ -47,12 +60,15 @@ export const COMENZI_STUDIO = {
   '/api/clienti': async (b, res, json) => json(res, 200, cereClienti(String(b.ce ?? 'stare'), b.date, 'calculator')),
   // Fereastra Windows de ales un fișier: tabelul de adus sau contractul unui proiect (se ține minte doar calea).
   '/api/bugete': async (b, res, json) => json(res, 200, cereBugete(String(b.ce ?? 'stare'), b.date)),
+  '/api/gust': async (b, res, json) => json(res, 200, cereGust(String(b.ce ?? 'stare'), b.date, 'calculator')),
+  '/api/gust/alege': async (b, res, json) => json(res, 200, { fisier: await alege('Alege fișierul de gust', 'Text (*.md;*.txt)|*.md;*.txt') }),
   '/api/clienti/alege': async (b, res, json) => json(res, 200, { fisier: b.fel === 'contract' ? await alege('Alege contractul', 'Documente (*.pdf;*.docx;*.doc;*.odt)|*.pdf;*.docx;*.doc;*.odt|Toate fișierele (*.*)|*.*') : await alege('Alege tabelul cu clienți', 'Tabele (*.csv;*.tsv;*.md;*.txt)|*.csv;*.tsv;*.md;*.txt') }),
 };
 /** Cererile venite de pe telefon. Întoarce true dacă a răspuns; o eroare ajunge pe telefon ca mesaj. */
 export async function dePeTelefonStudio(c, emite) {
   const raspunde = (f) => { try { emite(f()); } catch (e) { emite({ tip: 'eroare', mesaj: String(e.message).slice(0, 300) }); } return true; };
   if (c.tip === 'clienti') return raspunde(() => cereClienti(String(c.ce ?? 'stare'), c.date, 'telefon'));
+  if (c.tip === 'gust') return raspunde(() => cereGust(String(c.ce ?? 'stare'), c.date, 'telefon'));
   if (c.tip === 'bugete') return raspunde(() => cereBugete(String(c.ce ?? 'stare'), c.date));
   return false;
 }

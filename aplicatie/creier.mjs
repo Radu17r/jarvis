@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { PRIVAT, areCheie, cheia, config, ps } from './config.mjs';
 import { agent, agenti, agentiActivi, promptAgent } from './agenti.mjs';
 import { raspunsDirect } from './clienti.mjs';
-import { unelteStudio } from './studio-server.mjs';
+import { gustPentruAgent, unelteStudio } from './studio-server.mjs';
 import { ultimele } from './istoric.mjs';
 import { cont, conectat, exe, incarca, instalat, mediuCurat } from './motoare.mjs';
 import { alegeMotor, aplicaPlata, areNevoieDeNet, cerePlata, clasificaEroare, laPlanPlin } from './alegeri.mjs';
@@ -194,7 +194,7 @@ async function* candEGata(nume, text, legatura, terminat) {
 }
 
 async function cuClaude(query, text, d, p, env, { autonom, emite, cereAcord, opreste, testMediu, conversatie, lucrare }) {
-  let final = '', cost = 0, eroare = null, limita = null, cautari = 0, gata; const terminat = new Promise((r) => (gata = r)), legatura = {}, a = agent(d.agent), cerere = cuContext(text, { conversatie, cunostinte: a && !a.prompt ? stiut().trim() : '' }), asteapta = agent(d.agent)?.asteaptaConector;
+  let final = '', cost = 0, eroare = null, limita = null, cautari = 0, gata; const terminat = new Promise((r) => (gata = r)), legatura = {}, a = agent(d.agent), cerere = cuContext(text, { conversatie, cunostinte: [a && !a.prompt ? stiut().trim() : '', gustPentruAgent(d.agent)].filter(Boolean).join('\n\n') }), asteapta = agent(d.agent)?.asteaptaConector;
   // Pozele și PDF-urile mici trase în chat merg ca atașamente; atunci cererea pleacă pe calea cu mesaje, ca și cea care așteaptă un conector.
   const atasate = atasamente(lucrare), cuNume = asteapta && !testMediu ? asteapta : null;
   legatura.q = query({ prompt: cuNume || atasate.length ? candEGata(cuNume, atasate.length ? [{ type: 'text', text: cerere }, ...atasate] : cerere, legatura, terminat) : cerere, options: optiuniClaude(d, { autonom, env, cereAcord, opreste, portofel: p, lucrare, emite }) });

@@ -8,7 +8,7 @@ import { exe, incarca, instalat, mediuCurat } from './motoare.mjs';
 import * as N from './noapte.mjs';
 import * as P from './punte.mjs';
 import * as I from './punte-inregistrare.mjs';
-import { sectiuniBrief } from './studio-server.mjs';
+import { gustPentruPropuneri, sectiuniBrief } from './studio-server.mjs';
 import { prognoza } from './unelte.mjs';
 
 // Sesiunile pe care le pornește Jarvis însuși (motorul moștenește mediul) nu primesc context de la el și nu intră în coada lui.
@@ -45,7 +45,7 @@ export function creeazaPunte(d, { ceasuri = true } = {}) {
     let conversatii = [], taskuri = '';
     try { conversatii = (d.conv?.recente({ limita: 12, dinZile: 7 }) ?? []).map((c) => `${c.titlu}${c.ultimulMesaj ? ': ' + c.ultimulMesaj : ''}`); } catch {}
     try { const f = config().personal?.taskuri; if (f) taskuri = readFileSync(f, 'utf8').slice(0, 3000); } catch {}
-    return { proiecte: titluri(), laTine: laTine(), conversatii, note: P.note({ limita: 6 }).map((n) => `${n.proiect}: ${n.text}`), taskuri };
+    return { proiecte: titluri(), laTine: laTine(), conversatii, note: P.note({ limita: 6 }).map((n) => `${n.proiect}: ${n.text}`), taskuri, gust: (() => { try { return gustPentruPropuneri(); } catch { return []; } })() };
   };
   const propuneri = async () => ({ intreaba: (await cont()).claude ? intreaba : null, date: datePropuneri() });
   const laPropuneri = (noi, s) => { const singure = noi.filter((t) => N.ruleazaSingur(t, s) && !t.interzis).length; d.anunta(`Am ${noi.length === 1 ? 'o propunere' : noi.length + ' propuneri'} pentru tura de noapte (${s.deLa}–${s.panaLa}). ${singure ? (singure === noi.length ? 'Rulează singure' : `${singure} rulează singure`) + ', dacă nu le scoți.' : 'Niciuna nu rulează până nu o bifezi.'} Le vezi la Noaptea.`, { panou: 'noapte' }); };

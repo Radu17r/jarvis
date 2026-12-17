@@ -28,3 +28,7 @@
 /* ---------- Bugetele din Costuri ---------- */
 #sertar .st-rand { grid-column: 1 / -1; color: var(--stins); font-size: 14px; }
 #sertar .st-rand.st-urgent { color: var(--alarma); }
+
+/* ---------- Gustul ---------- */
+#sertar .st-regula > p { margin: 0 0 4px; }
+#sertar .st-diff { margin: 4px 0 10px; padding: 8px 12px; background: var(--fond); border: 1px solid var(--linie); border-radius: 8px; font: 13.5px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }

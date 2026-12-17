@@ -16,7 +16,12 @@ export async function deschideClienti() {
 /** Secțiunea de bugete din panoul Costuri: (date, umple) → noduri. */
 export const sectiuneBugete = (d, umple) => bugete(d, { cere: cerere('bugete', '/api/bugete'), umple });
 
-const BUTOANE = [['b-clienti', 'k.buton', deschideClienti]];
+export async function deschideGust() {
+  o.inchide?.(); foaie = null;
+  foaie = { tip: 'gust', ...(await (await import('./gust.mjs')).gust({ cere: cerere('gust', '/api/gust'), pePC: o.pePC, alege: o.pePC ? () => o.local('/api/gust/alege', {}) : null })) };
+}
+
+const BUTOANE = [['b-clienti', 'k.buton', deschideClienti], ['b-gust', 'k.g.buton', deschideGust]];
 /** `cere(tip, cale, date)`: cererea către calculator; `local`: cererea directă, doar pe calculator; `pePC`; `inchide`: închide panourile laterale. */
 export function pornesteStudio(optiuni) {
   o = { ...o, ...optiuni };
