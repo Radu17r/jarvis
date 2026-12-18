@@ -194,6 +194,8 @@ export function optiuniClaude(d, { autonom = false, env, cereAcord, opreste, por
   if (portofel === 'api') o.maxBudgetUsd = BUGET_CERERE;
   // Treapta 1 (Haiku 5.5, efort mic): fără gândire, primul cuvânt vine mai repede. Haiku 5.5 o acceptă oprită doar până la efortul „high”; Opus 5.5 și Sonnet 5.5 o refuză, deci doar aici.
   if (d.model === 'Haiku 5.5' && d.effort === 'low') o.thinking = { type: 'disabled' };
+  // Opus rapid (Setări › Voce, oprit din fabrică): doar pe voce, din credit API, la preț dublu. Setarea pleacă la Claude Code pe canalul de pornire, nu în linia de comandă.
+  if (d.rapid) Object.assign(o, { settings: { fastMode: true }, settingsDelivery: 'initialize' });
   if (a?.prompt) Object.assign(o, { agent: 'jarvis-' + a.id, agents: { ['jarvis-' + a.id]: { description: a.descriere, prompt: despre() + '\n\n' + promptAgent(a), tools: [...a.unelte, 'mcp__jarvis__tine_minte', 'mcp__jarvis__plata', 'mcp__jarvis__despre_mine'] } } });
   else if (a) { Object.assign(o, { agent: 'jarvis-' + a.id, settingSources: ['user'] }); if (a.conectori) Object.assign(o.mcpServers, JSON.parse(readFileSync(a.conectori, 'utf8'))); }
   else if (d.nivel <= 1) Object.assign(o, { systemPrompt: sistem(despre() + CAUTARE + ' Răspunzi în 1-3 propoziții.'), tools: ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch'] });
@@ -597,6 +599,8 @@ async function ruleazaCuMasca(text, { autonom, emite, cereAcord, opreste, testMe
   const plin = d.portofel === 'abonament' && S.plata !== 'abonament' ? planPlin() : null;
   if (plin) { const x = laPlanPlin(d, s, S.plata, textPlin(plin), agent(d.agent)?.nume); if (x.eroare) return greseala(x.eroare); d = x.d; }
   d = treaptaDinCredit(d); // nivel 3 din credit: Sonnet, dacă nu a cerut el alt model
+  // Opus rapid pe voce (Setări › Voce): cererea rostită, nivel 3–4, pe Opus, din creditul API. Altfel nimic nu se schimbă.
+  if (vorbit && S.voce?.rapid === true && d.portofel === 'api' && d.model === 'Opus 5.5' && (d.nivel === 3 || d.nivel === 4)) d = { ...d, rapid: true };
   const a = agent(d.agent); if (a?.val === 2) return greseala(`Agentul ${a.nume} nu e conectat încă.`);
   await confirmat();
   decizie();

@@ -28,6 +28,7 @@ export function parteVoci(u, d, proba) {
     rand(t('s.voce.ro'), t('s.voce.limba.nota'), alegere('ro')),
     rand(t('s.voce.en'), null, alegere('en')),
     rand(t('s.voce.efect'), t('s.voce.efect.nota'), comutator(s.voce.efect, (x) => pune({ voce: { efect: x } }))),
+    rand(t('s.voce.rapid'), t('s.voce.rapid.nota'), comutator(!!s.voce.rapid, (x) => pune({ voce: { rapid: x } }))),
   ];
 }
 

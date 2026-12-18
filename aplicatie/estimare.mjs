@@ -21,10 +21,10 @@ export function estimeaza(d, istoric = []) {
   const nivel = Number(d?.nivel); if (!(nivel >= 3) || !d.model || d.model === 'Fără model' || d.model === 'Local') return null;
   const tip = TIPIC[Math.min(5, nivel)], baza = costTokeni(d.model, tip.tokeni);
   // Ce au costat de fapt cererile la fel (același nivel și model, plătite din credit), din ultimele luni: mediana, ca o cerere neobișnuită să nu strice estimarea.
-  const la = istoric.filter((x) => x && !x.eroare && x.nivel === nivel && x.model === d.model && x.portofel === 'api' && Number(x.cost) > 0).slice(-30).map((x) => Number(x.cost));
-  const cost = la.length >= 3 ? mediana(la) : baza;
-  const tokeni = Math.round(la.length >= 3 ? tip.tokeni * (cost / baza) : tip.tokeni);
-  return { tokeni, cost: rot(cost, cost < 0.1 ? 3 : 2), minute: tip.min, model: d.model, portofel: d.portofel ?? '', dinIstoric: la.length >= 3, cate: la.length };
+  const la = istoric.filter((x) => x && !x.eroare && !x.rapid && x.nivel === nivel && x.model === d.model && x.portofel === 'api' && Number(x.cost) > 0).slice(-30).map((x) => Number(x.cost));
+  const standard = la.length >= 3 ? mediana(la) : baza, cost = d.rapid ? standard * 2 : standard; // Opus rapid (1.9): preț dublu
+  const tokeni = Math.round(la.length >= 3 ? tip.tokeni * (standard / baza) : tip.tokeni);
+  return { tokeni, cost: rot(cost, cost < 0.1 ? 3 : 2), minute: tip.min, model: d.model, portofel: d.portofel ?? '', dinIstoric: la.length >= 3, cate: la.length, ...(d.rapid ? { rapid: true } : {}) };
 }
 
 /** O rulare Claude Code: multe ture, citire de fișiere. Pe abonament nu costă nimic în plus; echivalentul se spune doar ca informație. */
@@ -43,5 +43,5 @@ const minuteText = (m) => (m < 1 ? 'sub un minut' : m < 60 ? `cam ${Math.round(m
 export function textEstimare(e) {
   if (!e) return '';
   const bani = e.portofel === 'api' ? `cam ${e.cost < 0.1 ? e.cost.toFixed(3) : e.cost.toFixed(2)} $ din creditul API` : `pe abonament (echivalent cam ${e.cost.toFixed(2)} $)`;
-  return `Estimare: ${bani}, ~${mii(e.tokeni)} tokeni, ${minuteText(e.minute)}, cu ${e.model}${e.dinIstoric ? `, după ${e.cate} cereri asemănătoare` : ''}.`;
+  return `Estimare: ${bani}, ~${mii(e.tokeni)} tokeni, ${minuteText(e.minute)}, cu ${e.model}${e.rapid ? ' în modul rapid (preț dublu)' : ''}${e.dinIstoric ? `, după ${e.cate} cereri asemănătoare` : ''}.`;
 }

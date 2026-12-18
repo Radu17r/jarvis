@@ -11,7 +11,7 @@ import { DE_PE_TELEFON_IDEI, IMPLICITE_IDEI, verificaIdei } from './caracter.mjs
 export const IMPLICITE = {
   limba: 'ro', tema: 'intunecat', text: 'normal',
   // `ro` și `en`: vocea aleasă pe limbă (gol = o alege Jarvis); `efect`: tratamentul ușor „Jarvis”; `invata`: învață din mers cum vorbești.
-  voce: { nume: 'Emil', viteza: 1.05, sensibilitate: 0.5, tasta: '', intrerupere: false, ro: '', en: '', efect: false, invata: true },
+  voce: { nume: 'Emil', viteza: 1.05, sensibilitate: 0.5, tasta: '', intrerupere: false, ro: '', en: '', efect: false, invata: true, rapid: false },
   mod: 'automat', plata: 'automat', avertizare80: true,
   // Piesele pentru lucrul fără internet. Adresele goale înseamnă „nu am așa ceva”; Ollama se caută singur la adresa lui obișnuită.
   local: { ollama: 'http://127.0.0.1:11434', model: '', stt: '', tts: '', pornesteVoce: '', pentruMici: false },
@@ -81,6 +81,7 @@ export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {})
       for (const l of ['ro', 'en']) if (v[l] !== undefined) { const x = String(v[l]).trim(); if (!/^[A-Za-z0-9_:-]{0,60}$/.test(x)) throw new Error('Numele vocii nu arată bine.'); n.voce[l] = x; }
       if (v.efect !== undefined) n.voce.efect = bool(v.efect, 'Efectul Jarvis');
       if (v.invata !== undefined) n.voce.invata = bool(v.invata, 'Învățarea vorbirii');
+      if (v.rapid !== undefined) n.voce.rapid = bool(v.rapid, 'Opus rapid pe voce'); // cost dublu: oprit din fabrică
     } else if (k === 'local') {
       if (!eObiect(v)) throw new Error('Setările pentru modul local nu sunt bune.');
       for (const c of Object.keys(v)) { if (!(c in IMPLICITE.local)) throw new Error('Setare necunoscută pentru modul local.'); permis('local.' + c); }

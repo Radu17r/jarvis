@@ -198,5 +198,27 @@ test('treapta 1 pe calea obișnuită: Haiku cu efort mic pornește fără gândi
   SDK.apeluri = []; SDK.joaca = () => bine('Leonardo.'); await cer('Cine a pictat Gioconda?'); assert.deepEqual(SDK.apeluri[0].options.thinking, { type: 'disabled' });
 });
 
+/* ---------- 9. Opus rapid pe voce ---------- */
+test('Opus rapid: oprit din fabrică; pornit, doar cererile rostite de nivel 3–4 pe Opus din credit API îl primesc, iar estimarea arată prețul dublu', async () => {
+  const { setari: citesteSetari } = await import('../setari.mjs'), E = await import('../estimare.mjs');
+  assert.equal(citesteSetari().voce.rapid, false); assert.throws(() => puneSetari({ voce: { rapid: 'da' } }));
+  const mare = 'analizează planul de filmare și spune-mi riscurile';
+  SDK.joaca = () => bine('Gata.'); SDK.apeluri = [];
+  await cer(mare, { plata: 'api', vorbit: true }); assert.equal(SDK.apeluri.at(-1).options.settings, undefined, 'oprit: nimic nou');
+  puneSetari({ voce: { rapid: true } });
+  try {
+    const r = await cer(mare, { plata: 'api', vorbit: true }); const o = SDK.apeluri.at(-1).options;
+    assert.equal(o.model, 'claude-opus-5-5'); assert.deepEqual(o.settings, { fastMode: true }); assert.equal(o.settingsDelivery, 'initialize'); assert.equal(r.decizie.rapid, true);
+    await cer(mare, { plata: 'api', vorbit: false }); assert.equal(SDK.apeluri.at(-1).options.settings, undefined, 'scris, nu rostit');
+    await cer(mare, { plata: 'abonament', vorbit: true }); assert.equal(SDK.apeluri.at(-1).options.settings, undefined, 'pe abonament, nu');
+    await cer('Cine a pictat Gioconda?', { plata: 'api', vorbit: true }); assert.equal(SDK.apeluri.at(-1).options.settings, undefined, 'cererile mici, nu');
+  } finally { puneSetari({ voce: { rapid: false } }); }
+  const st = E.estimeaza({ nivel: 3, model: 'Opus 5.5', portofel: 'api' }), rp = E.estimeaza({ nivel: 3, model: 'Opus 5.5', portofel: 'api', rapid: true });
+  assert.ok(Math.abs(rp.cost - st.cost * 2) < 0.011); assert.match(E.textEstimare(rp), /modul rapid \(preț dublu\)/);
+  // Pagina arată prețul în setare, în ambele limbi.
+  const i18n = citeste('web', 'i18n.mjs'); assert.match(i18n, /'s\.voce\.rapid\.nota': '[^']*preț dublu \(8 \$ \/ 40 \$/); assert.match(i18n, /double the price \(\$8 \/ \$40/);
+  assert.match(citeste('web', 'setari-voce.mjs'), /comutator\(!!s\.voce\.rapid/);
+});
+
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }
 rmSync(D, { recursive: true, force: true, maxRetries: 3 }); console.log(`\n${teste.length - rele} din ${teste.length} teste trecute.`); process.exit(rele ? 1 : 0);
