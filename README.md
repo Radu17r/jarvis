@@ -50,6 +50,15 @@ Asistent personal pentru Windows, cu voce, scris și telefon. Vorbești cu un si
   - Cască: modul pentru mașină sau căști, pe telefon: răspunsuri scurte, anunțurile importante citite singure, „da” sau „nu” cu vocea (trimiterile, ștergerile și plățile rămân pe ecran); în aplicația Android poate porni singur la conectarea căștilor
   - Telecomandă: telefonul pornește, oprește, mută și marchează previzualizarea deschisă în Studio pe calculator (nu Premiere); observațiile intră cu timecodul
 
+## Ce e nou în 1.9.0: viteză
+
+- Sfârșitul frazei e recunoscut după sens; o frază încheiată pleacă mai devreme și se retrage dacă mai vorbești.
+- Mai multe răspunsuri fără model: calcule, versiunea, cât ai cheltuit, ce model a răspuns, „repetă”.
+- Calea rapidă din creditul API: Haiku răspunde direct sau trimite mai sus, fără judecător separat (întrebările neclare: de la ~3 s la ~1 s).
+- Gândirea oprită pe Haiku la nivelul 1; vremea adusă dinainte; fraze de așteptare rostite cu vocea aleasă.
+- Releul trimite mai repede (urcă din nou `releu/api.php` pe hosting).
+- Mod rapid Opus pentru voce, din credit, oprit implicit (de 2 ori mai scump).
+
 ## Ce e nou în 1.8.0
 
 Șapte ramuri unite: securitate, legal, viteză, reparații, Însoțitorul, Teren și Atelier. Aplicația Android e 1.4.0.
