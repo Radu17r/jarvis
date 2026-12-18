@@ -82,7 +82,7 @@ class EcranTelefon : Activity() {
     private fun stergeTot() {
         AlertDialog.Builder(this).setTitle("Ștergi datele lui Jarvis de pe telefon?")
             .setMessage("Se șterg legătura cu calculatorul, acordurile, jurnalul și modelul offline descărcat. Nu se poate anula. Datele de pe calculator rămân; acolo se șterg din Setări › Confidențialitate.")
-            .setPositiveButton("Șterge tot") { _, _ -> (getSystemService(ACTIVITY_SERVICE) as ActivityManager).clearApplicationUserData() }
+            .setPositiveButton("Șterge tot") { _, _ -> Seif.uitaTot(this); (getSystemService(ACTIVITY_SERVICE) as ActivityManager).clearApplicationUserData() }
             .setNegativeButton("Renunță", null).show()
     }
 

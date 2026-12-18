@@ -84,6 +84,10 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
             "asr-anuleaza" -> voce.anuleaza(d.optInt("id"))
             "coada-trimisa" -> act.coadaTrimisa(d.optString("id"))
             "info" -> raspunde(id, info())
+            // R10: cheile legăturii cu calculatorul, în seiful cu cheie din Android Keystore (nu în localStorage-ul paginii).
+            "seif-citeste" -> scop.launch { try { val r = Seif.pentru(ctx).citeste(d.optString("nume")); raspunde(id, JSONObject().put("text", if (r is app.jarvis.android.nucleu.SeifChei.Citire.Gasit) r.text else JSONObject.NULL).put("stricat", r is app.jarvis.android.nucleu.SeifChei.Citire.Stricat)) } catch (e: Exception) { refuza(id, e.message ?: "Seiful nu a răspuns.") } }
+            "seif-scrie" -> scop.launch { try { Seif.pentru(ctx).scrie(d.optString("nume"), d.optString("text")); raspunde(id, null) } catch (e: Exception) { refuza(id, e.message ?: "Seiful nu a răspuns.") } }
+            "seif-sterge" -> scop.launch { try { Seif.pentru(ctx).sterge(d.optString("nume")); raspunde(id, null) } catch (e: Exception) { refuza(id, e.message ?: "Seiful nu a răspuns.") } }
             "casca-stare" -> raspunde(id, JSONObject().put("conectat", casca.conectat).put("automat", Casca.automat(ctx)))
             "acord-arata" -> acordArata(id, d)
             "acord-inchide" -> { AcordNotificare.inchide(ctx, d.optString("id")); raspunde(id, null) }

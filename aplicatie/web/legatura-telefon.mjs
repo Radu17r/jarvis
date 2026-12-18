@@ -27,6 +27,26 @@ async function cere(corp, token, ms = 15_000, semnal) {
 
 export function esteImperecheat() { return !!citeste(); }
 
+/**
+ * R10: în aplicația Android (puntea nativă de la versiunea 5), cheile legăturii stau în seiful aplicației, criptate cu o cheie din Android Keystore
+ * care nu iese niciodată din telefon; pagina le ține doar în memorie cât e deschisă. O legătură veche din localStorage se mută în seif și se șterge de acolo.
+ * Fără punte (browser, PC) nu schimbă nimic. Întoarce 'seif' sau 'local'.
+ */
+export async function pregatesteSeif(nativ, local = globalThis.localStorage) {
+  if (!nativ || Number(nativ.versiune) < 5 || typeof nativ.cere !== 'function') return 'local';
+  let text = null; try { text = (await nativ.cere('seif-citeste', { nume: 'legatura' }))?.text ?? null; } catch { return 'local'; }
+  const vechi = (() => { try { return local?.getItem(CHEIE) ?? null; } catch { return null; } })();
+  if (!text && vechi) { try { await nativ.cere('seif-scrie', { nume: 'legatura', text: vechi }); text = vechi; } catch { return 'local'; } }
+  if (vechi) { try { local.removeItem(CHEIE); } catch {} }
+  const m = new Map(text ? [[CHEIE, text]] : []);
+  mediu.memorie = {
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => { m.set(k, String(v)); if (k === CHEIE) nativ.cere('seif-scrie', { nume: 'legatura', text: String(v) }).catch(() => {}); },
+    removeItem: (k) => { m.delete(k); if (k === CHEIE) nativ.cere('seif-sterge', { nume: 'legatura' }).catch(() => {}); },
+  };
+  return 'seif';
+}
+
 /** Șterge cheile locale. Releul e anunțat, dacă se poate, ca și PC-ul să scoată telefonul din listă. */
 export function uita() {
   const s = citeste(); mem().removeItem(CHEIE); chei.clear();

@@ -18,7 +18,7 @@ const ultimul = (tip) => trimise.filter((m) => m.tip === tip).at(-1);
 const asteapta = () => new Promise((r) => setTimeout(r, 20));
 
 assert.equal(ultimul('gata').tip, 'gata');
-assert.equal(window.JarvisAndroid.versiune, 3);
+assert.equal(window.JarvisAndroid.versiune, 5);
 
 // cereri și răspunsuri
 const p = window.JarvisAndroid.cere('actiune', { actiune: 'ecran.citeste' });

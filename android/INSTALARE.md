@@ -27,6 +27,8 @@ Aplicația are memoria ei, separată de Chrome, deci telefonul se conectează o 
 2. Pe telefon, în Jarvis: **Scanează codul** (sau copiază linkul și apasă Conectează).
 3. La prima folosire a microfonului, apasă **Permite**.
 
+De la versiunea 1.5.0, cheile legăturii cu calculatorul stau criptate în seiful aplicației, cu o cheie din Android Keystore care nu iese de pe telefon; o legătură făcută cu o versiune mai veche se mută singură acolo la prima pornire. Dacă restaurezi telefonul dintr-o copie, telefonul se leagă din nou (cheia nu se copiază).
+
 ## 4. Dă-i accesul la telefon
 
 În Jarvis apasă **Telefonul**, sus în dreapta. Lista de acolo are câte un buton pentru fiecare acces. Le dai pe cele pe care le vrei; fără ele, partea respectivă pur și simplu lipsește.

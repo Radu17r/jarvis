@@ -12,7 +12,7 @@ import { creeazaReleu } from '../releu-pc.mjs';
 import { creeazaTelefon } from '../telefon-pc.mjs';
 import { leagaAndroid } from '../web/android.mjs';
 import * as C from '../web/cripto.mjs';
-import { configureaza, creeazaLegatura, esteImperecheat, imperecheaza, uita } from '../web/legatura-telefon.mjs';
+import { configureaza, creeazaLegatura, esteImperecheat, imperecheaza, pregatesteSeif, uita } from '../web/legatura-telefon.mjs';
 
 const AICI = dirname(fileURLToPath(import.meta.url)), TEMP = mkdtempSync(join(tmpdir(), 'jarvis-releu-test-'));
 const INVITATIE = randomBytes(18).toString('base64url'), sha = (t) => createHash('sha256').update(t).digest('hex');
@@ -439,6 +439,26 @@ async function cuAndroid({ asteptare = 8000, A } = {}) {
   w.brutTel = async (n, cerere) => { const s = w.telStare(); return w.brut({ a: 'schimb', canal: s.canal, rol: 'tel', trimite: [await C.sigileaza(await C.cheie(s.kTP), s.canal, 'tp', Date.now() + 500 + n, { c: 'a' + n, cerere })] }, s.tok); };
   return w;
 }
+test('R10: în aplicația Android cheile legăturii se mută din localStorage în seiful cu Keystore și nu mai stau în pagină', async () => {
+  const w = await pereche(); const vechi = w.memorie.getItem('jarvis-legatura'); assert.ok(vechi);
+  const seif = new Map(), cereri = [];
+  const nativ = { versiune: 5, cere: async (tip, d) => { cereri.push([tip, d?.nume]); if (tip === 'seif-citeste') return { text: seif.get(d.nume) ?? null }; if (tip === 'seif-scrie') { seif.set(d.nume, d.text); return null; } if (tip === 'seif-sterge') { seif.delete(d.nume); return null; } throw new Error('?'); } };
+  // Puntea veche (versiunea 4) sau browserul: nimic nu se schimbă.
+  assert.equal(await pregatesteSeif({ versiune: 4, cere: nativ.cere }, w.memorie), 'local'); assert.equal(await pregatesteSeif(null, w.memorie), 'local'); assert.equal(cereri.length, 0);
+  assert.equal(await pregatesteSeif(nativ, w.memorie), 'seif');
+  assert.equal(w.memorie.getItem('jarvis-legatura'), null, 'localStorage nu mai ține cheile'); assert.equal(seif.get('legatura'), vechi, 'mutate întocmai în seif');
+  assert.ok(esteImperecheat(), 'legătura merge mai departe din seif');
+  // Legătura lucrează din seif: un schimb cu PC-ul scrie contoarele înapoi în seif, nu în pagină.
+  w.gest = async (c, emite) => emite({ tip: 'stare', versiune: 't' });
+  assert.deepEqual(await w.leg.stare(), { versiune: 't' });
+  assert.equal(w.memorie.getItem('jarvis-legatura'), null);
+  assert.ok(cereri.some(([t]) => t === 'seif-scrie'));
+  // A doua pornire: seiful are deja legătura, localStorage e gol → se citește doar din seif.
+  cereri.length = 0; assert.equal(await pregatesteSeif(nativ, w.memorie), 'seif'); assert.deepEqual(cereri, [['seif-citeste', 'legatura']]); assert.ok(esteImperecheat());
+  uita(); await pauza(20); assert.ok(!seif.has('legatura'), '„Deconectează” golește și seiful'); assert.ok(!esteImperecheat());
+  w.telefon();
+});
+
 test('aplicația Android: pasul cerut de Jarvis se execută pe telefon o singură dată și rezultatul se întoarce prin releu', async () => {
   const w = await cuAndroid();
   assert.equal((await w.tel.pas(w.lucrare, { actiune: 'ecran.citeste' })).cod, 'fara-telefon', 'până nu dă semn aplicația, niciun pas nu pleacă'); assert.equal(w.publicate.length, 0);

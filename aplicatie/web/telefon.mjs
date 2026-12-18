@@ -1,6 +1,6 @@
 // Pornirea pe telefon: împerecherea cu PC-ul, instalarea pe ecran și starea legăturii.
 import { t } from './i18n.mjs';
-import { creeazaLegatura, esteImperecheat, imperecheaza, uita } from './legatura-telefon.mjs';
+import { creeazaLegatura, esteImperecheat, imperecheaza, pregatesteSeif, uita } from './legatura-telefon.mjs';
 
 const $ = (s) => document.querySelector(s), iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const instalata = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -40,6 +40,7 @@ function ajutorInstalare() {
 }
 
 export async function porneste({ laConectare }) {
+  await pregatesteSeif(window.JarvisAndroid); // R10: în aplicația Android, cheile legăturii stau în Keystore
   ajutorInstalare();
   navigator.serviceWorker?.register('sw.js').catch(() => {});
   addEventListener('hashchange', () => location.reload()); // cod nou scanat cu aplicația deja deschisă
