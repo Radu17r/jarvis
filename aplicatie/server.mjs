@@ -33,7 +33,7 @@ import { creeazaLegal } from './legal-server.mjs';
 import { CITIRI_INTERFATA, COMENZI_INTERFATA, WEB_INTERFATA, laSetariNoi, pornesteInterfata } from './interfata-server.mjs';
 import { MEMORIE, vremeaDinainte } from './unelte.mjs';
 import { COMENZI_IDEI, dePeTelefonIdei, pornesteIdei } from './idei-server.mjs';
-import { voce } from './voce.mjs';
+import { pregatesteUmpluturile, voce } from './voce.mjs';
 import { vorbire } from './vorbire.mjs';
 import { detaliiAgent, grafAgenti } from './graf.mjs';
 import { acord, actiuneRaport, anunta, confirma, retrage, istoric, leagaFluxul, lucrareProprie, mesajVechi, opresteLucrare, opresteTot, pasPC, pasTelefon, puneAgent, puneAutonom, schimbaSetari, semnaleaza, sesiune, stareTelefon, telefon, trimite, urmareste, intreabaSiFa } from './sesiune.mjs';
@@ -128,6 +128,7 @@ if (!process.env.JARVIS_FARA_CEASURI) {
   setTimeout(curataCopiile, 60_000).unref(); setInterval(curataCopiile, 86_400_000).unref();
   urmaresteNet(laSchimbareaNetului); setTimeout(() => verificaNet().then(() => ruleazaCoada()), 8000).unref();
   // Vremea adusă dinainte (1.9): ultima localitate cerută, la pornire și apoi la 30 de minute, ca „ce vreme e?” să nu aștepte sursa.
+  setTimeout(() => pregatesteUmpluturile().catch(() => {}), 20_000).unref();
   setTimeout(() => vremeaDinainte(), 15_000).unref(); setInterval(() => vremeaDinainte(), 30 * 60_000).unref();
   if (setari().local.pornesteVoce) pornesteVocea().then((r) => { if (r.pornit) console.log('Vocea locală pornită de Jarvis.'); }).catch((e) => console.error(e));
 }
@@ -150,6 +151,7 @@ function setariNoi(o, dePe) {
   const inainte = setari(), s = schimbaSetari(o, dePe); uitaStareaLocala(); voce.uita();
   if (s.local.pornesteVoce && s.local.pornesteVoce !== inainte.local.pornesteVoce && !process.env.JARVIS_FARA_CEASURI) pornesteVocea().catch((e) => console.error(e));
   if (s.mod !== inainte.mod) ruleazaCoada();
+  if (!process.env.JARVIS_FARA_CEASURI && (JSON.stringify(s.voce) !== JSON.stringify(inainte.voce) || s.limba !== inainte.limba || s.local.tts !== inainte.local.tts)) pregatesteUmpluturile().catch(() => {});
   laSetariNoi();
   return s;
 }

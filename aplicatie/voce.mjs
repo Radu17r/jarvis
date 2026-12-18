@@ -136,3 +136,12 @@ export function creeazaVoce({ adresa, areNet: net = () => true, alese = () => ({
 /** Vocea acestui Jarvis: adresa și alegerile vin din Setări, frazele se țin în folderul de date. */
 // Setări › Confidențialitate: „doar voci offline” înseamnă că vocile Microsoft online nu se mai cer; „Kokoro în loc de Alan” scoate vocea Piper necomercială.
 export const voce = creeazaVoce({ ocolite: () => (setari().legal?.faraAlan ? VOCI_NECOMERCIALE : []), adresa: () => setari().local.tts, areNet: () => areNet() && !setari().legal?.doarVociOffline, alese: () => ({ ro: setari().voce.ro, en: setari().voce.en }), viteza: () => setari().voce.viteza, cache: creeazaCache({ dosar: join(PRIVAT, 'voce-cache') }) });
+
+// Umpluturile (1.9): frazele scurte spuse cât lucrează o cerere mare se sintetizează dinainte, cu vocea aleasă (Piper sau edge, prin cache-ul de mai sus), ca pagina să le audă pe loc.
+export const UMPLUTURI = ['umpl.uit', 'umpl.clipa', 'umpl.ocup', 'umpl.caut'];
+/** Sintetizează umpluturile în limba paginii. Întoarce cheile reușite; fără voce pornită nu face nimic rău. */
+export async function pregatesteUmpluturile({ rosteste = (o) => voce.rosteste(o), limba = setari().limba } = {}) {
+  const { TEXTE } = await import('./web/i18n.mjs'), l = TEXTE[limba] ? limba : 'ro', gata = [];
+  for (const k of UMPLUTURI) { const text = TEXTE[l][k]; if (!text) continue; try { await rosteste({ text }); gata.push(k); } catch { /* vocea nu e pornită acum */ } }
+  return gata;
+}

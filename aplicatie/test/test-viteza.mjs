@@ -198,6 +198,19 @@ test('treapta 1 pe calea obișnuită: Haiku cu efort mic pornește fără gândi
   SDK.apeluri = []; SDK.joaca = () => bine('Leonardo.'); await cer('Cine a pictat Gioconda?'); assert.deepEqual(SDK.apeluri[0].options.thinking, { type: 'disabled' });
 });
 
+/* ---------- 6. Umpluturile rostite ---------- */
+test('umpluturile: în ambele limbi, sintetizate dinainte prin vocea aleasă; pagina le spune doar la cererile mari, după 1,2 s fără text, și nu le taie', async () => {
+  const V = await import('../voce.mjs'), { TEXTE } = await import('../web/i18n.mjs');
+  for (const l of ['ro', 'en']) for (const k of V.UMPLUTURI) assert.ok(TEXTE[l][k]?.length > 3 && TEXTE[l][k].length < 40, l + ' ' + k);
+  const spuse = []; assert.deepEqual(await V.pregatesteUmpluturile({ limba: 'ro', rosteste: async (o) => { spuse.push(o.text); } }), V.UMPLUTURI); assert.deepEqual(spuse, V.UMPLUTURI.map((k) => TEXTE.ro[k]));
+  assert.deepEqual(await V.pregatesteUmpluturile({ limba: 'en', rosteste: async () => { throw new Error('fără voce'); } }), [], 'fără voce pornită nu cade nimic');
+  const app = citeste('web', 'app.mjs'), srv = citeste('server.mjs');
+  assert.match(app, /const UMPLUTURA_MS = 1200;/); assert.match(app, /\[T\('umpl\.uit'\), T\('umpl\.clipa'\), T\('umpl\.ocup'\)\]\[a % 3\]/); assert.match(app, /\(e\.nivel >= 2 \|\| e\.agent\) && !t\.curent/); assert.match(app, /e\.nume === 'WebSearch' && !t\.curent\) umple\(t, a, T\('umpl\.caut'\)\)/);
+  assert.match(app, /mod !== 'conversatie' \|\| vocea === '' \|\| idei\.mut\(\) \|\| !areVoceJarvis\(\) \|\| !mici\.poateVorbi\(\)\) return;/, 'nu pe mut, nu pe „nu deranja”, doar în Conversație');
+  assert.match(app, /if \(t\?\.umplut && !t\.umplutGata\) \{ await t\.umplut;/, 'răspunsul așteaptă umplutura');
+  assert.match(srv, /setTimeout\(\(\) => pregatesteUmpluturile\(\)\.catch\(\(\) => \{\}\), 20_000\)\.unref\(\)/);
+});
+
 /* ---------- 7. Vremea adusă dinainte ---------- */
 test('vremea: ținută minte 30 de minute pe localitate, ultima localitate adusă dinainte, iar calea rapidă o primește direct în mesaj', async () => {
   const U = await import('../unelte.mjs'), fetchVechi = globalThis.fetch, cereri = [];

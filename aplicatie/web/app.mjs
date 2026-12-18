@@ -242,14 +242,14 @@ function aplica(e) {
   let t = turele.get(e.id); const a = mele.get(e.id);
   if (e.tip === 'cerere') { if (t && e.original) { const p = t.el.querySelector('.tu'); if (p) { p.textContent = e.text; puneOriginal(p, e.original); } } t ??= turaNoua(e.id, e); t.netrimisa = false; incepe(t); puneZilele(); jos(a !== undefined); return arataOcupat(); }
   if (!t) return;
-  if (e.tip === 'decizie') { t.decizie = e; arata(e); }
+  if (e.tip === 'decizie') { t.decizie = e; arata(e); if (a && a === tura && (e.nivel >= 2 || e.agent) && !t.curent) { clearTimeout(t.ceasUmplutura); t.ceasUmplutura = setTimeout(() => umple(t, a, [T('umpl.uit'), T('umpl.clipa'), T('umpl.ocup')][a % 3]), UMPLUTURA_MS); } }
   else if (e.tip === 'pas') activ(e.agent);
-  else if (e.tip === 'unealta') { $('#lucru').textContent = T('lucru.cu', e.nume.replace(/^mcp__/, '').replaceAll('__', ' · ').replaceAll('_', ' ')); if (e.agent) activ(e.agent); t.curent = ''; scrieViu(t); }
-  else if (e.tip === 'text') { t.curent += e.bucata; scrieViu(t); jos(); if (a && a === tura) dinMers(t, a); }
+  else if (e.tip === 'unealta') { if (a && a === tura && e.nume === 'WebSearch' && !t.curent) umple(t, a, T('umpl.caut')); $('#lucru').textContent = T('lucru.cu', e.nume.replace(/^mcp__/, '').replaceAll('__', ' · ').replaceAll('_', ' ')); if (e.agent) activ(e.agent); t.curent = ''; scrieViu(t); }
+  else if (e.tip === 'text') { clearTimeout(t.ceasUmplutura); t.curent += e.bucata; scrieViu(t); jos(); if (a && a === tura) dinMers(t, a); }
   else if (e.tip === 'acord') { cardAcord(t, e.acord); if (casca.laAcord(e.acord)) { /* modul cască întreabă el, cu vocea */ } else if (a && a === tura) vorbeste(e.acord.voce ?? T('acord.voce'), a).then(() => a === tura && linisteste()); }
   else if (e.tip === 'acord-inchis') document.getElementById('acord-' + e.acord)?.remove();
   else if (e.tip === 'gata' || e.tip === 'eroare') {
-    const text = e.raspuns ?? e.mesaj; incheie(t, text, e.tip === 'eroare', t.decizie && { ...t.decizie, cost: e.cost }); jos(); arataOcupat(); arataStarea(); mele.delete(e.id);
+    clearTimeout(t.ceasUmplutura); const text = e.raspuns ?? e.mesaj; incheie(t, text, e.tip === 'eroare', t.decizie && { ...t.decizie, cost: e.cost }); jos(); arataOcupat(); arataStarea(); mele.delete(e.id);
     if (a && a === tura) spune(text, a, t);
     // Fereastra e ascunsă: o notificare Windows spune că a terminat, dacă a fost cerută din Setări.
     if (a && document.hidden && S.notificari?.sistem && mici.poateNotifica() && globalThis.Notification?.permission === 'granted') { try { new Notification('Jarvis', { body: text.slice(0, 160), tag: 'jarvis-' + e.id }); } catch {} }
@@ -258,7 +258,15 @@ function aplica(e) {
 const pentruVoce = (t) => t.split(/\n\s*\n/)[0].replace(/```[\s\S]*?```/g, '').replace(/https?:\/\/\S+/g, 'link').replace(/[*_#`|>]/g, '').slice(0, 700);
 // Vocea pornește de la prima frază întreagă, cât restul răspunsului încă se scrie: primul sunet nu mai așteaptă tot răspunsul.
 // Doar la răspunsurile scurte (nivelurile 0–2) și cu vocea lui Jarvis; restul vine la „gata”, cu aceeași voce. Pe răspuns mut nu pornește deloc.
+// Umplutura: o frază scurtă, pregătită dinainte pe calculator (voce.mjs), cât lucrează o cerere mare (nivel 2+ sau un agent) și încă n-a venit niciun text.
+// Doar în Conversație, cu vocea lui Jarvis, nu pe răspuns mut și nu pe „nu deranja”. Răspunsul adevărat așteaptă s-o termine, nu o taie.
+const UMPLUTURA_MS = 1200;
+function umple(t, a, fraza) {
+  if (a !== tura || t.umplut || t.rostit != null || t.terminata || mod !== 'conversatie' || vocea === '' || idei.mut() || !areVoceJarvis() || !mici.poateVorbi()) return;
+  t.umplut = vj.spune(fraza, { laStart: () => { if (a === tura) pune('vorbesc'); } }).catch(() => {}).then(() => { t.umplutGata = true; if (a === tura && !t.rostit && !t.terminata) pune('gandesc'); });
+}
 function dinMers(t, a) {
+  if (t.umplut && !t.umplutGata) { if (!t.dupaUmplutura) { t.dupaUmplutura = true; t.umplut.then(() => a === tura && !t.terminata && dinMers(t, a)); } return; }
   if (t.rostit != null || !(t.decizie?.nivel <= 2) || vocea === '' || idei.mut() || !areVoceJarvis() || !mici.poateVorbi()) return;
   const f = primaFraza(pentruVoce(t.curent)); if (!f) return;
   t.rostit = f; const rest = new Promise((g) => (t.daRest = g));
@@ -266,6 +274,7 @@ function dinMers(t, a) {
 }
 async function spune(text, a, t) {
   if (idei.mut()) { t?.daRest?.(''); if (a === tura) linisteste(); return; } // răspuns mut: doar scris și sunetul de final
+  if (t) t.terminata = true; if (t?.umplut && !t.umplutGata) { await t.umplut; if (a !== tura) return; }
   // Prima frază s-a spus deja din mers: urmează doar ce nu s-a auzit. Dacă răspunsul final e altul (prima frază era dinaintea unei unelte), se spune întreg.
   if (t?.daRest) { const tot = pentruVoce(text); t.daRest(tot.replace(/\s+/g, ' ').trimStart().startsWith(t.rostit) ? tot.replace(/\s+/g, ' ').trimStart().slice(t.rostit.length) : tot); await t.vorbit; }
   else await vorbeste(pentruVoce(text), a);
