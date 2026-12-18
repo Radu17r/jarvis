@@ -50,6 +50,10 @@ Asistent personal pentru Windows, cu voce, scris și telefon. Vorbești cu un si
   - Cască: modul pentru mașină sau căști, pe telefon: răspunsuri scurte, anunțurile importante citite singure, „da” sau „nu” cu vocea (trimiterile, ștergerile și plățile rămân pe ecran); în aplicația Android poate porni singur la conectarea căștilor
   - Telecomandă: telefonul pornește, oprește, mută și marchează previzualizarea deschisă în Studio pe calculator (nu Premiere); observațiile intră cu timecodul
 
+## În lucru după 1.9.0
+
+- **Triere foto** (Atelier › Triere foto, pe calculator): alegi un dosar cu poze (JPEG, PNG, TIFF, HEIC și RAW-uri, citite prin previzualizarea lor). Jarvis măsoară local claritatea, expunerea, dublurile și seriile (după amprenta imaginii și ora din EXIF) și, dacă e pe calculator Python cu OpenCV, ochii închiși. Propune ce rămâne; tu hotărăști cu „Păstrez” și „Resping”. Notele pentru Lightroom (stele și eticheta verde, sau „respinsă” și eticheta roșie) se scriu în fișiere .xmp noi lângă RAW-uri, sau în dosarul Jarvis, după ce vezi lista. Pozele doar se citesc: nu se mută, nu se șterg și nu se schimbă; un .xmp existent nu se suprascrie.
+
 ## Ce e nou în 1.9.0: viteză
 
 - Sfârșitul frazei e recunoscut după sens; o frază încheiată pleacă mai devreme și se retrage dacă mai vorbești.

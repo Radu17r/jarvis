@@ -36,3 +36,14 @@
 #sertar .md-bifa label { flex: 1; overflow-wrap: anywhere; }
 #sertar .md-bifa input:checked + label { color: var(--stins); }
 #sertar .md-atentie { color: var(--alarma); font-weight: 600; }
+
+/* ---------- Trierea foto (Atelier) ---------- */
+#sertar .tf-grila { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+#sertar .tf-poza { display: grid; gap: 4px; align-content: start; padding: 8px; border: 1px solid var(--linie); border-radius: 10px; overflow-wrap: anywhere; }
+#sertar .tf-poza img, #sertar .tf-fara { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: contain; border-radius: 6px; background: var(--adanc); }
+#sertar .tf-poza b { font-size: 14px; font-weight: 600; }
+#sertar .tf-poza .stadiu { font-size: 13px; margin: 0; }
+#sertar .tf-pastrat { border-color: var(--jarvis); }
+#sertar .tf-respins { border-style: dashed; border-color: var(--alarma); }
+#sertar .tf-respins .stadiu { color: var(--alarma); }
+#sertar .tf-poza button[aria-pressed="true"] { border-color: var(--jarvis); color: var(--text); font-weight: 600; }

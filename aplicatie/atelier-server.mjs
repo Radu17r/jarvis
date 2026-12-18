@@ -21,6 +21,7 @@ import { tastaGlobala } from './interfata.mjs';
 import { recunoaste } from './local.mjs';
 import { vorbire } from './vorbire.mjs';
 import { inveleste } from './carantina.mjs';
+import * as TF from './triere-foto.mjs';
 
 // Telefonul trimite cererea `atelier` cu `ce` și `date` prin releu. De pe telefon se văd listele și se fac lucrurile care nu cer o cale de pe calculator.
 const DE_PE_TELEFON = new Set(['stare', 'markere-fa', 'markere-premiere', 'tr-porneste', 'tr-scoate', 'tr-goleste', 'gen-scaneaza', 'gen-pune', 'gen-buget', 'gen-ascunde', 'pr-comuta', 'pr-sterge']);
@@ -52,6 +53,19 @@ function ruleazaTranscrieri() {
       if (x.cand === 'noaptea') scrieJurnal({ ce: 'transcriere', text: x.nume, ...(x.stare === 'gata' ? { fisier: x.srt } : { eroare: x.eroare }) });
       d.anunta(x.stare === 'gata' ? `Am transcris „${x.nume}”: ${x.replici} replici, în ${x.srt}${x.faraTraducere ? '. Traducerea nu a mers: nu am găsit niciun model.' : ''}` : `Nu am reușit transcrierea pentru „${x.nume}”: ${x.eroare}`, { panou: 'atelier-transcriere' });
     } }).catch((e) => console.error(e));
+}
+
+/* ---------- Triere foto ---------- */
+// Rulează în fundal; pagina vede progresul prin semnal. Pozele doar se citesc; notele pentru Lightroom se scriu abia după planul arătat omului.
+let progresTriere = null;
+const sesiuneEcran = (x) => ({ id: x.id, dosar: x.dosar, stare: x.stare, total: x.total, facute: x.facute, pornit: x.pornit, ochi: x.ochi, totaluri: x.stare === 'lucru' ? null : TF.totaluri(x), xmp: x.xmp ?? [] });
+function pornesteTriere(dosar, recursiv) {
+  const st = setariAtelier().triere;
+  progresTriere = { dosar, facute: 0, total: 0 };
+  TF.triaza(dosar, { recursiv, praguri: { stele: st.stele, ochi: st.ochi }, laProgres: (x) => { progresTriere = { id: x.id, dosar, facute: x.facute, total: x.total }; semn('triere'); } })
+    .then((x) => { d.anunta(`Am trecut prin triere ${x.dosar}: ${TF.rezumat(x)}. Hotărăști în Atelier › Triere.`, { panou: 'atelier-triere' }); })
+    .catch((e) => { d.anunta(`Trierea nu a mers: ${e.message}`, { panou: 'atelier-triere' }); })
+    .finally(() => { progresTriere = null; semn('triere'); });
 }
 
 /* ---------- Programări ---------- */
@@ -88,7 +102,7 @@ export async function stareAtelier(dePe = 'calculator') {
   let proiecte = []; try { proiecte = [...new Set([...[...registru().values()].map((p) => p.titlu), ...citesteBugete().externe.map((x) => x.proiect), ...G.lista().map((x) => x.proiect)].filter(Boolean))].slice(0, 80); } catch {}
   const gmail = agent('gmail');
   const sd = setariAtelier().dictare;
-  return { tip: 'atelier', pePC: cuCai, dictare: { pornit: sd.pornit, tasta: sd.tasta.nume, rescrie: sd.rescrie.nume, stt: !!setari().local.stt, istoric: DI.istoricDictare(cuCai) }, programate: { lista: PR.lista().map((x) => pentruEcranPr(x, cuCai)), retete: listaRetete().map((x) => ({ id: x.id, nume: x.nume })), gmail: !!gmail && !gmail.oprit }, generari: { lista: G.lista({ cuCai }).slice(0, 150), totaluri: G.totaluri(), proiecte, ...(cuCai ? { dosar: G.dosarUrmarit(s.generari) } : {}) }, transcriere: { coada: cuCai ? coada : coada.map(faraCai), stt: !!setari().local.stt, ffmpeg: await P.areFfmpeg(), ruleaza: T.ruleazaAcum(), noapte: setariNoapte().deLa + '–' + setariNoapte().panaLa }, markere: { surse: surseMarkere(cuCai), alese: cuCai ? [...facute.entries()].filter(([k]) => !P.previzualizare(k)).map(([fisier, x]) => ({ fisier, ...x })) : [] }, setari: s };
+  return { tip: 'atelier', pePC: cuCai, dictare: { pornit: sd.pornit, tasta: sd.tasta.nume, rescrie: sd.rescrie.nume, stt: !!setari().local.stt, istoric: DI.istoricDictare(cuCai) }, programate: { lista: PR.lista().map((x) => pentruEcranPr(x, cuCai)), retete: listaRetete().map((x) => ({ id: x.id, nume: x.nume })), gmail: !!gmail && !gmail.oprit }, generari: { lista: G.lista({ cuCai }).slice(0, 150), totaluri: G.totaluri(), proiecte, ...(cuCai ? { dosar: G.dosarUrmarit(s.generari) } : {}) }, transcriere: { coada: cuCai ? coada : coada.map(faraCai), stt: !!setari().local.stt, ffmpeg: await P.areFfmpeg(), ruleaza: T.ruleazaAcum(), noapte: setariNoapte().deLa + '–' + setariNoapte().panaLa }, ...(cuCai ? { triere: { ruleaza: progresTriere, sesiuni: TF.sesiuni().slice(0, 5).map(sesiuneEcran), ffmpeg: await P.areFfmpeg(), ochi: !!(await TF.detectorOchi()) } } : {}), markere: { surse: surseMarkere(cuCai), alese: cuCai ? [...facute.entries()].filter(([k]) => !P.previzualizare(k)).map(([fisier, x]) => ({ fisier, ...x })) : [] }, setari: s };
 }
 
 /** Toate cererile Atelierului. Aruncă erori cu mesaj pentru om. */
@@ -152,6 +166,18 @@ export async function cere(ce, date = {}, dePe = 'calculator') {
   if (ce === 'pr-comuta') { PR.schimba(String(date.id ?? ''), { pornit: date.pornit === true }); semn('programate'); return stareAtelier(dePe); }
   if (ce === 'pr-sterge') { PR.sterge(String(date.id ?? '')); semn('programate'); return stareAtelier(dePe); }
   if (ce === 'pr-acum') { const x = PR.lista().find((y) => y.id === String(date.id ?? '')); if (!x) throw new Error('Programarea aceasta nu mai există.'); await pornesteProgramarea(x, { despre: 'pornită de mână' }); return stareAtelier(dePe); }
+  // Trierea foto: doar de pe calculator (căi și miniaturi). Scrierea notelor merge în doi pași: planul, apoi „scrie” cu cheia planului văzut.
+  if (ce === 'fo-alege') { const f = await alegeDosar('Alege dosarul cu poze de triat'); return f ? cere('fo-porneste', { dosar: f, recursiv: date.recursiv === true }, dePe) : stareAtelier(dePe); }
+  if (ce === 'fo-porneste') { if (progresTriere || TF.ruleaza()) throw new Error('O triere rulează deja.'); const f = String(date.dosar ?? ''); if (!f) throw new Error('Alege un dosar.'); pornesteTriere(f, date.recursiv === true); semn('triere'); return stareAtelier(dePe); }
+  if (ce === 'fo-opreste') { TF.opreste(); return stareAtelier(dePe); }
+  if (ce === 'fo-pagina') return { tip: 'atelier', triere: TF.pagina(String(date.id ?? ''), { filtru: String(date.filtru ?? 'toate'), de: Number(date.de) || 0, cate: Number(date.cate) || 48 }) };
+  if (ce === 'fo-decide') { const n = TF.decide(String(date.id ?? ''), date.poze, date.decizie ?? null); return { tip: 'atelier', schimbate: n, totaluri: TF.totaluri(TF.sesiune(String(date.id))) }; }
+  if (ce === 'fo-plan') {
+    const st = setariAtelier().triere, pl = TF.planXmp(String(date.id ?? ''), { mod: date.unde === 'jarvis' || date.unde === 'langa' ? date.unde : st.unde, praguri: { stele: st.stele } });
+    return { tip: 'atelier', plan: { unde: pl.mod, cheie: pl.cheie, deScris: pl.scrie.length, exemple: pl.scrie.slice(0, 8).map((x) => x.tinta), existente: pl.existente.length, faraXmp: pl.faraXmp.length, stele: st.stele } };
+  }
+  if (ce === 'fo-scrie') { const st = setariAtelier().triere, r = TF.scrieXmp(String(date.id ?? ''), { mod: date.unde === 'jarvis' ? 'jarvis' : 'langa', cheie: String(date.cheie ?? ''), praguri: { stele: st.stele } }); semn('triere'); return { ...(await stareAtelier(dePe)), scris: r }; }
+  if (ce === 'fo-liste') return { tip: 'atelier', liste: TF.exportaListe(String(date.id ?? '')) };
   throw new Error('Cerere necunoscută pentru Atelier.');
 }
 

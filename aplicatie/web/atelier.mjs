@@ -142,8 +142,65 @@ function filaDictare() {
     nota(t('at.d.reguli'))];
 }
 
+/* ---------- Triere foto ---------- */
+// Doar pe calculator: căile și miniaturile nu pleacă pe telefon. Hotărârile se salvează pe loc; notele pentru Lightroom se scriu abia după plan.
+let tri = { id: null, filtru: 'toate', pagina: null, plan: null, recursiv: false };
+const MOTIVE = ['neclara', 'supraexpusa', 'subexpusa', 'ochi', 'dublura', 'serie', 'cea-mai-buna', 'necitita'];
+const textMotive = (l) => l.filter((m) => MOTIVE.includes(m)).map((m) => t('at.f.motiv.' + m)).join(' · ');
+const despreTotaluri = (x) => (x ? t('at.f.totaluri', x.total, x.pastrate, x.respinse, x.deVazut) + ' · ' + t('at.f.detalii', x.neclare, x.dubluri, x.serii, x.expunere) : '');
+async function deschideTriere(id, filtru = tri.filtru, adauga = false) {
+  const de = adauga && tri.pagina ? tri.pagina.poze.length : 0;
+  const r = await cere('fo-pagina', { id, filtru, de, cate: 48 });
+  tri = { ...tri, id, filtru, plan: null, pagina: adauga && tri.pagina ? { ...r.triere, poze: [...tri.pagina.poze, ...r.triere.poze] } : r.triere };
+  return r;
+}
+async function hotaraste(x, decizie) {
+  const nou = x.decizie === decizie ? null : decizie;
+  const r = await cere('fo-decide', { id: tri.id, poze: [x.id], decizie: nou });
+  x.decizie = nou; tri.pagina.totaluri = r.totaluri; tri.plan = null; return r;
+}
+function cardPoza(x) {
+  const f = x.decizie ?? (x.sugestie === 'verifica' ? null : x.sugestie), cls = f === 'pastreaza' ? 'tf-pastrat' : f === 'respinge' ? 'tf-respins' : 'tf-vezi';
+  return h('li', { className: 'tf-poza ' + cls },
+    x.miniatura ? h('img', { src: x.miniatura, alt: x.nume, loading: 'lazy', decoding: 'async' }) : h('div', { className: 'tf-fara', textContent: x.eroare ? t('at.f.motiv.necitita') : '' }),
+    h('b', { textContent: x.nume + (x.raw ? ' · RAW' : '') }),
+    h('p', { className: 'stadiu', textContent: [t('at.f.sug.' + (f ?? 'verifica')) + (x.decizie ? ' · ' + t('at.f.ales') : ''), textMotive(x.motive)].filter(Boolean).join(' · ') }),
+    h('div', { className: 'butoane' },
+      h('button', { type: 'button', className: 'buton mic', 'aria-pressed': String(x.decizie === 'pastreaza'), textContent: t('at.f.pastreaza'), onclick: () => incearca(() => hotaraste(x, 'pastreaza')) }),
+      h('button', { type: 'button', className: 'buton mic', 'aria-pressed': String(x.decizie === 'respinge'), textContent: t('at.f.respinge'), onclick: () => incearca(() => hotaraste(x, 'respinge')) })));
+}
+function vedereTriere() {
+  const P = tri.pagina, st = S.setari.triere, pl = tri.plan;
+  return [h('div', { className: 'butoane' }, buton(t('at.f.inapoi'), () => { tri = { ...tri, id: null, pagina: null, plan: null }; deseneaza(); })),
+    nota(P.dosar), h('p', { className: 'stadiu', role: 'status', textContent: despreTotaluri(P.totaluri) }),
+    P.ochi !== 'da' ? nota(t('at.f.faraochi')) : null,
+    alegere(t('at.f.arata'), tri.filtru, ['toate', 'devazut', 'pastrate', 'respinse', 'serii', 'neclare'].map((v) => [v, t('at.f.filtru.' + v)]), (v) => incearca(() => deschideTriere(tri.id, v))),
+    P.poze.length ? h('ul', { className: 'tf-grila' }, P.poze.map(cardPoza)) : nota(t('at.f.nimic')),
+    P.poze.length < P.total ? h('div', { className: 'butoane' }, buton(t('at.f.maimulte', P.total - P.poze.length), () => incearca(() => deschideTriere(tri.id, tri.filtru, true)))) : null,
+    h('h3', { textContent: t('at.f.lr') }), nota(t('at.f.lr.nota')),
+    alegere(t('at.f.stele'), String(st.stele), [1, 2, 3, 4, 5].map((n) => [String(n), '★'.repeat(n)]), (v) => pune({ triere: { stele: Number(v) } })),
+    alegere(t('at.f.unde'), st.unde, [['langa', t('at.f.unde.langa')], ['jarvis', t('at.f.unde.jarvis')]], (v) => { tri.plan = null; pune({ triere: { unde: v } }); }),
+    h('div', { className: 'butoane' }, buton(t('at.f.plan'), () => incearca(async () => { const r = await cere('fo-plan', { id: tri.id, unde: st.unde }); tri.plan = r.plan; return r; })),
+      buton(t('at.f.liste'), () => incearca(() => cere('fo-liste', { id: tri.id }), (r) => t('at.f.liste.gata', r.liste.csv)))),
+    pl ? [h('p', { className: 'stadiu', textContent: t('at.f.plan.text', pl.deScris, pl.existente, pl.faraXmp) }), pl.exemple.length ? nota(pl.exemple.join('\n')) : null,
+      pl.deScris ? h('div', { className: 'butoane' }, buton(t('at.f.scrie', pl.deScris), () => incearca(async () => { const r = await cere('fo-scrie', { id: tri.id, unde: pl.unde, cheie: pl.cheie }); tri.plan = null; return r; }, (r) => t('at.f.scris', r.scris.scrise, r.scris.sarite.length, r.scris.dosar)), 'intreaba')) : null] : null];
+}
+function filaTriere() {
+  if (!o.pePC) return [nota(t('at.f.nota')), doarPC()];
+  const T = S.triere; if (!T) return [nota(t('at.f.nota'))];
+  if (tri.id && tri.pagina) return vedereTriere();
+  const R = T.ruleaza;
+  return [nota(t('at.f.nota')), !T.ffmpeg ? nota(t('at.t.faraffmpeg'), 'nota alarma') : null, nota(T.ochi ? t('at.f.cuochi') : t('at.f.faraochi')),
+    R ? [h('p', { className: 'stadiu', textContent: t('at.f.lucru', R.facute, R.total || '…') }), h('progress', { max: R.total || 1, value: R.facute }), h('div', { className: 'butoane' }, buton(t('at.f.opreste'), () => incearca(() => cere('fo-opreste'))))]
+      : [comutator(t('at.f.subdosare'), tri.recursiv, (v) => { tri.recursiv = v; }), h('div', { className: 'butoane' }, buton(t('at.f.alege'), () => incearca(() => cere('fo-alege', { recursiv: tri.recursiv }), t('at.f.pornit'))))],
+    T.sesiuni.length ? h('ul', { className: 'md-lista' }, T.sesiuni.map((x) => h('li', {}, h('b', { textContent: x.dosar }),
+      h('p', { className: 'stadiu', textContent: [cand(x.pornit), x.stare === 'lucru' ? t('at.f.lucru', x.facute, x.total) : despreTotaluri(x.totaluri), x.stare === 'oprit' ? t('at.f.oprit') : null, x.xmp.length ? t('at.f.xmpfacute', x.xmp.reduce((a, y) => a + y.scrise, 0)) : null].filter(Boolean).join(' · ') }),
+      x.stare !== 'lucru' ? h('div', { className: 'butoane' }, buton(t('at.f.deschide'), () => incearca(() => deschideTriere(x.id, 'toate')))) : null))) : nota(t('at.f.gol')),
+    nota(t('at.f.reguli'))];
+}
+
 /* ---------- Foaia ---------- */
-const FILE = { markere: filaMarkere, transcriere: filaTranscriere, generari: filaGenerari, programate: filaProgramate, dictare: filaDictare, mascare: filaMascare };
+const FILE = { markere: filaMarkere, transcriere: filaTranscriere, triere: filaTriere, generari: filaGenerari, programate: filaProgramate, dictare: filaDictare, mascare: filaMascare };
 /** Deschide Atelierul, la fila cerută. */
 export function deschide(care) {
   if (FILE[care]) fila = care;

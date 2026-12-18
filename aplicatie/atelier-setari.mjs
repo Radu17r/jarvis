@@ -13,6 +13,8 @@ export const IMPLICITE = {
   generari: { dosar: '', tipar: 'higgsfield, hf_', pret: 0, pornit: true },
   dictare: { pornit: false, tasta: { mod: 3, vk: 0x44, nume: 'Ctrl+Alt+D' }, rescrie: { mod: 3, vk: 0x52, nume: 'Ctrl+Alt+R' } },
   markere: { culoare: 'rosu' },
+  // Trierea foto: câte stele primesc pozele păstrate și unde se scriu notele (lângă RAW-uri, doar fișiere noi, sau în dosarul Jarvis).
+  triere: { stele: 3, unde: 'langa', ochi: true },
 };
 const copie = (o) => JSON.parse(JSON.stringify(o));
 const eObiect = (x) => x && typeof x === 'object' && !Array.isArray(x);
@@ -54,6 +56,9 @@ export function verificaAtelier(o) {
       if (cale === 'generari.tipar') { const t = String(x ?? '').trim().slice(0, 60); if (!t) throw new Error('Scrie un cuvânt din numele fișierelor generate (de exemplu higgsfield).'); r[k][c] = t; continue; }
       if (cale === 'generari.pret') { const n = Number(String(x).replace(',', '.')); if (!Number.isFinite(n) || n < 0 || n > 1000) throw new Error('Prețul unei generări, în dolari, între 0 și 1000.'); r[k][c] = Math.round(n * 1e4) / 1e4; continue; }
       if (cale === 'dictare.tasta' || cale === 'dictare.rescrie') { r[k][c] = tasta(x, c === 'tasta' ? 'dictare' : 'rescriere'); continue; }
+      if (cale === 'triere.stele') { const n = Number(x); if (!Number.isInteger(n) || n < 1 || n > 5) throw new Error('Pozele păstrate primesc între 1 și 5 stele.'); r[k][c] = n; continue; }
+      if (cale === 'triere.unde') { if (!['langa', 'jarvis'].includes(x)) throw new Error('Notele se scriu lângă poze sau în dosarul Jarvis.'); r[k][c] = x; continue; }
+      if (cale === 'triere.ochi') { r[k][c] = x === true; continue; }
       if (cale === 'markere.culoare') { if (!['rosu', 'galben', 'verde', 'albastru', 'mov'].includes(x)) throw new Error('Culoare necunoscută.'); r[k][c] = x; continue; }
     }
   }
