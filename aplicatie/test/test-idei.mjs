@@ -124,10 +124,10 @@ test('rezumatul de predare: ultimele lucruri, acordurile deschise, lucrările, p
     istoric: [{ la: '2026-12-17T18:00:00Z', cerere: 'Exportă reelul 3', raspuns: 'Am pornit exportul.' }, { la: '2026-12-17T18:10:00Z', anunt: true, raspuns: 'x' }],
     acorduri: [{ titlu: 'Trimit mailul către client?' }], lucrari: [{ titlu: 'Reel 3.mp4', stare: 'ruleaza' }],
     proiecte: [{ nume: 'Reels', stadiu: 'Culoarea finală, apoi textele.', ultima: '2026-12-17' }], noapte: { taskuri: 2 } });
-  assert.match(r.text, /Ultima dată:\n• .*Exportă reelul 3/); assert.match(r.text, /Așteaptă acordul tău:\n• Trimit mailul/); assert.match(r.text, /Lucrări:\n• Reel 3\.mp4: rulează/);
-  assert.match(r.text, /2 lucrări sunt pregătite pentru tura de noapte/); assert.match(r.scurt, /Un acord te așteaptă/);
+  assert.match(r.text, /^Ultimele lucruri: exportă reelul 3\./); assert.match(r.detalii, /Așteaptă acordul tău:\n• Trimit mailul/); assert.match(r.detalii, /Lucrări:\n• Reel 3\.mp4: rulează/);
+  assert.match(r.text, /2 lucrări sunt pregătite pentru tura de noapte/); assert.match(r.scurt, /Un acord te așteaptă; rulează Reel 3\.mp4\./); assert.doesNotMatch(r.text, /Am pornit exportul|„|•/, 'fără citate și fără listă');
   const p = P.undeAmRamas({ acum, proiect: 'reels', proiecte: [{ nume: 'Reels', stadiu: 'Culoarea finală.' }], cronologie: () => ({ randuri: [{ la: '2026-12-17T10:00:00Z', titlu: 'Montaj gata', deschise: ['Textele de pe final'] }] }) });
-  assert.equal(p.proiect, 'Reels'); assert.match(p.text, /Montaj gata/); assert.match(p.text, /Ce urmează:\n• Culoarea finală\.\n• Textele de pe final/);
+  assert.equal(p.proiect, 'Reels'); assert.match(p.text, /montaj gata/); assert.match(p.text, /Următorul pas: Textele de pe final\./); assert.doesNotMatch(p.text, /Culoarea finală/, 'stadiul nu e un pas'); assert.match(p.detalii, /Stadiul proiectului:\n• Culoarea finală/);
   assert.match(P.undeAmRamas({ acum }).scurt, /Nu am încă nimic/);
 });
 test('dimineața, după o pauză lungă, o singură dată pe zi', () => {
@@ -202,7 +202,7 @@ test('peste prag, Jarvis întreabă; „nu” oprește lucrarea; sub prag doar a
   ev.length = 0; assert.equal(await I.acordCost({ nivel: 1, model: 'Haiku 5.5', portofel: 'api' }, { emite: (e) => ev.push(e), cereAcord, opreste }), true); assert.equal(ev.length, 0);
   assert.equal(await I.acordCostCC('Opus 5.5', 'abonament', { emite: () => {}, cereAcord, opreste }), true);
   // Legăturile: creierul întreabă înainte de lucru, Claude Code la fel, tura de noapte nu pornește singură peste prag.
-  assert.match(citeste('creier.mjs'), /await acordCost\(d, \{ emite, cereAcord, opreste \}\)/);
+  assert.match(citeste('creier.mjs'), /await acordCost\(d, \{ emite, cereAcord, opreste, text \}\)/);
   assert.match(citeste('flux-server.mjs'), /acordCostCC\(/); assert.match(citeste('noapte.mjs'), /!pestePrag\(t, s\)/);
 });
 
@@ -241,7 +241,7 @@ test('„analiză” se recunoaște; analiza spune modelul, plata, sursele, cara
   const a = AN.analiza({ cerere: 'Cât costă drona?', raspuns: 'Cam 4000 lei.', model: 'Sonnet 5.5', nivel: 2, portofel: 'api', cost: 0.012, motiv: 'căutare pe web',
     meta: { durataMs: 4200, unelte: [{ nume: 'WebSearch', sursa: 'pret drona' }, { nume: 'WebFetch', sursa: 'https://magazin.ro' }], dinAfara: [{ sursa: 'web' }, { sursa: 'cautare' }] } });
   assert.equal(a.incredere.nivel, 'mare'); assert.deepEqual(a.surse, ['pret drona', 'https://magazin.ro']);
-  assert.match(a.text, /Sonnet 5\.5/); assert.match(a.text, /din creditul API, 0\.01 \$/); assert.match(a.text, /web, cautare; a fost tratat ca informație/); assert.match(a.text, /4\.2 secunde/);
+  assert.match(a.text, /Sonnet 5\.5/); assert.match(a.text, /din creditul API, 0\.01 \$/); assert.match(a.text, /Surse din afară: pagini web, căutare web; le-a folosit doar ca informație/); assert.doesNotMatch(a.text, /cautare/, 'cu diacritice, ca pe ecran'); assert.match(a.text, /4\.2 secunde/);
   assert.equal(AN.incredere({ meta: { injectie: ['x'] } }).nivel, 'mica');
   assert.equal(AN.incredere({ raspuns: 'Nu sunt sigur, probabil e așa.' }).nivel, 'mica');
   assert.equal(AN.incredere({ eroare: true }).nivel, 'mica');
@@ -305,14 +305,15 @@ test('predarea de seară: „gata pe azi”, întrebarea pentru mâine, nota în
   const n = P.notaPredare({ proiect: 'Site de prezentare', ramane: 'exportul final', cronologie: cron, acum });
   assert.match(n.text, /Azi:\n• Montaj varianta 2/); assert.doesNotMatch(n.text, /Ceva vechi/); assert.match(n.text, /Rămâne pentru mâine: exportul final/); assert.deepEqual(n.deschise, ['exportul final']);
   const u = P.undeAmRamas({ proiect: '', predare: { la: '2026-12-18T21:30:00', proiect: 'Site de prezentare', ramane: 'exportul final' }, acum: acum + 11 * 3_600_000 });
-  assert.match(u.scurt, /Următorul pas: Ai lăsat pentru azi \(Site de prezentare\): exportul final/);
+  assert.match(u.scurt, /Ai lăsat pentru azi \(Site de prezentare\): exportul final\./);
+  assert.match(P.undeAmRamas({ predare: { la: '2026-12-18T21:30:00', proiect: '', ramane: 'exportul final' }, acum: acum + 60_000 }).text, /Pentru mâine ai lăsat: exportul final\./, 'în aceeași seară: „pentru mâine”');
   assert.doesNotMatch(P.undeAmRamas({ predare: { la: '2026-12-01T21:30:00', proiect: '', ramane: 'vechi' }, acum }).text, /vechi/, 'după trei zile nota nu mai apare');
   // pe server: întrebarea, apoi răspunsul „mâine: …” devine nota; o frază „mâine: …” fără întrebare nu e prinsă
   assert.equal(I.eComandaIdei('mâine: ceva'), false);
   assert.match(await I.raspunsIdei('gata pe azi'), /Ce rămâne pentru mâine/); assert.equal(I.eComandaIdei('mâine: ceva'), true);
   assert.match(await I.raspunsIdei('Mâine: trimit varianta la client'), /Am notat pentru mâine: trimit varianta la client/);
   assert.equal(I.ultimaPredareSeara().ramane, 'trimit varianta la client'); assert.equal(await I.raspunsIdei('mâine: altceva'), null, 'întrebarea s-a închis');
-  assert.match(I.textUnde('').text, /Ai lăsat pentru azi: trimit varianta la client/);
+  assert.match(I.textUnde('').text, /(Ai lăsat pentru azi|Pentru mâine ai lăsat): trimit varianta la client/);
   const { cronologie } = await import('../punte.mjs'); assert.ok(cronologie({ sursa: 'predare' }).length >= 2);
 });
 
@@ -332,6 +333,64 @@ test('anunțurile respinse: la a treia oară o singură întrebare; după „da�
   await assert.rejects(async () => I._test.cere('anunt-respins', { fel: '' }), /nu se poate opri/);
   const src = citeste('web', 'idei.mjs'); assert.match(src, /e\.prioritate === 'urgent'/, 'butonul nu apare la cele urgente');
 });
+test('umorul pe trepte: 0–20 deloc, 21–60 rar, 61–100 sec și firesc, cu exemple; niciodată la bani, erori, acorduri', () => {
+  assert.equal(C.textUmor(20), ''); assert.match(C.textUmor(0), /fără glume/); assert.match(C.textUmor(40), /din când în când/); assert.doesNotMatch(C.textUmor(40), /Exemple/);
+  const sus = C.textUmor(90); assert.match(sus, /TARS/); assert.match(sus, /O singură notă ușoară/); assert.match(sus, /nu glumă în fiecare propoziție/); assert.match(sus, /La bani, erori, acorduri/); assert.match(sus, /campaniile de bugetari/); assert.match(C.textUmor(70), /La cam jumătate/);
+  assert.equal(C.textUmor(88), C.textUmor(100), 'același text pe toată treapta, ca instrucțiunile să nu se schimbe la fiecare procent');
+  assert.match(C.promptCaracter({ umor: 90 }), /Umor: viu/); assert.match(I.caracterAcum(), /lingușești/); assert.doesNotMatch(I.promptIdei(), /lingușești|Umor/, 'în partea stabilă rămâne doar carantina');
+});
+test('părerile despre felul lui Jarvis mută butonul potrivit; cererile de lucru nu se ating', () => {
+  const a = { vorbareata: 50, umor: 90, sinceritate: 60, initiativa: 50, mut: false }, p = (t, c = a) => C.parereDespreCaracter(t, c);
+  assert.deepEqual(p('mă refer la umorul din vorbirea ta. mi se pare că nu s-a schimbat nimic în felul cum vorbești. ești prea serios').schimbare, { caracter: { umor: 100 } });
+  assert.deepEqual(p('ești prea serios', { ...a, umor: 20 }).schimbare, { caracter: { umor: 70 } }); assert.equal(p('ești prea serios', { ...a, umor: 100 }).schimbare, null);
+  assert.deepEqual(p('ești prea glumeț').schimbare, { caracter: { umor: 70 } }); assert.deepEqual(p('vorbești prea mult').schimbare, { caracter: { vorbareata: 30 } }); assert.deepEqual(p('ești prea dur').schimbare, { caracter: { sinceritate: 40 } });
+  for (const t of ['scrie un mail mai scurt', 'rezumatul e prea lung', 'ești sigur că nu s-a schimbat nimic în proiect', 'fă textul mai scurt, ești prea lung în oferta asta']) assert.equal(p(t), null, t);
+  assert.ok(C.comandaCaracter('ești prea serios', a)); assert.ok(I.eComandaIdei('vorbești prea mult'), 'cererea speculativă așteaptă confirmarea');
+});
+test('estimarea se arată doar la lucrările mari, ca o notă mică', () => {
+  assert.equal(E.meritaArata({ minute: 0.5, cost: 0.03 }), false); assert.equal(E.meritaArata({ minute: 3, cost: 0.02 }), true); assert.equal(E.meritaArata({ minute: 0.5, cost: 0.12 }), true); assert.equal(E.meritaArata(null), false);
+  assert.match(citeste('web', 'idei.mjs'), /!\(Number\(e\.minute\) >= 1 \|\| Number\(e\.cost\) >= 0\.1\)\) return;/); assert.match(citeste('web', 'stil.css'), /\.tura \.ia-estimare \{ color: var\(--stins2\); font-size: 12px;/);
+  assert.match(citeste('idei-server.mjs'), /if \(meritaArata\(e\)\) emite\(\{ tip: 'estimare'/);
+});
+
+test('promisiunea spusă direct: cardul de memento apare pe loc, fără model; întrebările și cererile nu', async () => {
+  const PR = await import('../promisiuni.mjs'), acum = Date.parse('2026-12-18T10:00:00');
+  const da = { 'îi trimit clientului mâine oferta': '2026-12-19', 'Îi trimit oferta clientului mâine.': '2026-12-19', 'revin vineri cu varianta finală': '2026-12-25', 'termin montajul până joi': '2026-12-24',
+    'le trimit pozele la 16': '2026-12-18', 'o să trimit factura săptămâna viitoare': '2026-12-21', 'Jarvis, îi predau proiectul pe 22 decembrie': '2026-12-22', 'Memento: îi trimit clientului mâine oferta': '2026-12-19',
+    'Joi îi trimit lui Andrei pozele de la eveniment': '2026-12-24', 'Promit să termin montajul până vineri': '2026-12-25' };
+  for (const [t, z] of Object.entries(da)) assert.equal(PR.promisiuneDirecta(t, { acum })?.termen, z, t);
+  for (const t of ['trimite acum oferta', 'îi trimit acum oferta', 'îi trimit mâine oferta?', 'scrie-i că îi trimit mâine oferta', 'si daca vreau sa trimit acum oferta clientului, ce imi propui', 'mi-a promis că îmi trimite mâine contractul', 'îi trimit oferta', 'am 10 clipuri de trimis la 10 clienti', 'cât e ceasul la 10?'])
+    assert.equal(PR.promisiuneDirecta(t, { acum }), null, t);
+  const carduri = []; I.pornesteIdei({ intreabaSiFa: (c) => { carduri.push(c); return 'card-p' + carduri.length; } });
+  assert.equal(I.eComandaIdei('îi trimit clientului mâine oferta pentru reels'), true, 'cererea speculativă așteaptă');
+  const r = await I.raspunsIdei('îi trimit clientului mâine oferta pentru reels'); assert.match(r, /Îți pun un memento/); assert.equal(carduri.length, 1); assert.equal(carduri[0].titlu, 'Îți pun un memento pentru ce ai promis?');
+  I.laIncheiere({ id: 'p1', cerere: 'îi trimit clientului mâine oferta pentru reels', raspuns: r, deLa: 'calculator' }); assert.equal(carduri.length, 1, 'nu a doua oară, la sfârșitul cererii');
+  assert.equal(await I.raspunsIdei('trimite acum oferta clientului'), null);
+  const n = carduri.length; I.laIncheiere({ id: 'p2', cerere: 'Gata pe azi; mâine: termin testele aplicației', raspuns: 'Am notat.', deLa: 'calculator' }); assert.equal(carduri.length, n, '„gata pe azi” e predarea de seară, nu un memento');
+});
+test('„unde am rămas”: 2–4 propoziții, fără lucrurile mărunte și fără citate; Haiku îl spune frumos, cu modelul și costul la vedere', async () => {
+  const acum = Date.parse('2026-12-18T14:00:00'), la = (m) => new Date(acum - m * 60_000).toISOString();
+  const istoric = [{ la: la(50), cerere: 'Fă-mi o variantă nouă a ofertei pentru restaurant', raspuns: 'Am făcut v2.', model: 'Sonnet 5.5' }, { la: la(40), cerere: 'Jarvis, umor la 30%', raspuns: 'Umorul: 30%.', model: 'Fără model' },
+    { la: la(30), cerere: 'Ce versiune ești?', raspuns: 'Rulez 2.0.6.', model: 'Fără model' }, { la: la(20), cerere: 'Unde am rămas?', raspuns: 'x', model: 'Haiku 5.5' }, { la: la(10), cerere: 'mersi', raspuns: 'Cu plăcere.', model: 'Haiku 5.5' }];
+  const u = P.undeAmRamas({ acum, istoric, proiecte: [{ nume: 'Jarvis', stadiu: 'conectat și funcțional din 14 dec. 2026' }], predare: { la: la(5), proiect: '', ramane: 'termin testele Jarvis' },
+    mementouri: [{ text: 'îi trimit clientului mâine oferta', termen: '2026-12-19' }, { text: 'Gata pe azi; mâine: termin testele Jarvis', termen: '2026-12-19' }, { text: 'ceva peste o lună', termen: '2027-01-20' }] });
+  assert.equal(u.text, 'Ultimele lucruri: fă-mi o variantă nouă a ofertei pentru restaurant. Pentru mâine ai lăsat: termin testele Jarvis.');
+  assert.doesNotMatch(u.text, /umor|versiune|Unde am rămas|mersi|conectat și funcțional|„/); assert.match(u.detalii, /Mâine: îi trimit clientului mâine oferta/); assert.doesNotMatch(u.detalii, /Gata pe azi|peste o lună/);
+  const cereri = []; I.pornesteIdei({ intreaba: async (o) => { cereri.push(o); return { r: { text: 'Ai lucrat la oferta pentru restaurant. Mâine termini testele lui Jarvis.' }, cost: 0.0011, portofel: 'api' }; } });
+  const r = await I.raspunsIdei('Unde am rămas?'); assert.equal(typeof r, 'object'); assert.equal(r.model, 'Haiku 5.5'); assert.equal(r.cost, 0.0011); assert.match(r.text, /Mâine termini/); assert.match(cereri[0].sistem, /2–4 propoziții/); assert.ok(cereri[0].buget <= 0.01);
+  I.pornesteIdei({ intreaba: async () => { throw new Error('fără cheie'); } }); assert.equal(typeof await I.raspunsIdei('Unde am rămas?'), 'string', 'fără model: rezumatul local');
+});
+test('„analiză”: arată modelul și costul apelului „Ce a presupus”, sursele cu diacritice, căutarea pe internet în motiv', async () => {
+  const A = await import('../analiza.mjs');
+  assert.equal(A.motivReal('caută în ce știe despre lucrul tău', [{ nume: 'WebSearch' }]), 'întrebare scurtă, cu căutare pe internet'); assert.equal(A.motivReal('întrebare scurtă', [{ nume: 'WebSearch' }]), 'întrebare scurtă, cu căutare pe internet');
+  assert.equal(A.motivReal('caută în ce știe despre lucrul tău', [{ nume: 'mcp__jarvis__ce_stiu_despre' }]), 'caută în ce știe despre lucrul tău');
+  const t = A.analiza({ cerere: 'ce proiecte noi au SpaceX?', model: 'Haiku 5.5', nivel: 1, motiv: 'caută în ce știe despre lucrul tău', portofel: 'api', cost: 0.003, meta: { unelte: [{ nume: 'WebSearch', sursa: 'SpaceX' }], dinAfara: [{ unealta: 'WebSearch', sursa: 'cautare' }] } }).text;
+  assert.match(t, /cu căutare pe internet/); assert.match(t, /Surse din afară: căutare web/);
+  const s = citeste('idei-server.mjs'), c = citeste('creier.mjs');
+  assert.match(s, /folosit: \{ model: 'Haiku 5\.5', cost: r\.cost \?\? 0, portofel: r\.portofel \?\? 'api' \}/); assert.match(s, /a\.folosit \? \{ text: a\.text, \.\.\.a\.folosit \} : a\.text/);
+  assert.match(c, /if \(dinIdei\?\.model\) \{ d = \{ \.\.\.d, \.\.\.TREPTE\[1\], nivel: 1, model: dinIdei\.model,[^\n]*return incheie\(dinIdei\.text, dinIdei\.cost\); \}/);
+});
+
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }
 rmSync(D, { recursive: true, force: true }); console.log(`\n${teste.length - rele} din ${teste.length} teste trecute.`); process.exit(rele ? 1 : 0);

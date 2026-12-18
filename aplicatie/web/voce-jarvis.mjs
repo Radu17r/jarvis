@@ -42,7 +42,7 @@ export function creeazaVoceJarvis({ adu, laPuls = () => {}, efect = () => false 
       // Calea simplă și calea cu efect stau amândouă legate; se alege una la fiecare frază.
       const simplu = ctx.createGain(), intrare = ctx.createGain(), jos = ctx.createBiquadFilter(), prezenta = ctx.createBiquadFilter(), aer = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor(), ud = ctx.createGain(), conv = ctx.createConvolver(), an = ctx.createAnalyser();
       jos.type = 'highpass'; jos.frequency.value = 95; prezenta.type = 'peaking'; prezenta.frequency.value = 2800; prezenta.Q.value = 0.9; prezenta.gain.value = 2.5; aer.type = 'highshelf'; aer.frequency.value = 7500; aer.gain.value = 1.5;
-      comp.threshold.value = -20; comp.ratio.value = 2.2; comp.attack.value = 0.008; comp.release.value = 0.18; conv.buffer = camera(ctx); ud.gain.value = 0.11; an.fftSize = 512;
+      comp.threshold.value = -20; comp.ratio.value = 2.2; comp.attack.value = 0.008; comp.release.value = 0.18; conv.buffer = camera(ctx); ud.gain.value = 0.06; an.fftSize = 512;
       intrare.connect(jos).connect(prezenta).connect(aer).connect(comp).connect(an); comp.connect(conv).connect(ud).connect(an);
       simplu.connect(an); an.connect(ctx.destination);
       lant = { simplu, intrare, an, b: new Uint8Array(an.fftSize) };

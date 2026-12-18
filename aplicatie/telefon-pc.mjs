@@ -141,7 +141,7 @@ export function descrie(c) {
 /** Din `info`-ul trimis de aplicație rămâne doar ce arată graful și ce îi trebuie modelului. */
 function rezuma(o) {
   const t = o.telefon ?? {}, a = o.acces ?? {}, text = (x, n) => (typeof x === 'string' ? x.replace(/[\r\n<>]/g, ' ').trim().slice(0, n) : ''), da = (x) => x === true;
-  return { versiune: text(o.versiune, 20), model: text(t.model, 60), android: text(String(t.android ?? ''), 20), baterie: Number.isFinite(t.baterie) && t.baterie >= 0 && t.baterie <= 100 ? Math.round(t.baterie) : null,
+  return { versiune: text(o.versiune, 20), cod: Number.isInteger(o.cod) && o.cod > 0 && o.cod < 1e7 ? o.cod : null, model: text(t.model, 60), android: text(String(t.android ?? ''), 20), baterie: Number.isFinite(t.baterie) && t.baterie >= 0 && t.baterie <= 100 ? Math.round(t.baterie) : null,
     laIncarcat: da(t.laIncarcat), offline: da(o.offline), acces: { ecran: da(a.ecran), notificari: da(a.notificari), utilizare: da(a.utilizare) } };
 }
 
@@ -152,7 +152,7 @@ function rezuma(o) {
 export function creeazaTelefon({ publica, fisier = null, acum = () => Date.now(), asteptare = ASTEPTARE }) {
   const cereri = new Map(), stiut = { ecran: null, campScris: '', textScris: '', notificari: new Map() };
   let stare = null, stareLa = 0, rand = Promise.resolve();
-  if (fisier) { try { const d = JSON.parse(readFileSync(fisier, 'utf8')); if (d?.v === 1 && d.stare && typeof d.stare === 'object' && Number.isFinite(d.la)) { stare = rezuma({ versiune: d.stare.versiune, telefon: d.stare, acces: d.stare.acces, offline: d.stare.offline }); stareLa = d.la; } } catch {} }
+  if (fisier) { try { const d = JSON.parse(readFileSync(fisier, 'utf8')); if (d?.v === 1 && d.stare && typeof d.stare === 'object' && Number.isFinite(d.la)) { stare = rezuma({ versiune: d.stare.versiune, cod: d.stare.cod, telefon: d.stare, acces: d.stare.acces, offline: d.stare.offline }); stareLa = d.la; } } catch {} }
   const eViu = () => !!stare && acum() - stareLa < VIU;
 
   /** Trimite cererea la telefon și așteaptă rezultatul. Întoarce mereu un obiect { ok, ... }. */

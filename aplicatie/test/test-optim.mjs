@@ -179,7 +179,7 @@ test('vocea: când cea online e de obicei lentă, vorbește întâi cea offline,
   incet['ro-RO-EmilNeural'] = 0;
   for (let i = 0; i < 6 && r.voce !== 'ro-RO-EmilNeural'; i++) { await pauza(170); r = await v.rosteste({ text: 'Fraza ' + i + '.', limba: 'ro' }); await pauza(20); }
   assert.equal((await v.rosteste({ text: 'Gata, sunt iar eu.', limba: 'ro' })).voce, 'ro-RO-EmilNeural');
-  assert.match(citeste('voce.mjs'), /rabdare = 1200, lent = 120_000, prag = 1200/);
+  assert.match(citeste('voce.mjs'), /rabdare = 4000, lent = 120_000, prag = 4000/); // Emil răspunde în 2–3 s: cu 1,2 s vorbea mereu Piper
 });
 
 /* ---------- 8. Vocea de la prima frază ---------- */

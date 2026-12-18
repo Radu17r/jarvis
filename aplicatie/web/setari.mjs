@@ -17,7 +17,7 @@ const cand = (d) => new Date(d).toLocaleString(limba() === 'en' ? 'en-GB' : 'ro-
 /** @param {{leg: object, pePC: boolean, laDiscutie: Function, configureaza?: Function, voci?: Function, proba?: Function, cere?: Function}} o */
 export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () => [], proba, cere, voceJarvis = null }) {
   const $ = (q) => document.querySelector(q), sectiune = $('#setari'), corp = $('#setari-corp');
-  let d = null, deschis = false, tura = 0, memorie = null, stareText = '';
+  let d = null, deschis = false, tura = 0, memorie = null, stareText = '', pozitie = 0; // pozitie: unde era lista, ținută de derulare, nu citită în timpul unei derulări line
 
   const stare = (m, gresit) => { stareText = m; const e = corp.querySelector('.setari-stare'); if (e) { e.textContent = m; e.classList.toggle('alarma', !!gresit); } };
   /** Trimite o schimbare și redesenează cu ce a răspuns calculatorul. La eroare, ecranul revine la valorile adevărate. */
@@ -183,23 +183,29 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
     ],
   };
 
+  const FOCUSABILE = 'button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])';
   function deseneaza() {
     if (!d || !deschis) return;
-    const s = d.setari, sus = corp.querySelector('.set-continut')?.scrollTop ?? 0, activ = corp.querySelector('.set-nav [aria-current]')?.dataset.grup ?? GRUPURI[0], focus = document.activeElement?.id; nr = 0;
+    // Lista se redesenează la fiecare schimbare: rămâne unde era și cu același câmp în focus, pe calculator și pe telefon.
+    const vechi = corp.querySelector('.set-continut'), sus = vechi ? Math.max(vechi.scrollTop, pozitie) : pozitie, activ = corp.querySelector('.set-nav [aria-current]')?.dataset.grup ?? GRUPURI[0];
+    const el = document.activeElement, focus = el && vechi?.contains(el) ? { id: el.id, al: [...vechi.querySelectorAll(FOCUSABILE)].indexOf(el) } : null; nr = 0;
     const sectiuni = GRUPURI.map((g) => h('section', { id: 'set-' + g, className: 'set-grup', 'aria-labelledby': 'set-t-' + g }, h('h2', { id: 'set-t-' + g, textContent: t('s.g.' + g) }), PARTI[g](s).filter(Boolean)));
     const continut = h('div', { className: 'set-continut', tabIndex: -1 }, sectiuni);
     const nav = h('nav', { className: 'set-nav', 'aria-label': t('s.titlu') }, GRUPURI.map((g) => h('button', { type: 'button', textContent: t('s.g.' + g), onclick: () => { continut.querySelector('#set-' + g).scrollIntoView({ block: 'start' }); marcheaza(g); } })));
     nav.querySelectorAll('button').forEach((b, i) => { b.dataset.grup = GRUPURI[i]; });
     const marcheaza = (g) => nav.querySelectorAll('button').forEach((b) => { if (b.dataset.grup === g) { b.setAttribute('aria-current', 'true'); if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = b.offsetLeft - 16; } else b.removeAttribute('aria-current'); });
     // Grupul din capul listei e cel marcat în meniu.
-    continut.addEventListener('scroll', () => { let g = GRUPURI[0]; for (const x of sectiuni) if (x.offsetTop - continut.offsetTop <= continut.scrollTop + 40) g = x.id.slice(4); if (continut.scrollTop + continut.clientHeight >= continut.scrollHeight - 4) g = GRUPURI.at(-1); marcheaza(g); }, { passive: true });
+    continut.addEventListener('scroll', () => { pozitie = continut.scrollTop; let g = GRUPURI[0]; for (const x of sectiuni) if (x.offsetTop - continut.offsetTop <= continut.scrollTop + 40) g = x.id.slice(4); if (continut.scrollTop + continut.clientHeight >= continut.scrollHeight - 4) g = GRUPURI.at(-1); marcheaza(g); }, { passive: true });
     corp.replaceChildren(h('div', { className: 'set-cap' }, h('h2', { textContent: t('s.titlu') }), h('p', { className: 'setari-stare', role: 'status', textContent: stareText }), h('button', { type: 'button', className: 'buton mic', textContent: t('s.inchide'), onclick: () => laDiscutie?.() })), nav, continut);
-    marcheaza(activ); continut.scrollTop = sus; if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
+    // Fără derulare lină aici: altfel lista pornește de sus și o redesenare venită în timpul animației citește poziția greșită.
+    continut.style.scrollBehavior = 'auto'; continut.scrollTop = sus; pozitie = sus; requestAnimationFrame(() => { continut.style.scrollBehavior = ''; });
+    marcheaza(activ);
+    if (focus) (focus.id && continut.querySelector('#' + CSS.escape(focus.id)) || continut.querySelectorAll(FOCUSABILE)[focus.al])?.focus({ preventScroll: true });
   }
 
   return {
     get deschis() { return deschis; },
-    deschide() { deschis = true; sectiune.hidden = false; document.body.dataset.vedere = 'setari'; stareText = ''; if (d) deseneaza(); else corp.replaceChildren(h('p', { className: 'nota', textContent: t('s.incarca') })); incarca(); sectiune.focus({ preventScroll: true }); },
+    deschide() { deschis = true; pozitie = 0; sectiune.hidden = false; document.body.dataset.vedere = 'setari'; stareText = ''; if (d) deseneaza(); else corp.replaceChildren(h('p', { className: 'nota', textContent: t('s.incarca') })); incarca(); sectiune.focus({ preventScroll: true }); },
     inchide() { deschis = false; sectiune.hidden = true; memorie = null; if (document.body.dataset.vedere === 'setari') delete document.body.dataset.vedere; },
     /** Setările s-au schimbat pe alt ecran, internetul a căzut sau a revenit: ecranul deschis se aduce la zi. */
     eveniment(e) { if (!deschis || !d) return; if (e.tip === 'setari') { d.setari = { ...e.setari, local: { ...e.setari.local, pornesteVoce: pePC ? e.setari.local.pornesteVoce : d.setari.local.pornesteVoce } }; deseneaza(); } else if (e.tip === 'retea' || e.tip === 'autonom' || e.tip === 'telefon-stare' || e.tip === 'vorbire') incarca(); },

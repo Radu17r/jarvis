@@ -165,8 +165,8 @@ test('tema luminoasă păstrează portocaliul și nu lasă culori închise scris
 });
 
 /* ---------- Pachetul ---------- */
-test('versiunea 2.0.6 și fișierele noi sunt în lista de construire și în cea a paginii de telefon', () => {
-  const p = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')); assert.equal(p.version, '2.0.6'); assert.match(p.homepage, /^https:\/\/github\.com\//);
+test('versiunea 2.0.7 și fișierele noi sunt în lista de construire și în cea a paginii de telefon', () => {
+  const p = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')); assert.equal(p.version, '2.0.7'); assert.match(p.homepage, /^https:\/\/github\.com\//);
   const sw = sursa('sw.js'); for (const f of ['i18n.mjs', 'setari.mjs']) assert.ok(sw.includes(`'${f}'`), f + ' lipsește din sw.js');
   const server = readFileSync(join(AICI, 'server.mjs'), 'utf8'); for (const f of ['i18n.mjs', 'setari.mjs', 'voce-locala.mjs']) assert.ok(server.includes(`'${f}'`), f + ' nu e servit');
 });
@@ -179,9 +179,9 @@ test('M8: de pe telefon lista de aplicații blocate doar crește, iar Autonom nu
   const ses = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'sesiune.mjs'), 'utf8'); assert.match(ses, /!\(deLa === 'telefon' && autonom\)/);
   const { locNesigur } = await import('../setari.mjs'); for (const c of ['C:\\Users\\a\\Downloads\\v.cmd', '\\\\server\\x\\v.cmd', join(tmpdir(), 'v.cmd')]) assert.equal(locNesigur(c), true, c); assert.equal(locNesigur('C:\\Jarvis\\voce\\porneste.cmd'), false);
 });
-test('2.0.6: „Cât de liber lucrează” e Autonom din oficiu, iar configurările vechi trec pe el o singură dată; „Mă întreabă” ales după aceea rămâne', async () => {
+test('2.0.7: „Cât de liber lucrează” e Autonom din oficiu, iar configurările vechi trec pe el o singură dată; „Mă întreabă” ales după aceea rămâne', async () => {
   const { writeFileSync } = await import('node:fs'), C = await import('../config.mjs'), f = join(D, 'config.json');
-  writeFileSync(f, JSON.stringify({ motor: 'claude', gata: true, autonom: false })); assert.equal(C.reciteste().autonom, true, 'configurarea de dinainte de 2.0.6 trece pe Autonom');
+  writeFileSync(f, JSON.stringify({ motor: 'claude', gata: true, autonom: false })); assert.equal(C.reciteste().autonom, true, 'configurarea de dinainte de 2.0.7 trece pe Autonom');
   C.dinInterfata({ autonom: false }); assert.equal(JSON.parse(readFileSync(f, 'utf8')).liberV, 2); assert.equal(C.reciteste().autonom, false, 'alegerea lui rămâne');
   C.dinInterfata({ autonom: true }); assert.equal(C.reciteste().autonom, true);
   rmSync(f); assert.equal(C.reciteste().autonom, true, 'o instalare nouă pornește pe Autonom');
@@ -194,6 +194,12 @@ test('localitatea pentru vreme: doar orașul, curățat; se poate pune și de pe
   assert.deepEqual(IMPLICITE.locatie, { oras: '' });
   assert.equal(verificaSetari({ locatie: { oras: '  Arad<script>  ' } }).locatie.oras, 'Aradscript'); assert.equal(verificaSetari({ locatie: { oras: 'Cluj-Napoca' } }, { dePe: 'telefon' }).locatie.oras, 'Cluj-Napoca');
   assert.throws(() => verificaSetari({ locatie: 'Arad' }), /Localitatea/);
+});
+
+test('Setările redesenate rămân unde erau: poziția listei și câmpul din focus, fără derulare lină la refacere', () => {
+  const s = readFileSync(join(WEB, 'setari.mjs'), 'utf8'), f = s.slice(s.indexOf('function deseneaza()'), s.indexOf('return {', s.indexOf('function deseneaza()')));
+  assert.match(f, /sus = vechi \? Math\.max\(vechi\.scrollTop, pozitie\) : pozitie/); assert.match(f, /continut\.style\.scrollBehavior = 'auto'; continut\.scrollTop = sus;/);
+  assert.match(f, /pozitie = continut\.scrollTop/, 'poziția o ține derularea omului'); assert.match(f, /querySelectorAll\(FOCUSABILE\)\[focus\.al\]/, 'focusul revine și pe butoanele fără id');
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

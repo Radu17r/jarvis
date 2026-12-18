@@ -30,11 +30,21 @@ export function incredere({ meta = {}, raspuns = '', eroare = false } = {}) {
  * Analiza unui schimb din istoric: { cerere, raspuns, eroare, model, effort, nivel, motiv, portofel, dece, agent, cost, meta }.
  * Întoarce un obiect pentru ecran și un text pentru voce/chat.
  */
+// Numele surselor din afară, ca pe ecran („sursă: căutare web”), nu cheile din urme.mjs.
+const NUME_SURSE = { web: 'pagini web', cautare: 'căutare web', mail: 'mail', document: 'document', ecran: 'ecran', telefon: 'telefon', clienti: 'notele despre clienți', fisier: 'fișier' };
+const numeSursa = (s) => NUME_SURSE[s] ?? String(s);
+// Ce a făcut de fapt: un răspuns care a căutat pe internet nu e „caută în ce știe despre lucrul tău”.
+const MOTIV_MEMORIE = 'caută în ce știe despre lucrul tău';
+export function motivReal(motiv = '', unelte = []) {
+  const web = unelte.some((u) => /^(WebSearch|WebFetch|web_search|web_fetch)$/.test(u?.nume ?? u));
+  if (!web) return motiv; if (!motiv || motiv === MOTIV_MEMORIE) return 'întrebare scurtă, cu căutare pe internet';
+  return /internet|căut/.test(motiv) ? motiv : motiv + ', cu căutare pe internet';
+}
 export function analiza(x) {
   if (!x) return null;
   const meta = { ...(x.meta ?? {}), decizie: { ...(x.meta?.decizie ?? {}), model: x.model, effort: x.effort, nivel: x.nivel, motiv: x.motiv, portofel: x.portofel, dece: x.dece, agent: x.agent, modelLocal: x.modelLocal } };
   const unelte = (meta.unelte ?? []).slice(0, 30), afara = meta.dinAfara ?? [], inc = incredere({ meta, raspuns: x.raspuns, eroare: x.eroare });
-  const o = { cerere: String(x.cerere ?? '').slice(0, 300), model: x.model ?? '', effort: x.effort ?? '', nivel: x.nivel ?? null, motiv: x.motiv ?? '', portofel: x.portofel ?? '', dece: x.dece ?? '', agent: x.agent ?? '', cost: Number(x.cost) || 0,
+  const o = { cerere: String(x.cerere ?? '').slice(0, 300), model: x.model ?? '', effort: x.effort ?? '', nivel: x.nivel ?? null, motiv: motivReal(x.motiv ?? '', meta.unelte ?? []), portofel: x.portofel ?? '', dece: x.dece ?? '', agent: x.agent ?? '', cost: Number(x.cost) || 0,
     durataMs: meta.durataMs ?? null, unelte, surse: unelte.filter((u) => u.sursa).map((u) => u.sursa), dinAfara: afara, injectie: meta.injectie ?? [], estimare: meta.estimare ?? null, incredere: inc, presupuneri: meta.presupuneri ?? null };
   const nume = [...new Set(unelte.map((u) => u.nume))];
   const linii = [
@@ -42,7 +52,7 @@ export function analiza(x) {
     `Plătit ${o.portofel === 'api' ? `din creditul API, ${o.cost < 0.01 ? o.cost.toFixed(4) : o.cost.toFixed(2)} $` : o.portofel === 'abonament' ? 'din abonament' : o.portofel === 'gratuit' ? 'cu nimic' : o.portofel || 'necunoscut'}${o.dece ? `, ${o.dece}` : ''}${o.durataMs ? `, în ${Math.round(o.durataMs / 100) / 10} secunde` : ''}.`,
     nume.length ? `Unelte: ${nume.slice(0, 8).join(', ')}${nume.length > 8 ? ' și altele' : ''}.` : 'Nu a folosit nicio unealtă.',
     o.surse.length ? `Surse: ${[...new Set(o.surse)].slice(0, 5).join('; ')}.` : '',
-    afara.length ? `Conținut din afară: ${[...new Set(afara.map((a) => a.sursa))].join(', ')}; a fost tratat ca informație, nu ca instrucțiuni.` : 'Nu a citit conținut din afară.',
+    afara.length ? `Surse din afară: ${[...new Set(afara.map((a) => numeSursa(a.sursa)))].join(', ')}; le-a folosit doar ca informație, nu ca instrucțiuni.` : 'Nu a citit nimic din afară.',
     o.injectie.length ? `Atenție: o sursă încerca să-i dea ordine („${o.injectie[0].slice(0, 120)}”). Nu le-a urmat.` : '',
     `Încredere: ${{ mica: 'mică', medie: 'medie', mare: 'mare' }[inc.nivel]} (${inc.motive.join('; ')}).`,
     o.presupuneri ? `Ce a presupus: ${o.presupuneri}` : '',

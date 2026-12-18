@@ -1,7 +1,7 @@
 // Vocile lui Jarvis și întreruperea: limba unui text, alegerea vocii, rezervele, frazele ținute minte, tăierea în fraze, mașina de stări a întreruperii.
 // Fără server de voce și fără microfon: serverul e o funcție a testului, iar nivelurile microfonului sunt numere.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -132,6 +132,14 @@ test('întreruperea prin nume: „Jarvis” contează doar dacă microfonul aude
 test('după întrerupere: „stop”, „gata”, „Jarvis” doar opresc; orice altceva e o cerere nouă', async () => {
   for (const t of ['stop', 'Stop.', 'Jarvis', 'Jarvis, stop!', 'hey Jarvis', 'Oprește-te', 'gata', 'Taci', 'ok', 'Gata, Jarvis.', '']) assert.equal(eOprire(t), true, t);
   for (const t of ['stop și deschide Premiere', 'gata cu exportul?', 'Jarvis, cât e ceasul', 'oprește muzica', 'nu']) assert.equal(eOprire(t), false, t);
+});
+
+test('vocea neurală online e așteptată câteva secunde: cu internet vorbește Emil, nu Piper (care sună robotic)', async () => {
+  const s = server({ incet: { 'ro-RO-EmilNeural': 1500 } }), v = V.creeazaVoce({ adresa: () => 'http://voce', cere: s.cere });
+  for (let i = 0; i < 3; i++) assert.equal((await v.rosteste({ text: `Bună seara, a ${i + 1}-a frază.`, limba: 'ro' })).voce, 'ro-RO-EmilNeural', 'răbdarea implicită trece de 1,5 secunde');
+  assert.ok(!s.cereri.some((c) => c.voce === 'ro_RO-mihai'), 'Piper nu a fost nici măcar cerut');
+  const fara = V.creeazaVoce({ adresa: () => 'http://voce', areNet: () => false, cere: server().cere }); assert.equal((await fara.rosteste({ text: 'Bună seara.', limba: 'ro' })).voce, 'ro_RO-mihai', 'fără internet, Piper');
+  assert.match(readFileSync(join(import.meta.dirname, '..', 'web', 'voce-jarvis.mjs'), 'utf8'), /ud\.gain\.value = 0\.06;/, 'efectul: cameră mică, subtilă');
 });
 
 let picate = 0;

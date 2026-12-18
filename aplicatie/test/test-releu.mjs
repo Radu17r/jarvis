@@ -462,7 +462,7 @@ test('R10: în aplicația Android cheile legăturii se mută din localStorage î
 test('aplicația Android: pasul cerut de Jarvis se execută pe telefon o singură dată și rezultatul se întoarce prin releu', async () => {
   const w = await cuAndroid();
   assert.equal((await w.tel.pas(w.lucrare, { actiune: 'ecran.citeste' })).cod, 'fara-telefon', 'până nu dă semn aplicația, niciun pas nu pleacă'); assert.equal(w.publicate.length, 0);
-  await w.android.laConectare(); assert.equal(w.tel.eViu(), true); assert.deepEqual({ ...w.tel.stare(), la: 0 }, { versiune: '1.0.0', model: 'Telefon de probă', android: '', baterie: 64, laIncarcat: false, offline: false, acces: { ecran: true, notificari: true, utilizare: false }, la: 0, viu: true });
+  await w.android.laConectare(); assert.equal(w.tel.eViu(), true); assert.deepEqual({ ...w.tel.stare(), la: 0 }, { versiune: '1.0.0', cod: null, model: 'Telefon de probă', android: '', baterie: 64, laIncarcat: false, offline: false, acces: { ecran: true, notificari: true, utilizare: false }, la: 0, viu: true });
   assert.equal(w.apeluri.at(-1).tip, 'telefon-stare'); assert.deepEqual(Object.keys(w.apeluri.at(-1)), ['tip', 'info']);
   const t0 = Date.now(), r = await w.tel.pas(w.lucrare, { actiune: 'setare.deschide', care: 'setari', strecurat: 'x' });
   assert.equal(r.ok, true); assert.equal(r.ecran.elemente[0].t, 'Setări'); assert.deepEqual(w.facute, [{ actiune: 'setare.deschide', care: 'setari' }], 'pe telefon ajung doar parametrii cunoscuți');

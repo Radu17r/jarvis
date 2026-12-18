@@ -39,57 +39,75 @@ export function prindePentruMaine(text) {
 export function notaPredare({ proiect = '', ramane = '', istoric = [], cronologie = () => null, acum = Date.now() } = {}) {
   const azi = new Date(acum).toDateString(), deAzi = (la) => new Date(la).toDateString() === azi;
   let facute = proiect ? (cronologie(proiect)?.randuri ?? []).filter((r) => deAzi(r.la) && r.sursa !== 'predare').slice(0, 6).map((r) => peRand(r.titlu, 120)) : [];
-  if (!facute.length) facute = istoric.filter((x) => !x.anunt && !x.eroare && x.cerere && deAzi(x.la) && (!proiect || simplu(x.cerere + ' ' + x.raspuns).includes(simplu(proiect)))).slice(-6).map((x) => peRand(x.cerere, 120));
+  if (!facute.length) facute = lucrateRecent(istoric.filter((x) => deAzi(x.la)), proiect).reverse().map((x) => subiect(x.cerere));
   const text = [facute.length ? `Azi:\n${facute.map((x) => '• ' + x).join('\n')}` : 'Azi: nimic notat în conversație.', ramane ? `Rămâne pentru mâine: ${ramane}` : ''].filter(Boolean).join('\n\n');
   return { titlu: proiect ? `Predarea de azi: ${proiect}` : 'Predarea de azi', text, scurt: ramane ? `Am notat pentru mâine: ${peRand(ramane, 160)}.` : 'Am notat ce ai făcut azi.', deschise: ramane ? [ramane] : [] };
 }
 
+// Ce nu e lucru: setări, versiuni, calcule, „unde am rămas” însuși, mulțumiri, comenzi locale. Nu intră în „ultima dată ai lucrat la…”.
+const MARUNT = /\b(unde am ramas|unde ramasesem|gata pe azi|^memento|umor|reglaj|mod(ul)? mut|vorbeste din nou|ce versiune|cat am cheltuit|cat mai am|repeta|analiza|ce ai zis|ce ora|cat e ceasul|vizionare|subtitrare|multumesc|mersi|salut|buna ziua|bun gasit|test(ez)?$)\b|^(da|nu|ok|bine|super|perfect|gata)\b|^cat (fac|e|face) [\d(]/;
+/** Ce s-a lucrat de fapt, din istoric: fără anunțuri, erori, răspunsuri locale și lucruri mărunte. Cele mai noi întâi. */
+export function lucrateRecent(istoric = [], numeP = '') {
+  return istoric.filter((x) => !x.anunt && !x.eroare && x.cerere && x.model !== 'Fără model' && !MARUNT.test(simplu(x.cerere).replace(/^(?:jarvis\s*,?\s*)/, '').replace(/[?!.]+$/, '')) && simplu(x.cerere).split(' ').length >= 3
+    && (!numeP || simplu(x.cerere + ' ' + x.raspuns).includes(simplu(numeP)))).slice(-6).reverse();
+}
+// Subiectul unei cereri, fără „Jarvis,”, fără semnele de la capăt și fără ghilimele: „oferta pentru client”, nu tot schimbul.
+const subiect = (c) => { const t = String(c ?? '').replace(/^\s*(?:hei|ok)?\s*jarvis\s*[,.!]?\s*/i, '').replace(/[„”"«»]/g, '').replace(/[?!.…]+\s*$/, '').trim(); return peRand(t.charAt(0).toLowerCase() + t.slice(1), 70); };
+const cuPunct = (t) => (/[.!?…]$/.test(t) ? t : t + '.');
+
 /**
  * Rezumatul. `date` vine de la server, ca funcția să se poată proba fără disc:
- *   istoric: ultimele schimburi { la, cerere, raspuns, eroare, anunt, proiect }
+ *   istoric: ultimele schimburi { la, cerere, raspuns, eroare, anunt, model }
  *   cronologie(proiect): rândurile unui proiect (cronologie-proiect.mjs), cele mai noi întâi
  *   proiecte: proiectele cu activitate { nume, stadiu, ultima }
  *   acorduri: cererile de acord deschise acum { titlu }
  *   lucrari: tabla de lucrări { titlu, stare, fel, detalii }
  *   amintiri: ce e de făcut la clienți { text } (cele mai urgente întâi)
+ *   mementouri: promisiunile confirmate, încă deschise { text, termen }
  *   noapte: { taskuri, ruleaza }
- * Întoarce { scurt, text, proiect }: `scurt` se spune cu voce, `text` e cel scris.
+ *   predare: nota de seară { la, proiect, ramane }
+ * Întoarce { scurt, text, detalii, proiect }: `scurt` și `text` sunt 2–4 propoziții (ce s-a lucrat, pasul următor, ce te așteaptă), `detalii` e lista pentru foaie.
+ * Pasul următor, în ordine: ce ai lăsat la „gata pe azi”, mementourile de azi și de mâine, apoi pașii deschiși ai proiectului. Stadiul unui proiect nu e un pas.
  */
-export function undeAmRamas({ proiect = '', istoric = [], cronologie = () => null, proiecte = [], acorduri = [], lucrari = [], amintiri = [], noapte = null, predare = null, acum = Date.now() } = {}) {
+export function undeAmRamas({ proiect = '', istoric = [], cronologie = () => null, proiecte = [], acorduri = [], lucrari = [], amintiri = [], mementouri = [], noapte = null, predare = null, acum = Date.now() } = {}) {
   const sectiuni = [], spus = [];
   const p = proiect ? proiecte.find((x) => simplu(x.nume) === simplu(proiect)) ?? proiecte.find((x) => x.nume && (simplu(x.nume).includes(simplu(proiect)) || simplu(proiect).includes(simplu(x.nume)))) : null;
   const numeP = p?.nume || proiect;
-  // Ultimele acțiuni: din cronologia proiectului sau, fără proiect, din conversație.
-  let ultime = [];
-  if (numeP) { const c = cronologie(numeP); ultime = (c?.randuri ?? []).slice(0, 4).map((r) => `${cand(r.la, acum)}: ${peRand(r.titlu, 120)}${r.text ? ' — ' + peRand(r.text, 140) : ''}`); }
-  if (!ultime.length) {
-    const ale = istoric.filter((x) => !x.anunt && !x.eroare && x.cerere && x.model !== 'Fără model' && (!numeP || simplu(x.cerere + ' ' + x.raspuns).includes(simplu(numeP)))).slice(-4).reverse();
-    ultime = ale.map((x) => `${cand(x.la, acum)}: ${peRand(x.cerere, 110)}${x.raspuns ? ' — ' + peRand(String(x.raspuns).split(/\n\s*\n/)[0], 140) : ''}`);
+  // Ce s-a lucrat: din cronologia proiectului sau, fără proiect, din conversație (fără lucrurile mărunte).
+  let ultime = [], subiecte = [];
+  if (numeP) { const c = (cronologie(numeP)?.randuri ?? []).filter((r) => r.sursa !== 'predare').slice(0, 4); ultime = c.map((r) => `${cand(r.la, acum)}: ${peRand(r.titlu, 120)}`); subiecte = c.slice(0, 2).map((r) => subiect(r.titlu)); }
+  if (!ultime.length) { const l = lucrateRecent(istoric, numeP); ultime = l.slice(0, 4).map((x) => `${cand(x.la, acum)}: ${subiect(x.cerere)}`); subiecte = l.slice(0, 2).map((x) => subiect(x.cerere)); }
+  if (subiecte.length) { sectiuni.push(['Ultima dată', ultime]); spus.push(`Ultimele lucruri${numeP ? ` la ${numeP}` : ''}: ${subiecte.join('; ')}.`); }
+  else spus.push(numeP ? `Nu găsesc nimic recent despre ${numeP}.` : 'Nu am încă nimic de lucru recent în conversație.');
+  // Pasul următor.
+  const urm = [], azi = new Date(acum).toLocaleDateString('sv-SE'), maine = new Date(acum + ZI).toLocaleDateString('sv-SE');
+  let pas = '';
+  const predareBuna = predare?.ramane && acum - Date.parse(predare.la) < 3 * ZI && (!numeP || !predare.proiect || simplu(predare.proiect) === simplu(numeP));
+  if (predareBuna) {
+    const deAzi = new Date(predare.la).toLocaleDateString('sv-SE') === azi, unde = predare.proiect && !numeP ? ` (${predare.proiect})` : '';
+    pas = deAzi ? `Pentru mâine ai lăsat${unde}: ${peRand(predare.ramane, 160)}` : `Ai lăsat pentru azi${unde}: ${peRand(predare.ramane, 160)}`; urm.push(pas);
   }
-  if (ultime.length) { sectiuni.push(['Ultima dată', ultime]); { const u = peRand(ultime[0].replace(/^[^:]+:\s*/, ''), 140); spus.push(`Ultima dată${numeP ? ` la ${numeP}` : ''}: ${u}${/[.!?…]$/.test(u) ? '' : '.'}`); } }
-  else spus.push(numeP ? `Nu găsesc nimic recent despre ${numeP}.` : 'Nu am încă nimic recent în conversație.');
-  // Ce așteaptă acordul.
-  if (acorduri.length) { sectiuni.push(['Așteaptă acordul tău', acorduri.map((a) => peRand(a.titlu, 160))]); spus.push(acorduri.length === 1 ? 'Un acord te așteaptă.' : `${acorduri.length} acorduri te așteaptă.`); }
-  // Lucrările în curs sau terminate de curând.
-  const vii = lucrari.filter((l) => l.stare === 'ruleaza' || l.stare === 'asteapta'), gata = lucrari.filter((l) => l.stare === 'gata' || l.stare === 'eroare').slice(0, 3);
-  if (vii.length || gata.length) sectiuni.push(['Lucrări', [...vii.map((l) => `${peRand(l.titlu, 100)}: ${l.stare === 'ruleaza' ? 'rulează' : 'așteaptă'}${l.detalii ? ' (' + peRand(l.detalii, 60) + ')' : ''}`), ...gata.map((l) => `${peRand(l.titlu, 100)}: ${l.stare === 'gata' ? 'gata' : 'eroare'}`)]]);
-  if (vii.length) spus.push(vii.length === 1 ? `Rulează: ${peRand(vii[0].titlu, 60)}.` : `${vii.length} lucrări rulează.`);
-  // Pasul următor: stadiul din registru, apoi ce e de făcut la clienți, apoi ce a rămas deschis în cronologie.
-  const urm = [];
-  // Ce ai lăsat aseară pentru azi (nota de predare, cel mult trei zile), pe primul loc.
-  const lasat = predare?.ramane && acum - Date.parse(predare.la) < 3 * ZI && (!numeP || !predare.proiect || simplu(predare.proiect) === simplu(numeP)) ? `Ai lăsat pentru azi${predare.proiect && !numeP ? ` (${predare.proiect})` : ''}: ${peRand(predare.ramane, 200)}` : null;
-  if (lasat) urm.push(lasat);
-  if (p?.stadiu) urm.push(peRand(p.stadiu, 200));
-  const deschise = numeP ? (cronologie(numeP)?.randuri ?? []).filter((r) => r.sursa !== 'predare' || !lasat).flatMap((r) => r.deschise ?? []).slice(0, 3) : [];
+  const mem = mementouri.filter((m) => m?.text && m.termen && m.termen <= maine && !prindeGataPeAzi(m.text.replace(/^memento:\s*/i, '')) && !(predareBuna && simplu(m.text).includes(simplu(predare.ramane))) && (!numeP || simplu(m.text).includes(simplu(numeP).split(' ')[0]))).slice(0, 3);
+  urm.push(...mem.map((m) => `${m.termen <= azi ? 'Azi' : 'Mâine'}: ${peRand(m.text, 140)}`));
+  if (!pas && mem.length) pas = `${mem[0].termen <= azi ? 'Azi ai de făcut' : 'Mâine ai de făcut'}: ${peRand(mem[0].text, 140)}`;
+  const deschise = numeP ? (cronologie(numeP)?.randuri ?? []).filter((r) => r.sursa !== 'predare' || !predareBuna).flatMap((r) => r.deschise ?? []).slice(0, 3) : [];
   urm.push(...deschise.map((d) => peRand(d, 160)));
+  if (!pas && deschise.length) pas = `Următorul pas: ${peRand(deschise[0], 140)}`;
   const am = (numeP ? amintiri.filter((a) => simplu(a.text).includes(simplu(numeP).split(' ')[0])) : amintiri).slice(0, 3).map((a) => peRand(a.text, 160));
-  urm.push(...am);
+  urm.push(...am); if (!pas && am.length) pas = `Următorul pas: ${am[0]}`;
   if (!numeP && noapte?.taskuri) urm.push(noapte.taskuri === 1 ? 'O lucrare e pregătită pentru tura de noapte.' : `${noapte.taskuri} lucrări sunt pregătite pentru tura de noapte.`);
-  if (!numeP && !urm.length) urm.push(...proiecte.filter((x) => x.nume).slice(0, 3).map((x) => `${x.nume}${x.stadiu ? ': ' + peRand(x.stadiu, 120) : ''} (${cand(x.ultima, acum)})`));
-  if (urm.length) { sectiuni.push(['Ce urmează', urm]); spus.push(`Următorul pas: ${peRand(urm[0], 140)}${/[.!?]$/.test(urm[0]) ? '' : '.'}`); }
-  const titlu = numeP ? `Unde ai rămas cu ${numeP}` : 'Unde ai rămas';
-  const text = [spus.join(' '), ...sectiuni.map(([t, l]) => `${t}:\n${l.map((x) => '• ' + x).join('\n')}`)].join('\n\n');
-  return { titlu, scurt: spus.join(' '), text, proiect: numeP, gasit: !!p || ultime.length > 0 };
+  if (pas) spus.push(cuPunct(pas));
+  if (urm.length) sectiuni.push(['Ce urmează', urm]);
+  // Ce te așteaptă acum: acordurile și lucrările care rulează, într-o singură propoziție.
+  const vii = lucrari.filter((l) => l.stare === 'ruleaza' || l.stare === 'asteapta'), gata = lucrari.filter((l) => l.stare === 'gata' || l.stare === 'eroare').slice(0, 3);
+  const asteapta = [acorduri.length === 1 ? 'un acord te așteaptă' : acorduri.length ? `${acorduri.length} acorduri te așteaptă` : '', vii.length === 1 ? `rulează ${peRand(vii[0].titlu, 60)}` : vii.length ? `${vii.length} lucrări rulează` : ''].filter(Boolean);
+  if (asteapta.length) spus.push(cuPunct(asteapta.join('; ').replace(/^./, (c) => c.toUpperCase())));
+  if (acorduri.length) sectiuni.push(['Așteaptă acordul tău', acorduri.map((a) => peRand(a.titlu, 160))]);
+  if (vii.length || gata.length) sectiuni.push(['Lucrări', [...vii.map((l) => `${peRand(l.titlu, 100)}: ${l.stare === 'ruleaza' ? 'rulează' : 'așteaptă'}`), ...gata.map((l) => `${peRand(l.titlu, 100)}: ${l.stare === 'gata' ? 'gata' : 'eroare'}`)]]);
+  if (spus.length < 4 && !numeP && noapte?.taskuri) spus.push(urm.at(-1));
+  if (p?.stadiu) sectiuni.push(['Stadiul proiectului', [peRand(p.stadiu, 200)]]);
+  const titlu = numeP ? `Unde ai rămas cu ${numeP}` : 'Unde ai rămas', scurt = spus.slice(0, 4).join(' ');
+  return { titlu, scurt, text: scurt, detalii: sectiuni.map(([t, l]) => `${t}:\n${l.map((x) => '• ' + x).join('\n')}`).join('\n\n'), proiect: numeP, gasit: !!p || ultime.length > 0 };
 }
 
 /** Dimineața: prima mișcare după o pauză lungă (PC deblocat, întors la birou). `inactivSec`: cât n-a atins tastatura; `ultimaZi`: ziua ultimei predări spuse. */

@@ -36,6 +36,16 @@ export function verificaIdei(k, v, n) {
 }
 
 /* ---------- Ce ajunge în instrucțiunile lui Jarvis ---------- */
+// Umorul pe trepte: 0–20 deloc, 21–60 din când în când, 61–100 sec și firesc, cu o singură notă ușoară pe răspuns. Niciodată la bani, erori, acorduri sau vești proaste.
+// Exemplele arată tonul; nu se repetă cuvânt cu cuvânt. Textul depinde doar de treaptă, ca instrucțiunile să nu se schimbe la fiecare procent.
+export const UMOR_EXEMPLE = 'Exemple de ton (nu le repeți): „Cât e ceasul?” → „E 14:20. Timpul zboară, eu doar îl anunț.” · „Mersi, Jarvis.” → „Oricând. E printre puținele lucruri pe care le fac fără acord.” · „Zi-mi ceva despre campaniile de bugetari.” → „Dacă ar exista, ar fi singura campanie care și-a încheiat bugetul înainte să înceapă. Nu știu de așa ceva; despre ce voiai de fapt?”';
+const UMOR_REGULI = 'O singură notă ușoară (o remarcă seacă, o ironie blândă, o comparație neașteptată), apoi răspunsul util; nu glumă în fiecare propoziție, fără emoji, fără „haha”, nu anunți că glumești. La bani, erori, acorduri, sănătate sau vești proaste ești serios. O premisă evident jucăușă sau ceva care pare inventat și nu apare în ce știi despre el o primești cu o glumă seacă, fără să cauți și fără să urci cererea; cel mult un rând că nu știi de așa ceva.';
+/** Rândul despre umor, după treaptă. Gol la 0–20 (nu glumește). */
+export function textUmor(n) {
+  if (n <= 20) return n <= 5 ? 'Umor: deloc. Vorbești serios și cald, fără glume.' : '';
+  if (n <= 60) return 'Umor: din când în când. Cam la un răspuns de conversație din patru, o remarcă seacă, scurtă, doar când vine de la sine; la lucru, deloc.';
+  return (n <= 85 ? 'Umor: sec și firesc, ca TARS din Interstellar. La cam jumătate din răspunsurile de conversație ' : 'Umor: viu, sec și firesc, ca TARS din Interstellar. Aproape la fiecare răspuns de conversație ') + 'se simte că ai umor. ' + UMOR_REGULI + ' ' + UMOR_EXEMPLE;
+}
 const trepte = (x, l) => l.find(([pana]) => x <= pana)[1];
 /** Câteva rânduri pentru instrucțiunile agenților, din reglajele de acum. Gol la valorile din fabrică, ca instrucțiunile să nu crească degeaba. */
 export function promptCaracter(c = IMPLICITE_IDEI.caracter) {
@@ -43,7 +53,7 @@ export function promptCaracter(c = IMPLICITE_IDEI.caracter) {
   const r = [];
   if (c.mut) r.push('Modul mut e pornit: răspunsul tău se arată doar scris, nu se citește cu voce. La comenzile simple răspunzi cu un cuvânt-două („Gata.”, „Pornit.”); la întrebări, doar rezultatul.');
   else if (c.vorbareata !== 50) r.push(trepte(c.vorbareata, [[15, 'Cât vorbești: cât mai puțin. Doar rezultatul, în câteva cuvinte sau o propoziție.'], [40, 'Cât vorbești: scurt. Una-două propoziții, fără introduceri.'], [70, 'Cât vorbești: obișnuit.'], [100, 'Cât vorbești: cu explicații. După rezultat, câteva rânduri despre de ce și ce urmează.']]));
-  if (c.umor !== 20) r.push(trepte(c.umor, [[5, 'Umor: deloc. Fără glume.'], [35, 'Umor: rar, o remarcă seacă din când în când.'], [70, 'Umor: sec, ca TARS din Interstellar, fără să încurce lucrul.'], [100, 'Umor: glumeț, dar niciodată în acorduri, bani, erori sau vești proaste.']]) + ` (reglat la ${c.umor}%)`);
+  if (c.umor !== 20) r.push(textUmor(c.umor));
   if (c.sinceritate !== 60) r.push(trepte(c.sinceritate, [[34, 'Sinceritate: blândă. Spui problemele cu tact și cu o soluție alături.'], [70, 'Sinceritate: directă, dar politicoasă.'], [100, 'Sinceritate: foarte directă. Spui întâi ce nu merge sau ce e riscant, fără complimente nefondate.']]) + ` (reglată la ${c.sinceritate}%)`);
   if (c.initiativa !== 50) r.push(trepte(c.initiativa, [[29, 'Inițiativă: mică. Nu propui pași următori dacă nu ți se cer.'], [70, 'Inițiativă: obișnuită. Cel mult un pas următor, când e evident.'], [100, 'Inițiativă: mare. Propui pasul următor și semnalezi riscurile pe care le vezi.']]));
   return (r.length ? '\n\nReglajele tale, alese de el (Setări › Voce): ' + r.join(' ') : '') + '\n\nNu lingușești și nu lauzi lucrul lui dacă nu ți se cere părerea.';
@@ -64,6 +74,7 @@ const INAINTE = /^(?:(?:hei|hey|ok)\s+)?(?:jarvis\s*)?(?:te rog\s+)?(?:pune|sete
  * Întoarce { schimbare, raspuns } sau null dacă fraza nu e una de felul ăsta. Nu ghicește: o frază lungă sau cu alt subiect nu se atinge.
  */
 export function comandaCaracter(text, acum = IMPLICITE_IDEI.caracter) {
+  const pr = parereDespreCaracter(text, acum); if (pr) return pr;
   const t = simplu(text); if (!t || t.length > 70) return null;
   const rest = t.replace(INAINTE, '').trim();
   if (/^(?:(?:porneste|activeaza|intra in|treci pe|treci in)\s+)?(?:mod(?:ul)? mut|raspuns(?:uri)?(?:le)? mute?|silent mode|mute mode)(?:\s+(?:pornit|on))?$/.test(rest) || /^(?:taci si executa|doar executa|fara voce)$/.test(rest)) return { schimbare: { caracter: { mut: true } }, raspuns: 'Gata. Răspund doar scris și cu un sunet scurt.' };
@@ -79,6 +90,30 @@ export function comandaCaracter(text, acum = IMPLICITE_IDEI.caracter) {
   }
   return null;
 }
+/*
+ * O părere despre felul în care vorbește Jarvis („ești prea serios”, „vorbești prea mult”, „nu s-a schimbat nimic la umorul tău”) mută butonul potrivit
+ * și se răspunde într-o frază, fără model și fără notă în memorie. Doar când e clar despre el: „ești”, „vorbești”, „răspunsurile tale”, „umorul tău”.
+ */
+const DESPRE_EL = /\b(esti|vorbesti|raspunzi|raspunsurile tale|raspunsurile|felul (in care|cum) (vorbesti|raspunzi)|umorul (tau|din vorbirea ta)|te porti)\b/;
+const PARERI = [
+  ['umor', +1, /\b(prea serios|esti serios|nu ai umor|n ai umor|fara umor|nu esti (deloc )?amuzant|fii mai (amuzant|glumet|relaxat)|mai mult umor|mai multe glume|umorul[^.]*(nu s a schimbat|nu se simte|nu se vede|lipseste|nu exista)|nu s a schimbat nimic[^.]*(felul (in care|cum) (vorbesti|raspunzi)|vorbirea ta))\b/],
+  ['umor', -1, /\b(prea (glumet|amuzant|caraghios)|prea multe glume|lasa glumele|fara glume|mai putin umor|fii (mai )?serios)\b/],
+  ['vorbareata', -1, /\b(vorbesti prea mult|prea lung|prea lungi|prea vorbaret|mai pe scurt|mai scurt)\b/],
+  ['vorbareata', +1, /\b(prea scurt|prea scurte|vorbesti prea putin|prea sec)\b/],
+  ['sinceritate', -1, /\b(prea dur|prea direct|prea taios|prea critic)\b/],
+  ['sinceritate', +1, /\b(fii (mai )?direct|fii (mai )?sincer|prea diplomat|prea politicos)\b/],
+];
+export function parereDespreCaracter(text, acum = IMPLICITE_IDEI.caracter) {
+  const t = simplu(text).replace(/-/g, ' '); if (!t || t.length > 260 || !DESPRE_EL.test(t)) return null;
+  if (/\b(scrie|trimite|deschide|cauta|fa mi|rezuma|tradu|document|mail|oferta|text(ul)?|postare|premiere)\b/.test(t)) return null; // o cerere de lucru, nu o părere despre el
+  const p = PARERI.find(([, , re]) => re.test(t)); if (!p) return null;
+  const [cheie, sens] = p, c = { ...IMPLICITE_IDEI.caracter, ...(acum ?? {}) }, era = c[cheie];
+  const n = sens > 0 ? Math.min(100, cheie === 'umor' ? Math.max(era + 15, 70) : era + 20) : Math.max(0, era - 20), spus = NUME_SPUS[cheie];
+  if (n === era) return { schimbare: null, raspuns: sens > 0 ? `${spus[0].toUpperCase() + spus.slice(1)} e deja la ${era}%, la maxim. Am înțeles mesajul: îl arăt mai des, dar tot sec.` : `${spus[0].toUpperCase() + spus.slice(1)} e deja la ${era}%, mai jos nu se poate.` };
+  const ce = cheie === 'umor' ? (sens > 0 ? 'Ai dreptate, eram prea țeapăn.' : 'Bine, mai puține glume.') : cheie === 'vorbareata' ? (sens > 0 ? 'Bine, explic mai mult.' : 'Bine, mai pe scurt.') : sens > 0 ? 'Bine, spun lucrurile mai direct.' : 'Bine, cu mai mult tact.';
+  return { schimbare: { caracter: { [cheie]: n } }, raspuns: `${ce} Am mutat ${spus} de la ${era}% la ${n}%; îl schimbi oricând din Setări › Voce.` };
+}
+
 /** Reglajele, spuse într-o frază. */
 export function textReglaje(c = IMPLICITE_IDEI.caracter) {
   c = { ...IMPLICITE_IDEI.caracter, ...(c ?? {}) };

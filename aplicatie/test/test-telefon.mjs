@@ -54,8 +54,10 @@ test('starea: doar câmpurile cunoscute, vie 10 minute, ținută și după repor
   assert.equal(t.eViu(), false); assert.equal(t.stare(), null);
   for (const rau of ['x', '[]', '5', 'null', 7, undefined, '{"a":"' + 'x'.repeat(30_000) + '"}']) assert.equal(t.primesteStare(rau), false);
   assert.equal(t.primesteStare(INFO), true, 'prima stare e o schimbare'); assert.equal(t.primesteStare(INFO), false, 'aceeași stare nu mai anunță nimic');
-  assert.deepEqual(t.stare(), { versiune: '1.0.0', model: 'Pixel de probă', android: '16', baterie: 81, laIncarcat: true, offline: false, acces: { ecran: true, notificari: false, utilizare: true }, la: ora, viu: true });
+  assert.deepEqual(t.stare(), { versiune: '1.0.0', cod: null, model: 'Pixel de probă', android: '16', baterie: 81, laIncarcat: true, offline: false, acces: { ecran: true, notificari: false, utilizare: true }, la: ora, viu: true });
   assert.equal(t.primesteStare(INFO.replace('81.4', '80')), true, 'bateria schimbată se anunță');
+  t.primesteStare(INFO.replace('"versiune":"1.0.0"', '"versiune":"1.0.0","cod":9')); assert.equal(t.stare().cod, 9, 'build-ul aplicației, pentru „ce versiune e pe telefon”'); t.primesteStare(INFO.replace('"versiune":"1.0.0"', '"versiune":"1.0.0","cod":"9; rm"')); assert.equal(t.stare().cod, null);
+  assert.match(readFileSync(new URL('../../android/app/src/main/java/app/jarvis/android/Punte.kt', import.meta.url), 'utf8'), /\.put\("cod", BuildConfig\.VERSION_CODE\)/, 'aplicația își trimite build-ul');
   assert.deepEqual(t.primesteStare(JSON.stringify({ telefon: { model: '<b>x</b>\n' + 'm'.repeat(200), baterie: 900 }, acces: { ecran: 'da' }, offline: 1, cale: 'C:\\' })) && t.stare().acces, { ecran: false, notificari: false, utilizare: false });
   assert.equal(t.stare().baterie, null); assert.ok(t.stare().model.length <= 60 && !/[<>\n]/.test(t.stare().model)); assert.equal(t.stare().cale, undefined);
   t.primesteStare(INFO); const la = ora; ora += 9 * 60_000; assert.equal(t.eViu(), true); ora += 2 * 60_000; assert.equal(t.eViu(), false); assert.equal(t.stare().viu, false);

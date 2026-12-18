@@ -104,6 +104,7 @@ aside h2 { font-size: 14px; font-weight: 400; color: var(--stins); margin-bottom
 .tura .detalii { color: var(--text2); max-width: 70ch; }
 .tura .sursa { color: var(--stins2); font-size: 12px; margin-top: -4px; }
 .tura .sursa .ia-semn { cursor: help; }
+.tura .ia-estimare { color: var(--stins2); font-size: 12px; margin: 2px 0 6px; }
 .tura .sursa .ia-semn.alarma { color: var(--alarma); }
 .tura a { color: var(--tu); overflow-wrap: anywhere; }
 .tura code, .cod-text { font: 14px/1.5 Consolas, monospace; }

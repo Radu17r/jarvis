@@ -118,6 +118,7 @@ const LA_TELEFON = /^(te rog )?(deschide|porneste|inchide|apasa|da (click|clic)|
 // De pe calculator, telefonul pomenit nu ajunge: trebuie și un gest pe el („verifică”, „citește”, „ce am pe…”). Întrebările despre telefoane (știri, prețuri, modele) nu țin de telefonul lui.
 const GEST_TELEFON = /\b(verifica|uita.te|vezi|citeste|arata(.mi)?|cauta|trimite|scrie|fa|ia|porneste|opreste|ce (e|am|scrie|apare|vezi))\b/;
 const DESPRE_TELEFOANE = /\b(telefoane(le)?|smartphone|cost(a|ul)?|pret(ul)?|cumpar|husa|lansa(t|re)|a scos|au scos|scoate|recenzi|compara|mai bun|merita|model(ul|e)? no(u|i))\b/;
+const PARERE_DESPRE_EL = /\b(esti|vorbesti|raspunzi|te porti)\b[^.?!]*\b(prea|deloc|nu prea|ciudat|altfel|la fel)\b|\bmi se pare ca (esti|vorbesti|raspunzi|nu s.?a schimbat)\b|\b(umorul|felul) (tau|din vorbirea ta|in care vorbesti|cum vorbesti)\b/;
 const SCHIMBA_CEVA = /\b(apasa|click|clic|deruleaza|tasteaza|bifeaza|debifeaza|muta|misca|deschide|inchide|porneste|completeaza|lipeste|selecteaza|trimite|sterge|salveaza|rezolva|repara|corecteaza|schimba|modifica|instaleaza)\b|(?<!\bce )\bscrie (in|pe)\b|\b(apoi|dupa aceea|si dupa|iar la final)\b/;
 
 const REGULI = [
@@ -186,6 +187,8 @@ export function ruteaza(text, stare = {}) {
     if (/\b(cat e ceasul|ce ora|ce data|ce zi)\b/.test(t)) { nivel = 0; motiv = 'se răspunde local, fără model'; agent = null; }
     else if (deschide) { nivel = 0; motiv = 'comandă directă pentru Windows'; agent = AGENTI.find((a) => a.id === 'windows') ?? null; }
     else if (cuvinte <= 4 && /^(salut|buna|hei|multumesc|mersi|ok|bine|perfect|super|gata|da|nu)\b/.test(t)) { nivel = 1; motiv = 'replică scurtă'; agent = null; }
+    // O părere despre felul lui Jarvis („ești prea serios”, „mi se pare că vorbești ciudat”): un răspuns de o frază, pe modelul mic, nu lucru cu pași.
+    else if (!peTelefon && !pePC && cuvinte <= 40 && PARERE_DESPRE_EL.test(t) && !/^(te rog )?(scrie|trimite|deschide|cauta|fa|rezuma|tradu|pune|schimba|modifica)\b/.test(t)) { nivel = 1; motiv = 'o părere despre felul lui Jarvis'; agent = null; }
   }
 
   // 4. Dificultatea, de la greu la ușor.

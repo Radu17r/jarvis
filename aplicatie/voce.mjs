@@ -74,7 +74,9 @@ const ia = (u, o = {}, ms = 1500) => fetch(u, { ...o, signal: AbortSignal.timeou
  * `rabdare`: cât se așteaptă o voce online aleasă automat înainte să vorbească cea offline (ms); `lent`: cât e ocolită apoi (ms).
  * `prag`: o voce online aleasă automat a cărei latență mediană (ultimele rostiri, cel puțin trei) trece de atât (ms) nu mai e așteptată deloc: vorbește întâi cea offline (Piper).
  */
-export function creeazaVoce({ adresa, areNet: net = () => true, alese = () => ({}), viteza = () => 1, cache = null, cere = ia, rabdare = 1200, lent = 120_000, prag = 1200, ocolite = () => [] }) {
+// Vocea neurală online (Emil) răspunde în 2–3 secunde pe frază, iar Piper în 0,15: cu răbdarea veche de 1,2 secunde vorbea mereu Piper, care sună robotic.
+// Acum, cu internet, vocea online e așteptată până la 4 secunde; Piper rămâne pentru lipsa internetului sau când cea online chiar nu răspunde.
+export function creeazaVoce({ adresa, areNet: net = () => true, alese = () => ({}), viteza = () => 1, cache = null, cere = ia, rabdare = 4000, lent = 120_000, prag = 4000, ocolite = () => [] }) {
   let lista = { la: 0, u: '', voci: null }; const masuri = new Map(), incete = new Map(), probate = new Map(), mediana = (l) => (l?.length ? [...l].sort((x, y) => x - y)[Math.floor(l.length / 2)] : null); // voce → ultimele latențe (ms); voce → până când e ocolită
   /** Vocile pe care le are serverul de voce acum. Listă goală: nu e niciun server. */
   async function voci(proaspat = false) {

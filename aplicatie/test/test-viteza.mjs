@@ -365,5 +365,78 @@ test('modul cască: doar pe cererea spusă de pe telefon; de pe calculator sau s
   } finally { TS.puneSetariTeren({ casca: { pornit: false } }); }
 });
 
+test('umorul la 90% ajunge pe toate drumurile; „campaniile de bugetari” e o glumă la nivelul 1, nu Sonnet cu căutare', async () => {
+  puneSetari({ caracter: { umor: 90 } });
+  try {
+    // „campanii” cere uneltele de clienți, deci nu e calea rapidă: judecătorul Haiku află că o premisă jucăușă e nivel 1.
+    SDK.apeluri = []; SDK.judecati = []; SDK.judecata = { nivel: 1, agent: 'niciunul' }; SDK.joaca = () => bine('Dacă ar exista, ar fi singura campanie fără buget. Nu știu de așa ceva.');
+    const r = await cer('zi-mi ceva detalii despre campaniile de bugetari');
+    assert.match(JSON.stringify(SDK.judecati.at(-1).options.systemPrompt), /premisă evident jucăușă[^"]*nivel 1/, 'judecătorul știe de premisele jucăușe');
+    assert.equal(r.decizie.nivel, 1); assert.equal(r.decizie.model, 'Haiku 5.5'); assert.equal(SDK.apeluri.length, 1);
+    const p = JSON.stringify(SDK.apeluri[0].options.systemPrompt); assert.match(p, /Umor: viu, sec și firesc/); assert.match(p, /campaniile de bugetari/); assert.match(p, /fără să cauți și fără să urci/);
+    // Pe calea rapidă: în mesaj (partea schimbătoare), iar regula de urcare îl lasă să glumească.
+    const api = apiDublu(() => mesajSse(blocText(0, ['Un fotograf ', 'intră într-un bar.']))); SDK.judecata = null;
+    await cer('Spune-mi o glumă scurtă despre fotografi.', { plata: 'automat', rapid: { cheie: 'k', cere: api.cere } });
+    const { corp } = api.cereri[0]; assert.match(corp.messages[0].content, /Umor: viu, sec și firesc/); assert.match(corp.messages[0].content, /nu o urci și nu cauți/);
+    assert.doesNotMatch(corp.system[0].text, /Umor:/, 'reglajele nu strică prefixul din cache');
+    puneSetari({ caracter: { umor: 20 } }); const api2 = apiDublu(() => mesajSse(blocText(0, ['Bine.'])));
+    await cer('Spune-mi o glumă scurtă despre fotografi.', { plata: 'automat', rapid: { cheie: 'k', cere: api2.cere } }); assert.doesNotMatch(api2.cereri[0].corp.messages[0].content, /Umor:|premisă evident jucăușă/);
+  } finally { puneSetari({ caracter: { umor: 20 } }); SDK.judecata = null; }
+});
+test('o părere despre felul lui Jarvis: răspuns într-o frază, fără model, butonul se mută; nu ajunge la Opus și nici la memorie', async () => {
+  puneSetari({ caracter: { umor: 90 } });
+  try {
+    SDK.apeluri = []; const r = await cer('mă refer la umorul din vorbirea ta. mi se pare că nu s-a schimbat nimic în felul cum vorbești. ești prea serios');
+    assert.equal(SDK.apeluri.length, 0); assert.equal(r.decizie.nivel, 0); assert.equal(r.decizie.portofel, 'gratuit'); assert.match(r.gata.raspuns, /de la 90% la 100%/);
+    assert.equal((await import('../setari.mjs')).setari().caracter.umor, 100); assert.ok(!r.ev.some((e) => e.tip === 'acord' || e.tip === 'estimare'));
+    const { ruteaza } = await import('../web/router.mjs'); const d = ruteaza('mi se pare că vorbești ciudat azi'); assert.equal(d.nivel, 1); assert.equal(d.motiv, 'o părere despre felul lui Jarvis');
+  } finally { puneSetari({ caracter: { umor: 20 } }); }
+});
+
+test('„îi trimit clientului mâine oferta”: cardul de memento pe loc, fără Opus și fără estimare', async () => {
+  const I = await import('../idei-server.mjs'), carduri = []; I.pornesteIdei({ intreabaSiFa: (c) => { carduri.push(c); return 'card-v' + carduri.length; } });
+  SDK.apeluri = []; SDK.judecati = []; const r = await cer('îi trimit clientului mâine oferta');
+  assert.equal(SDK.apeluri.length, 0); assert.equal(SDK.judecati.length, 0); assert.equal(r.decizie.nivel, 0); assert.equal(r.decizie.portofel, 'gratuit'); assert.ok(!r.ev.some((e) => e.tip === 'estimare'));
+  assert.equal(carduri.length, 1); assert.match(carduri[0].text, /^Memento: îi trimit clientului mâine oferta/); assert.match(r.gata.raspuns, /Îți pun un memento/);
+  SDK.joaca = () => bine('Bine.'); await cer('trimite acum oferta clientului'); assert.equal(carduri.length, 1, 'o cerere de acum nu e promisiune');
+  I.pornesteIdei({ intreabaSiFa: null });
+});
+
+test('„ce versiune”: toate formele, fără model; de pe telefon spune ambele versiuni', async () => {
+  for (const q of ['Ce versiune de Jarvis e asta?', 'ce versiune ai', 'ce versiune ești', 'ce versiune rulezi', 'versiunea aplicației', 'Jarvis, care e versiunea ta?', 'What version?', 'what version are you running'])
+    assert.equal(L.raspunsLocal(q, { versiune: '2.0.6' }), 'Rulez versiunea 2.0.6 a aplicației Jarvis.', q);
+  for (const q of ['care e ultima versiune de iPhone?', 'instalează versiunea nouă', 'ce versiune de Premiere am?']) assert.equal(L.raspunsLocal(q, { versiune: '2.0.6' }), null, q);
+  assert.equal(L.raspunsLocal('Ce versiune de Jarvis e asta?', { versiune: '2.0.6', deLa: 'telefon', telefon: { versiune: '1.6.0', cod: 9 } }), 'Pe telefon: aplicația 1.6.0 (build 9). Pe calculator: Jarvis 2.0.6.');
+  assert.equal(L.raspunsLocal('ce versiune e pe telefon?', { versiune: '2.0.6' }), 'Pe telefon: nu știu încă versiunea aplicației, nu mi-a trimis-o. Pe calculator: Jarvis 2.0.6.');
+  SDK.apeluri = []; SDK.judecati = []; const r = await cer('Ce versiune de Jarvis e asta?', { deLa: 'telefon' });
+  assert.equal(SDK.apeluri.length, 0); assert.equal(SDK.judecati.length, 0); assert.equal(r.decizie.portofel, 'gratuit'); assert.match(r.gata.raspuns, /^Pe telefon: .+ Pe calculator: Jarvis \d/);
+  assert.match((await cer('ce versiune ai')).gata.raspuns, /^Rulez versiunea/);
+});
+
+test('promisiunile „joi îi trimit…” și „promit să termin…” ies local, chiar și cu calea rapidă pornită; Haiku și Opus știu de mementouri și nu pretind ce n-au făcut', async () => {
+  const I = await import('../idei-server.mjs'), carduri = []; I.pornesteIdei({ intreabaSiFa: (c) => { carduri.push(c); return 'card-j' + carduri.length; } });
+  for (const t of ['Joi îi trimit lui Andrei pozele de la eveniment', 'Promit să termin montajul până vineri']) {
+    const api = apiDublu(); SDK.apeluri = []; SDK.judecati = []; const r = await cer(t, { plata: 'api', rapid: { cheie: 'k', cere: api.cere } });
+    assert.equal(api.cereri.length, 0, t); assert.equal(SDK.apeluri.length + SDK.judecati.length, 0, t); assert.equal(r.decizie.portofel, 'gratuit'); assert.match(r.gata.raspuns, /Îți pun un memento/);
+    assert.match(carduri.at(-1).text, new RegExp('^Memento: ' + t.slice(0, 10)));
+  }
+  assert.equal(carduri.length, 2); I.pornesteIdei({ intreabaSiFa: null });
+  assert.match(R3.regulaUrca([]), /Nu spui niciodată că nu poți pune mementouri/); assert.match(R3.regulaUrca([]), /Nu spui „am notat”, „am salvat”/);
+  assert.match(creier.despreStabil(), /cardul „Îți pun un memento\?”/); assert.match(creier.despreStabil(), /decât dacă o unealtă chiar a făcut asta/); assert.match(creier.despreStabil(), /Nu propui din senin lucrări/);
+});
+test('estimarea: înainte de un raport lung (pe orice model ales), niciodată la o frază scurtă', async () => {
+  const E = await import('../estimare.mjs'), I = await import('../idei-server.mjs'), raport = 'fă-mi un raport lung despre tot ce am lucrat luna asta';
+  assert.equal(E.marimeLucrare(raport), 'mare'); assert.equal(E.marimeLucrare('îi trimit clientului mâine oferta'), 'mica'); assert.equal(E.marimeLucrare('mă refer la umorul din vorbirea ta... ești prea serios'), 'mica');
+  for (const d of [{ nivel: 1, model: 'Haiku 5.5', portofel: 'api' }, { nivel: 2, model: 'Sonnet 5.5', portofel: 'api' }, { nivel: 3, model: 'Opus 5.5', portofel: 'api' }]) {
+    const e = E.estimeaza(d, [], { text: raport }); assert.ok(E.meritaArata(e), d.model); assert.equal(e.model, d.model);
+    for (const t of ['îi trimit clientului mâine oferta', 'mă refer la umorul din vorbirea ta... ești prea serios']) assert.equal(E.estimeaza(d, [], { text: t }), null, t + ' / ' + d.model);
+  }
+  assert.ok(E.estimeaza({ nivel: 4, model: 'Opus 5.5', agent: 'premiere', portofel: 'api' }, [], { text: 'fă montajul la reelul 3' }), 'o lucrare scurtă dar de nivel 4 se estimează');
+  assert.equal(creier.eligibilRapid(raport, { nivel: 1, sigur: true, effort: 'low' }), false, 'raportul lung nu trece pe calea rapidă');
+  const ev = []; assert.equal(await I.acordCost({ nivel: 1, model: 'Haiku 5.5', portofel: 'api' }, { emite: (e) => ev.push(e), opreste: new AbortController(), text: raport }), true); assert.equal(ev[0]?.tip, 'estimare');
+  ev.length = 0; await I.acordCost({ nivel: 3, model: 'Opus 5.5', portofel: 'api' }, { emite: (e) => ev.push(e), opreste: new AbortController(), text: 'îi trimit clientului mâine oferta' }); assert.equal(ev.length, 0);
+  assert.match(citeste('creier.mjs'), /acordCost\(d, \{ emite, cereAcord, opreste, text \}\)/);
+});
+
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }
 rmSync(D, { recursive: true, force: true, maxRetries: 3 }); console.log(`\n${teste.length - rele} din ${teste.length} teste trecute.`); process.exit(rele ? 1 : 0);

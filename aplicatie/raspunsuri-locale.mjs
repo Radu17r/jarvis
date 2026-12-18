@@ -54,11 +54,21 @@ const PORTOFEL = { api: 'din creditul API', abonament: 'din abonament', gratuit:
  * `o`: { versiune, stare (din creier.stare), online, ultimele: (n) => intrările din istoric, vreme: (text) => răspunsul din prognoza ținută minte sau null,
  *   azi: () => lucrurile de azi din briefing ({ cate, linii }) sau null }.
  */
-export function raspunsLocal(text, { versiune = '?', stare = {}, online = true, ultimele = () => [], vreme = () => null, azi = () => null } = {}) {
+// „Ce versiune ai?” în orice formă: toate cuvintele sunt din lista asta și unul e „versiune”/„version”. „Care e ultima versiune de iPhone?” nu e.
+const CUV_VERSIUNE = new Set('ce care e este versiune versiunea versiunii de a al jarvis asta aceasta esti ai rulezi folosesti aplicatiei aplicatia aplicatie are pe telefon telefonul calculator calculatorul pc acum ta instalata ruleaza am mi what version is this are you running of the app which on phone do have'.split(' '));
+export const eVersiune = (t) => { const c = String(t ?? '').split(' ').filter(Boolean); return c.length > 0 && c.length <= 10 && c.some((x) => /^(versiun|version)/.test(x)) && c.every((x) => CUV_VERSIUNE.has(x)); };
+/** Răspunsul la „ce versiune”: de pe telefon (sau când întrebarea pomenește telefonul) spune ambele; versiunea telefonului vine din starea trimisă de aplicație. */
+export const versiuneCeruta = (text) => eVersiune(fara(text));
+export function textVersiune(versiune, { deLa = 'calculator', telefon = null, t = '' } = {}) {
+  if (deLa !== 'telefon' && !/\b(telefon|telefonul|phone)\b/.test(t)) return `Rulez versiunea ${versiune} a aplicației Jarvis.`;
+  const tel = telefon?.versiune ? `aplicația ${telefon.versiune}${Number.isInteger(telefon.cod) ? ` (build ${telefon.cod})` : ''}` : 'nu știu încă versiunea aplicației, nu mi-a trimis-o';
+  return `Pe telefon: ${tel}. Pe calculator: Jarvis ${versiune}.`;
+}
+export function raspunsLocal(text, { versiune = '?', stare = {}, online = true, ultimele = () => [], vreme = () => null, azi = () => null, deLa = 'calculator', telefon = null } = {}) {
   if (intrebareDeAzi(text)) { const r = raspunsDeAzi(text, azi()); if (r) return r; }
   const t = fara(text); if (!t || t.split(' ').length > 12) return null;
   const c = calcul(text); if (c) return c;
-  if (/^(ce versiune (esti|ai|rulezi|e asta|are aplicatia)|ce versiune de jarvis (ai|rulezi|esti|e)|care e versiunea( ta)?)$/.test(t)) return `Rulez versiunea ${versiune} a aplicației Jarvis.`;
+  if (eVersiune(t)) return textVersiune(versiune, { deLa, telefon, t });
   if (/^(cat|cati bani) (am cheltuit|am consumat|s-a cheltuit)( (luna (asta|aceasta)|pana acum|din credit(ul)?( api)?|pe api))?$/.test(t)) {
     if (!stare.api || typeof stare.cheltuit !== 'number') return null;
     return `Luna asta ai cheltuit ${stare.cheltuit.toFixed(2)} $ din creditul API${stare.plafon ? `, din plafonul de ${stare.plafon} $` : ''}.`;

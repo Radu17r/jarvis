@@ -23,6 +23,9 @@ export function termen(text, acum = Date.now()) {
   if (/\b(maine|tomorrow)\b/.test(t)) return plus(1);
   if (/\b(azi|astazi|diseara|today|tonight|in seara asta|pana la sfarsitul zilei|end of day|eod)\b/.test(t)) return plus(0);
   if (/\b(saptamana viitoare|next week)\b/.test(t)) return plus(((8 - d0.getDay()) % 7) || 7); // lunea care vine
+  // „la 10”, „la 16:30”: o oră de azi; dacă a trecut, mâine.
+  const o = t.match(/\b(?:la|pana la|pe la|at|by) (\d{1,2})(?:[:.](\d{2}))?(?! *(?:%|de |lei|euro|ron|sute|mii|la suta|zile|saptamani|luni|ani|minute|clipuri|poze))\b/);
+  if (o && Number(o[1]) >= 6 && Number(o[1]) <= 23 && !/\b(\d{1,2})[./](\d{1,2})\b/.test(t) && !/\b\d{1,2}\s+[a-z]{3,}/.test(t.replace(o[0], ''))) { const ora = new Date(acum); ora.setHours(Number(o[1]), Number(o[2] ?? 0), 0, 0); return plus(ora.getTime() > acum ? 0 : 1); }
   let m = t.match(/\b(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?\b/);
   if (m) { const an = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : d0.getFullYear(), d = new Date(an, Number(m[2]) - 1, Number(m[1]), 12); if (d.getMonth() === Number(m[2]) - 1) { if (!m[3] && d.getTime() < acum - ZI) d.setFullYear(an + 1); return ziua(d.getTime()); } }
   m = t.match(new RegExp(`\\b(\\d{1,2})\\s+(${Object.keys(LUNI).join('|')})[a-z]*\\b`));
@@ -48,6 +51,18 @@ export function gasestePromisiuni(text, { acum = Date.now(), clienti = [] } = {}
     gasite.push({ text: peRand(p, 200), termen: z, client });
   }
   return gasite.slice(0, 3);
+}
+
+/*
+ * O frază care e ea însăși o promisiune („îi trimit clientului mâine oferta”, „revin vineri cu varianta”, „termin montajul până joi”), nu o cerere către Jarvis.
+ * Întoarce promisiunea ({ text, termen, client }) sau null. O întrebare, o cerere („scrie-i că…”, „trimite acum oferta”) sau o frază fără termen nu e.
+ */
+const CERERE = /^(?:(?:hei|hey|ok)\s+)?(?:jarvis\s*[,.!]?\s*)?(?:te rog\s+)?(?:scrie|redacteaza|fa|pregateste|ajuta|cauta|trimite|trimiteti|deschide|verifica|spune|zi|cum|ce|cand|unde|de ce|cine|cat|poti|vrei|aminteste|noteaza|pune|programeaza|daca|si daca)\b/;
+export function promisiuneDirecta(text, { acum = Date.now(), clienti = [] } = {}) {
+  const brut = String(text ?? '').trim(), s = simplu(brut).replace(/^(?:memento|promisiune)\s*:\s*/, '');
+  if (!s || s.length > 220 || /\?\s*$/.test(brut) || CERERE.test(s) || /\b(acum|imediat|now)\b/.test(s)) return null;
+  const m = s.replace(/^(?:(?:hei|hey|ok)\s+)?(?:jarvis\s*[,.!]?\s*)?/, '').match(VERBE); if (!m || m.index > 40) return null; // verbul de promisiune stă la începutul frazei, nu într-o subordonată
+  return gasestePromisiuni(brut.replace(/^(?:memento|promisiune)\s*:\s*/i, ''), { acum, clienti })[0] ?? null;
 }
 
 /* ---------- Mementourile fără client: un fișier mic al lui Jarvis ---------- */

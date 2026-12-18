@@ -55,7 +55,8 @@ export function eveniment(e, gaseste) {
     x.injectie ||= e.injectie === true; afara.set(e.id, x);
     if (afara.size > 200) afara.delete(afara.keys().next().value);
   } else if (e.tip === 'estimare' && e.id) {
-    const el = gaseste?.(e.id); if (!el || el.querySelector('.ia-estimare')) return;
+    // Doar la lucrările mari (cel puțin un minut sau 10 cenți), ca o notă mică, nu ca text al răspunsului.
+    const el = gaseste?.(e.id); if (!el || el.querySelector('.ia-estimare') || !(Number(e.minute) >= 1 || Number(e.cost) >= 0.1)) return;
     const bani = e.portofel === 'api' ? t('ia.est.api', fix(e.cost)) : t('ia.est.abonament', fix(e.cost));
     el.append(nota(t('ia.estimare', `${bani}, ${t('ia.est.rest', Math.round((e.tokeni ?? 0) / 1000) + 'k', Math.max(1, Math.round(e.minute ?? 1)), e.model ?? '')}`), 'ia-estimare'));
   }
@@ -130,7 +131,7 @@ export async function deschideAnaliza(id = null) {
 /** „Unde am rămas?”: rezumatul de predare, pe toate proiectele sau pe unul. */
 export async function deschideUnde(proiect = '') {
   const { corp, stare, gresit } = foaie(t('ia.unde.titlu'));
-  try { const u = (await cere('unde', { proiect })).unde; stare.textContent = ''; corp.replaceChildren(...paragrafe(u.text)); } catch (e) { gresit(e); }
+  try { const u = (await cere('unde', { proiect })).unde; stare.textContent = ''; corp.replaceChildren(...paragrafe(u.detalii ? u.text + '\n\n' + u.detalii : u.text)); } catch (e) { gresit(e); }
 }
 
 const copiaza = (text, stare) => navigator.clipboard?.writeText(text).then(() => { stare.textContent = t('ia.copiat'); }, () => {});

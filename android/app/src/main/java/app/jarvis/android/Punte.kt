@@ -137,6 +137,7 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
 
     private fun info(): JSONObject = JSONObject()
         .put("versiune", BuildConfig.VERSION_NAME)
+        .put("cod", BuildConfig.VERSION_CODE) // „ce versiune e pe telefon?”: Jarvis de pe PC răspunde cu ambele
         .put("telefon", Intentii.info(act))
         .put("acces", JSONObject()
             .put("ecran", ServiciuAccesibilitate.instanta != null)
