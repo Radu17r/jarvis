@@ -21,7 +21,18 @@ const AFARA = [
   [/^mcp__claude-in-chrome__(get_page_text|read_page|find|read_console|read_network)/, 'web'], [/^mcp__Claude_Browser__(get_page_text|read_page|find)/, 'web'],
   [/^mcp__computer-use__(screenshot|zoom|read_clipboard)/, 'ecran'], [/^mcp__jarvis__pc$/, 'ecran'], [/^mcp__jarvis__telefon$/, 'telefon'],
   [/^mcp__jarvis__(verifica_site)$/, 'web'], [/^mcp__jarvis__(clienti|client_\w+|evidenta_\w+)$/, 'clienti'],
+  // M3: memoria venită din alte sesiuni (rezumatele punții cu Claude Code, notele, briefingul) și titlurile din calendar sunt tot text scris de alții sau de un model.
+  [/^mcp__jarvis__(cronologie_proiect|conversatii_recente|cauta_in_conversatii|citeste_conversatie|briefing|noapte_rezultate)$/, 'memorie'], [/^mcp__jarvis__(studio_stare|teren_stare)$/, 'calendar'],
 ];
+/** Sursa pentru o unealtă a lui Jarvis, după numele ei scurt (fără mcp__jarvis__). */
+export const sursaUnelteiJarvis = (nume) => sursaUneltei('mcp__jarvis__' + String(nume ?? ''));
+/** Textul unei unelte a lui Jarvis, învelit dacă aduce text străin (memorie, calendar, web). Altfel neschimbat. */
+export function pazesteRezultat(nume, r) {
+  const sursa = sursaUnelteiJarvis(nume); if (!sursa || typeof r !== 'string' || !r) return r;
+  return inveleste(r, sursa);
+}
+/** Un anunț din istoric pentru o cerere nouă: poate purta titluri din calendar sau rezumate din alte sesiuni, deci intră în carantină. */
+export const anuntInContext = (text) => inveleste(text, 'anunt');
 /** De unde vine textul adus de o unealtă: 'web', 'mail', 'ecran'… sau null dacă unealta nu aduce text străin. */
 export const sursaUneltei = (nume) => AFARA.find(([re]) => re.test(String(nume ?? '')))?.[1] ?? null;
 /** Matcherul pentru cârligul PostToolUse: toate uneltele de mai sus. */

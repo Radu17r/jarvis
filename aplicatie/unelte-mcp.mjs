@@ -2,6 +2,7 @@
 import { createInterface } from 'node:readline';
 import { readFileSync } from 'node:fs';
 import { dinGrupe, grupeDinMediu, unelte } from './unelte.mjs';
+import { pazesteRezultat } from './carantina.mjs';
 
 const proprii = !!process.env.JARVIS_CONVERSATII; let cai = {}; try { cai = JSON.parse(process.env.JARVIS_REGISTRE || '{}'); } catch {}
 // JARVIS_UNELTE: grupele de unelte ale cererii (unelte.mjs). Ordinea rămâne cea a listei întregi.
@@ -23,7 +24,7 @@ createInterface({ input: process.stdin }).on('line', async (l) => {
   if (method === 'tools/call') {
     const u = lista.find((x) => x.nume === params?.name); if (!u) return scrie({ id, error: { code: -32602, message: 'Unealtă necunoscută' } });
     // O unealtă întoarce text; captura de ecran întoarce și o imagine (`continut`).
-    try { const r = await u.ruleaza(params.arguments ?? {}); return scrie({ id, result: { content: Array.isArray(r?.continut) ? r.continut : [{ type: 'text', text: r }] } }); }
+    try { const r = await u.ruleaza(params.arguments ?? {}); return scrie({ id, result: { content: Array.isArray(r?.continut) ? r.continut : [{ type: 'text', text: pazesteRezultat(u.nume, r) }] } }); }
     catch (e) { return scrie({ id, result: { isError: true, content: [{ type: 'text', text: String(e.cause?.message ?? e.message) }] } }); }
   }
   scrie({ id, error: { code: -32601, message: 'Metodă necunoscută' } });

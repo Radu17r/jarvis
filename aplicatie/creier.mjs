@@ -27,7 +27,7 @@ import { citesteMemoria, grupePentru, prognozaTinuta, tineMinte, unelte } from '
 import { indiciuCasca } from './teren-setari.mjs';
 import { TREPTE, curata, ruteaza } from './web/router.mjs';
 import { acordCost, eComandaIdei, promptIdei, raspunsIdei } from './idei-server.mjs'; // reglajele TARS, carantina, „unde am rămas”, „analiză”, costul spus înainte
-import { POTRIVIRE_AFARA, carligCarantina, inveleste, rezumatIntrare, semneInjectie, sursaUneltei } from './carantina.mjs';
+import { POTRIVIRE_AFARA, anuntInContext, carligCarantina, inveleste, pazesteRezultat, rezumatIntrare, semneInjectie, sursaUneltei } from './carantina.mjs';
 import { raspundeRapid, regulaUrca } from './rapid.mjs';
 import { afara } from './urme.mjs';
 import { raspunsLocal } from './raspunsuri-locale.mjs';
@@ -112,7 +112,7 @@ function despreTelefon() {
 // Ultimele trei schimburi intră aproape întregi, ca o lucrare să poată continua de pe alt ecran; cele dinainte, pe scurt.
 const cand = (la) => new Date(la).toLocaleString('ro-RO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 function cuContext(text, { conversatie, cunostinte, acum = '' } = {}) {
-  const t = ultimele(14).filter((x) => !x.eroare), h = t.map((x, i) => { const max = t.length - i <= 3 ? 3000 : 400; return x.anunt ? `[${cand(x.la)}] Jarvis, din proprie inițiativă: ${x.raspuns.slice(0, max)}` : `[${cand(x.la)}${x.deLa ? ', de pe ' + x.deLa : ''}] Utilizator: ${x.cerere.slice(0, max)}\nJarvis: ${x.raspuns.slice(0, max)}`; }).join('\n');
+  const t = ultimele(14).filter((x) => !x.eroare), h = t.map((x, i) => { const max = t.length - i <= 3 ? 3000 : 400; return x.anunt ? `[${cand(x.la)}] Jarvis, din proprie inițiativă (anunț; poate cuprinde titluri din calendar sau rezumate din alte sesiuni):\n${anuntInContext(x.raspuns.slice(0, max))}` : `[${cand(x.la)}${x.deLa ? ', de pe ' + x.deLa : ''}] Utilizator: ${x.cerere.slice(0, max)}\nJarvis: ${x.raspuns.slice(0, max)}`; }).join('\n');
   return `${cunostinte ? cunostinte + '\n\n' : ''}${acum ? `<despre_tine_acum>\n${acum}\n</despre_tine_acum>\n\n` : ''}${h ? `<conversatia_recenta>\n${h}\n</conversatia_recenta>\n\n` : ''}${conversatie ? `Cererea ține de conversația lui veche cu id-ul ${conversatie}. O citești întâi cu unealta citeste_conversatie.\n` : ''}Acum este ${new Date().toLocaleString('ro-RO')}.\nRăspunsul se citește cu voce: începe cu rezultatul, în 1-3 propoziții simple, fără markdown. Detaliile, dacă trebuie, vin după un rând gol.\n\nCererea utilizatorului: ${text}`;
 }
 // Ce știe deja din lucrul cu Claude Code; ca și conversațiile, rămâne la Claude. Se citește de fiecare dată din fișierele originale, deci e mereu la zi și nu există o a doua copie.
@@ -446,7 +446,7 @@ Reguli:
 Folderul lui de lucru: ${c.folder}.${b.length ? ` Aplicații blocate de el, pe care nu le atingi: ${b.join(', ')}.` : ''}\n\nDespre tine, acum:\n${despreMine()}${m ? `\n\nCe ai notat până acum:\n${m}` : ''}`;
 }
 function contextLocal(text) {
-  const t = ultimele(6).filter((x) => !x.eroare), h = t.map((x, i) => { const max = t.length - i <= 2 ? 1200 : 300; return x.anunt ? `Jarvis, din proprie inițiativă: ${x.raspuns.slice(0, max)}` : `Utilizator: ${x.cerere.slice(0, max)}\nJarvis: ${x.raspuns.slice(0, max)}`; }).join('\n');
+  const t = ultimele(6).filter((x) => !x.eroare), h = t.map((x, i) => { const max = t.length - i <= 2 ? 1200 : 300; return x.anunt ? `Jarvis, din proprie inițiativă (anunț):\n${anuntInContext(x.raspuns.slice(0, max))}` : `Utilizator: ${x.cerere.slice(0, max)}\nJarvis: ${x.raspuns.slice(0, max)}`; }).join('\n');
   // Un model mic nu ghicește că răspunsul e într-un fișier. Îi dăm numele fișierelor din folderul de lucru și, dacă cererea pomenește unul, începutul lui.
   let fisiere = '', gasit = '';
   try {
@@ -465,7 +465,7 @@ export async function cuLocal(text, { model, autonom, emite, cereAcord, opreste,
     const mereu = u.acordMereu?.(a); // de exemplu plata schimbată pentru totdeauna: întreabă și pe Autonom
     if (mereu) { const r = await cereAcord(u.nume, { text: mereu.text }, { signal: opreste.signal, intrebare: mereu.intrebare }); if (r.behavior !== 'allow') return 'Utilizatorul a spus nu. Nu încerca pe altă cale.'; }
     if (u.acord && !autonom) { const r = await cereAcord('Write', u.acord(a), { signal: opreste.signal }); if (r.behavior !== 'allow') return 'Utilizatorul a spus nu. Nu încerca pe altă cale.'; }
-    return u.ruleaza(a, { emite });
+    return pazesteRezultat(u.nume, await u.ruleaza(a, { emite }));
   };
   const final = await discuta({ model, sistem: despreLocal(lista.some((u) => u.nume === 'telefon'), lista.some((u) => u.nume === 'pc')), cerere: contextLocal(text), unelte: lista, ruleazaUnealta, emite, semnal: opreste.signal, ...(lista.some((u) => u.nume === 'pc') ? { runde: 16 } : {}), ...(adresa ? { adresa } : {}) });
   // Un model mic spune uneori „am notat” fără să cheme unealta. La o cerere limpede de ținut minte, nota se scrie oricum.
