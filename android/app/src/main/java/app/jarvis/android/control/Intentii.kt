@@ -108,6 +108,25 @@ object Intentii {
 
     private fun are(c: Context, p: String) = c.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
+    /**
+     * Locația aproximativă: (oraș, lat, lon), coordonatele rotunjite la 0,1° (cam 10 km). Null fără permisiune sau fără o locație recentă.
+     * Doar ACCESS_COARSE_LOCATION, doar ultima locație știută de rețea (fără GPS pornit, fără așteptare), mai nouă de 3 ore. Orașul îl dă Geocoder-ul telefonului.
+     */
+    @Suppress("DEPRECATION", "MissingPermission")
+    fun locatieAproximativa(c: Context): Triple<String, Double, Double>? {
+        if (!are(c, Manifest.permission.ACCESS_COARSE_LOCATION)) return null
+        val lm = c.getSystemService(android.location.LocationManager::class.java) ?: return null
+        val l = listOf(android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.PASSIVE_PROVIDER, android.location.LocationManager.FUSED_PROVIDER)
+            .mapNotNull { p -> try { if (lm.allProviders.contains(p)) lm.getLastKnownLocation(p) else null } catch (_: Exception) { null } }
+            .filter { System.currentTimeMillis() - it.time < 3 * 3_600_000L }.maxByOrNull { it.time } ?: return null
+        val lat = Math.round(l.latitude * 10) / 10.0; val lon = Math.round(l.longitude * 10) / 10.0
+        val oras = try {
+            if (!android.location.Geocoder.isPresent()) "" else android.location.Geocoder(c, java.util.Locale("ro", "RO")).getFromLocation(l.latitude, l.longitude, 1)
+                ?.firstOrNull()?.let { it.locality ?: it.subAdminArea ?: it.adminArea }.orEmpty()
+        } catch (_: Exception) { "" }
+        return Triple(Text.scurt(oras, 60), lat, lon)
+    }
+
     /** @return „sunat" dacă apelul a pornit, „deschis" dacă doar s-a deschis tastatura cu numărul (lipsește permisiunea). */
     fun apel(c: Context, numar: String): String? {
         val uri = Uri.fromParts("tel", numar, null)

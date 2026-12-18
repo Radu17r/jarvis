@@ -249,5 +249,16 @@ test('analiza materialului: lucrare fără model, rulează și fără Claude, da
   assert.ok(N.unelteNoapte().find((u) => u.nume === 'noapte_adauga').schema.properties.dosar, 'Jarvis poate pune o analiză de material');
 });
 
+test('briefingul: „Te așteaptă N lucruri” are exact N rânduri în listă, iar Jarvis le găsește pentru „ce am de făcut azi”', () => {
+  const laTine = Array.from({ length: 16 }, (_, i) => `T${i + 1} Lucrul ${i + 1}: de făcut`);
+  const b = B.compune({ zi: '2026-12-18', laTine });
+  assert.match(b.scurt, /Te așteaptă 16 lucruri azi\./); assert.equal(b.text.split('## Te așteaptă azi')[1].split('\n').filter((l) => l.startsWith('- ')).length, 16, 'înainte se arătau doar primele 10');
+  const l = B.lucrurileDeAzi(b); assert.equal(l.cate, 16); assert.equal(l.linii.length, 16); assert.equal(l.linii[15], 'T16 Lucrul 16: de făcut');
+  // Un briefing vechi, scris cu 10 rânduri pentru 16 lucruri: numărul spus rămâne 16.
+  assert.equal(B.lucrurileDeAzi({ scurt: 'Te așteaptă 16 lucruri azi.', text: '## Te așteaptă azi\n- a\n- b\n\n## Credit și plan\n- nu' }).cate, 16);
+  assert.equal(B.lucrurileDeAzi({ text: '# Briefing\n## Credit' }), null);
+  assert.match(B.unelteBrief()[0].descriere, /ce am de făcut azi/);
+});
+
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }
 rmSync(TEMP, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); console.log(`\n${teste.length - rele} din ${teste.length} teste trecute.`); process.exit(rele ? 1 : 0);

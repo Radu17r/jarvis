@@ -34,6 +34,7 @@ export const TEXTE = {
     's.titlu': 'Setări', 's.inchide': 'Închide', 's.incarca': 'Se încarcă…', 's.salvat': 'Salvat.', 's.sterge': 'Șterge', 's.vezi': 'Vezi', 's.ascunde': 'Ascunde', 's.deschide': 'Deschide', 's.automat': 'Automat', 's.doarpc': 'Se schimbă doar de pe calculator.',
     's.g.general': 'General', 's.g.voce': 'Voce', 's.g.model': 'Model și plată', 's.g.acces': 'Acces', 's.g.memorie': 'Memorie', 's.g.dispozitive': 'Dispozitive', 's.g.raport': 'Raport săptămânal', 's.g.notificari': 'Notificări', 's.g.confidentialitate': 'Confidențialitate', 's.g.despre': 'Despre',
     's.limba': 'Limba interfeței', 's.limba.nota': 'Butoanele și meniurile. Cu Jarvis vorbești tot în română.',
+    's.locatie': 'Localitatea ta', 's.locatie.nota': 'Pentru vreme, când nu spui alt loc. Doar orașul. De pe telefon, Jarvis folosește zona telefonului, dacă i-ai dat acces.', 's.locatie.exemplu': 'de exemplu Arad',
     's.tema': 'Temă', 's.tema.intunecat': 'Întunecat', 's.tema.luminos': 'Luminos', 's.tema.sistem': 'După sistem',
     's.text': 'Mărimea textului', 's.text.mic': 'Mică', 's.text.normal': 'Normală', 's.text.mare': 'Mare',
     's.configurare': 'Pașii de configurare', 's.configurare.nota': 'Numele tău, contul, folderul de lucru, vocea și telefonul.',
@@ -221,6 +222,7 @@ export const TEXTE = {
     's.titlu': 'Settings', 's.inchide': 'Close', 's.incarca': 'Loading…', 's.salvat': 'Saved.', 's.sterge': 'Delete', 's.vezi': 'Show', 's.ascunde': 'Hide', 's.deschide': 'Open', 's.automat': 'Automatic', 's.doarpc': 'Can only be changed on the computer.',
     's.g.general': 'General', 's.g.voce': 'Voice', 's.g.model': 'Model and payment', 's.g.acces': 'Access', 's.g.memorie': 'Memory', 's.g.dispozitive': 'Devices', 's.g.raport': 'Weekly report', 's.g.notificari': 'Notifications', 's.g.confidentialitate': 'Privacy', 's.g.despre': 'About',
     's.limba': 'Interface language', 's.limba.nota': 'Buttons and menus. You still talk to Jarvis in Romanian.',
+    's.locatie': 'Your town', 's.locatie.nota': 'For the weather, when you do not name a place. Only the town. From the phone, Jarvis uses the phone\'s area if you allowed it.', 's.locatie.exemplu': 'for example Arad',
     's.tema': 'Theme', 's.tema.intunecat': 'Dark', 's.tema.luminos': 'Light', 's.tema.sistem': 'System',
     's.text': 'Text size', 's.text.mic': 'Small', 's.text.normal': 'Normal', 's.text.mare': 'Large',
     's.configurare': 'Setup steps', 's.configurare.nota': 'Your name, the account, the work folder, the voice and the phone.',
@@ -380,6 +382,8 @@ export const TEXTE = {
 
 let acum = 'ro';
 export const limba = () => acum;
+/** Limba recunoașterii vocii: româna, afară de cazul în care omul a ales engleza. */
+export const limbaAscultare = () => (acum === 'en' ? 'en-US' : 'ro-RO');
 /** Textul unei chei în limba aleasă; `{0}`, `{1}` se înlocuiesc cu valorile date. O cheie lipsă cade pe română, apoi pe numele ei. */
 export function t(cheie, ...valori) {
   const text = TEXTE[acum]?.[cheie] ?? TEXTE.ro[cheie] ?? cheie;

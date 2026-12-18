@@ -1,7 +1,7 @@
 // Teren, în foaia din dreapta: paznicul cardurilor și discurile, notele de filmare, orele pe proiect, vremea pentru cadre și vânt cu jurnalul, modul cască și telecomanda.
 // Aceeași pagină pe calculator și pe telefon; datele le face calculatorul (teren-server.mjs). app.mjs cheamă porneste() o dată, eveniment(e) și laLimba().
 // Folosește clasele Studioului (media.css), ca cele două teme să rămână verificate de test-contrast.
-import { limba, loc, t, tn } from './i18n.mjs';
+import { limbaAscultare, loc, t, tn } from './i18n.mjs';
 import { telecomanda } from './media.mjs';
 import './texte-teren.mjs';
 
@@ -53,7 +53,7 @@ function dictare(camp) {
   const Rec = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition; if (!Rec) return null; let rec = null;
   const b = buton(t('tr.dicteaza'), () => {
     if (rec) return rec.stop();
-    rec = new Rec(); rec.lang = limba() === 'en' ? 'en-US' : 'ro-RO'; rec.interimResults = true; const baza = camp.value.trim() ? camp.value.trim() + ' ' : '';
+    rec = new Rec(); rec.lang = limbaAscultare(); rec.interimResults = true; const baza = camp.value.trim() ? camp.value.trim() + ' ' : '';
     rec.onresult = (e) => { camp.value = baza + [...e.results].map((r) => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); };
     rec.onerror = () => spune(t('tr.dictare.e'), true); rec.onend = () => { rec = null; b.textContent = t('tr.dicteaza'); };
     try { rec.start(); b.textContent = t('tr.dicteaza.stop'); } catch { rec = null; spune(t('tr.dictare.e'), true); }

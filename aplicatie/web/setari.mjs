@@ -54,6 +54,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
       rand(t('s.limba'), t('s.limba.nota'), alegere(s.limba, [['ro', 'Română'], ['en', 'English']], (v) => pune({ limba: v }), t('s.limba'))),
       rand(t('s.tema'), null, alegere(s.tema, [['intunecat', t('s.tema.intunecat')], ['luminos', t('s.tema.luminos')], ['sistem', t('s.tema.sistem')]], (v) => pune({ tema: v }), t('s.tema'))),
       rand(t('s.text'), null, alegere(s.text, [['mic', t('s.text.mic')], ['normal', t('s.text.normal')], ['mare', t('s.text.mare')]], (v) => pune({ text: v }), t('s.text'))),
+      rand(t('s.locatie'), t('s.locatie.nota'), campText(s.locatie?.oras ?? '', (x) => pune({ locatie: { oras: x } }), { placeholder: t('s.locatie.exemplu'), maxLength: 60 })),
       doarPC(configureaza ? rand(t('s.configurare'), t('s.configurare.nota'), buton(t('s.deschide'), () => configureaza(0))) : null),
       ...(pePC ? PARTI_INTERFATA.general(s, u) : []),
     ],

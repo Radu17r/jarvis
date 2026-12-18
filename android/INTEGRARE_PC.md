@@ -206,6 +206,7 @@ Rezultatul e mereu `{ ok:true, ... }` sau `{ ok:false, cod, mesaj }`. `mesaj` e 
 | `apel` | `numar` | mereu cu acord; `stare: 'sunat'` sau `'deschis'` (tastatura cu numărul, dacă lipsește permisiunea) |
 | `sms` | `numar`, `text` | mereu cu acord; `stare: 'trimis'` sau `'deschis'` |
 | `telefon.info` | - | `telefon:{...}` |
+| `locatie.aproximativa` | - | `oras, lat, lon` (lat/lon rotunjite la 0,1°). Doar cu acordul „Știe în ce oraș ești” (ACCESS_COARSE_LOCATION) și o locație de rețea mai nouă de 3 ore; altfel `fara-permisiune` / `fara-locatie`. Calculatorul o cere doar la o cerere de vreme venită de pe telefon, așteaptă cel mult 2,5 s și o ține în memorie 30 de minute (aplicația 2.0.6) |
 | `verificare.deschide` | - | deschide ecranul verificării |
 
 Acțiunile care schimbă ecranul (`ecran.*` în afară de citire, `aplicatie.deschide`, `aplicatie.inchide`, `setare.deschide`, `alarme.arata`) întorc și `ecran` (ecranul nou, aceeași formă ca la `ecran.citeste`). Dacă după pas a ajuns în față o aplicație blocată, în loc de `ecran` vine `ecranNecitit` cu motivul.

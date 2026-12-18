@@ -16,7 +16,7 @@ object Risc {
         "notificari.citeste", "notificare.raspunde", "notificare.inchide",
         "alarma.pune", "cronometru.pune", "alarme.arata",
         "setare.deschide", "lanterna", "volum", "nu-deranja",
-        "apel", "sms", "telefon.info", "verificare.deschide",
+        "apel", "sms", "telefon.info", "verificare.deschide", "locatie.aproximativa",
     )
 
     /** Acțiuni care privesc ecranul altei aplicații: trec prin lista de blocaj. */

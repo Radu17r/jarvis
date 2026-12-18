@@ -36,10 +36,10 @@ test('fraza încheiată: cel puțin trei cuvinte, fără cuvânt de legătură s
   for (const t of ['Cine a pictat Gioconda?', 'cât e ceasul acum', 'Jarvis spune-mi o glumă', 'ce vreme e mâine']) assert.equal(R.frazaIncheiata(t), true, t);
   for (const t of ['salut', 'cât e', 'trimite un mesaj și', 'caută prețul pentru', 'vreau să ăă', 'deschide fișierul din', 'pune muzică dacă', 'spune-mi ce']) assert.equal(R.frazaIncheiata(t), false, t);
 });
-test('așteptarea după tăcere: 700 ms la fraza încheiată, cu plecare dinainte; altfel cea obișnuită; cât e text provizoriu, cea lungă', () => {
-  assert.deepEqual(R.asteptareTacere({ text: 'Cine a pictat Gioconda?' }), { ms: 700, sens: true, speculativ: 350 });
-  assert.deepEqual(R.asteptareTacere({ text: 'trimite un mesaj și' }), { ms: 1400, sens: false, speculativ: null });
-  assert.deepEqual(R.asteptareTacere({ text: 'Cine a pictat Gioconda?', provizoriu: true }), { ms: 2200, sens: false, speculativ: null });
+test('așteptarea după tăcere: 600 ms la fraza încheiată, cu plecare dinainte; altfel cea obișnuită; cât e text provizoriu, cea lungă', () => {
+  assert.deepEqual(R.asteptareTacere({ text: 'Cine a pictat Gioconda?' }), { ms: 600, sens: true, speculativ: 300 });
+  assert.deepEqual(R.asteptareTacere({ text: 'trimite un mesaj și' }), { ms: 1200, sens: false, speculativ: null });
+  assert.deepEqual(R.asteptareTacere({ text: 'Cine a pictat Gioconda?', provizoriu: true }), { ms: 2000, sens: false, speculativ: null });
   // Ce a învățat calculatorul are întâietate; plecarea dinainte nu coboară sub 300 ms.
   assert.deepEqual(R.asteptareTacere({ text: 'cât e ceasul acum', tacere: { scurt: 1000, lung: 1800, scurtSens: 600 } }), { ms: 600, sens: true, speculativ: 300 });
   assert.equal(R.asteptareTacere({ text: 'ăă', tacere: { scurt: 1000 } }).ms, 1000);
@@ -82,9 +82,9 @@ test('cererea speculativă retrasă dispare: nicio urmă în istoric, iar ce sch
 const L = await import('../raspunsuri-locale.mjs'), creier = await import('../creier.mjs'), { puneSetari } = await import('../setari.mjs');
 let nrCereri = 0;
 /** Rulează o cerere ca în aplicație, cu internet și fără model local. `rapid`: dublul API-ului pentru calea rapidă. */
-async function cer(text, { plata, stare, rapid, vorbit = false, setari } = {}) {
+async function cer(text, { plata, stare, rapid, vorbit = false, setari, locul, deLa } = {}) {
   const ev = [];
-  await creier.ruleaza(text, { autonom: false, lucrare: 'V' + (++nrCereri), vorbit, emite: (e) => ev.push(e), cereAcord: async () => ({ behavior: 'allow' }), opreste: new AbortController(), testMediu: {}, fortat: { online: true, local: { disponibil: false, model: '', motiv: '' }, ...(plata || setari ? { setari: { ...(plata ? { plata } : {}), ...(setari ?? {}) } } : {}), ...(stare ? { stare } : {}), ...(rapid ? { rapid } : {}) } });
+  await creier.ruleaza(text, { autonom: false, lucrare: 'V' + (++nrCereri), vorbit, emite: (e) => ev.push(e), cereAcord: async () => ({ behavior: 'allow' }), opreste: new AbortController(), testMediu: {}, fortat: { online: true, local: { disponibil: false, model: '', motiv: '' }, ...(plata || setari ? { setari: { ...(plata ? { plata } : {}), ...(setari ?? {}) } } : {}), ...(stare ? { stare } : {}), ...(rapid ? { rapid } : {}), ...(locul ? { locul } : {}) }, ...(deLa ? { deLa } : {}) });
   return { ev, decizie: ev.filter((e) => e.tip === 'decizie').at(-1), decizii: ev.filter((e) => e.tip === 'decizie'), gata: ev.find((e) => e.tip === 'gata'), eroare: ev.find((e) => e.tip === 'eroare'), text: ev.filter((e) => e.tip === 'text').map((e) => e.bucata).join('') };
 }
 test('calculele simple, fără eval: operații, paranteze, procente; orice altceva rămâne la model', () => {
@@ -220,7 +220,11 @@ test('umpluturile: în ambele limbi, sintetizate dinainte prin vocea aleasă; pa
   const spuse = []; assert.deepEqual(await V.pregatesteUmpluturile({ limba: 'ro', rosteste: async (o) => { spuse.push(o.text); } }), V.UMPLUTURI); assert.deepEqual(spuse, V.UMPLUTURI.map((k) => TEXTE.ro[k]));
   assert.deepEqual(await V.pregatesteUmpluturile({ limba: 'en', rosteste: async () => { throw new Error('fără voce'); } }), [], 'fără voce pornită nu cade nimic');
   const app = citeste('web', 'app.mjs'), srv = citeste('server.mjs');
-  assert.match(app, /const UMPLUTURA_MS = 1200;/); assert.match(app, /\[T\('umpl\.uit'\), T\('umpl\.clipa'\), T\('umpl\.ocup'\)\]\[a % 3\]/); assert.match(app, /\(e\.nivel >= 2 \|\| e\.agent\) && !t\.curent/); assert.match(app, /e\.nume === 'WebSearch' && !t\.curent\) umple\(t, a, T\('umpl\.caut'\)\)/);
+  assert.match(app, /const UMPLUTURA_MS = 1200;/); assert.match(app, /\[T\('umpl\.uit'\), T\('umpl\.clipa'\), T\('umpl\.ocup'\)\]\[\(a \?\? turele\.size\) % 3\]/); assert.match(app, /\(e\.nivel >= 2 \|\| e\.agent\) && !t\.curent\) \{ [^\n]*scrieUmplutura\(t, f\); if \(a && a === tura\)/, 'scrisă pe loc, în orice mod; spusă doar pe ecranul care a cerut');
+  assert.match(app, /e\.nume === 'WebSearch' && !t\.curent\) \{ scrieUmplutura\(t, T\('umpl\.caut'\)\); if \(a && a === tura\) umple\(t, a, T\('umpl\.caut'\)\); \}/);
+  // Scrisă nu depinde de mod: în Scris, pe calculator, „Mă uit acum.” se vede până vine primul text (cererea cu Samsung din 18 dec. nu arăta nimic 11 secunde).
+  const su = app.slice(app.indexOf('function scrieUmplutura'), app.indexOf('function scrieViu')); assert.ok(su.length > 50); assert.doesNotMatch(su, /mod|vocea|poateVorbi/);
+  assert.match(app, /e\.tip === 'text'\) \{ clearTimeout\(t\.ceasUmplutura\); scrieUmplutura\(t, ''\);/, 'pleacă la primul text'); assert.match(app, /function incheie\(t, text, eroare, meta\) \{\n  scrieUmplutura\(t, ''\);/);
   assert.match(app, /mod !== 'conversatie' \|\| vocea === '' \|\| idei\.mut\(\) \|\| !areVoceJarvis\(\) \|\| !mici\.poateVorbi\(\)\) return;/, 'nu pe mut, nu pe „nu deranja”, doar în Conversație');
   assert.match(app, /if \(t\?\.umplut && !t\.umplutGata\) \{ await t\.umplut;/, 'răspunsul așteaptă umplutura');
   assert.match(srv, /setTimeout\(\(\) => pregatesteUmpluturile\(\)\.catch\(\(\) => \{\}\), 20_000\)\.unref\(\)/);
@@ -273,6 +277,92 @@ test('Opus rapid: oprit din fabrică; pornit, doar cererile rostite de nivel 3�
   // Pagina arată prețul în setare, în ambele limbi.
   const i18n = citeste('web', 'i18n.mjs'); assert.match(i18n, /'s\.voce\.rapid\.nota': '[^']*preț dublu \(8 \$ \/ 40 \$/); assert.match(i18n, /double the price \(\$8 \/ \$40/);
   assert.match(citeste('web', 'setari-voce.mjs'), /comutator\(!!s\.voce\.rapid/);
+});
+
+/* ---------- 2.0.6: probleme găsite la proba de pe telefon ---------- */
+test('pauza de după vorbit: pe telefon pagina oprește recunoașterea după sens (0,6 s după o frază încheiată, 1,2 s după „și”), nu după tăcerea telefonului', () => {
+  assert.equal(R.asteptareTacere({ text: 'ce vreme e mâine' }).ms, 600); assert.equal(R.asteptareTacere({ text: 'ce vreme e mâine și' }).ms, 1200); assert.equal(R.asteptareTacere({ text: 'ăă' }).ms, 1200);
+  const app = citeste('web', 'app.mjs');
+  assert.match(app, /if \(!PC && curs && !tinTasta && mod === 'conversatie'\) \{ const o = asteptareTacere\(\{ text: t, tacere: vorb\.tacere \}\); ceasOprire = setTimeout\(\(\) => \{ if \(rec === r\) try \{ r\.stop\(\); \} catch \{\} \}, o\.ms\); \}/);
+  assert.match(app, /r\.onend = \(\) => \{ clearTimeout\(ceasOprire\);/); assert.match(app, /tacere: \{ scurt: 1200, lung: 2000, local: 1100, scurtSens: 600 \}/);
+  const voce = readFileSync(join(AICI, '..', '..', 'android', 'app', 'src', 'main', 'java', 'app', 'jarvis', 'android', 'Voce.kt'), 'utf8');
+  assert.match(voce, /EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700L/); assert.match(voce, /EXTRA_BIASING_STRINGS, arrayListOf\("Jarvis"/); assert.match(voce, /EXTRA_ENABLE_FORMATTING/);
+});
+test('numele: „Charles”, „Jervis”, „jar vis” devin „Jarvis” doar ca nume; Charles cel adevărat rămâne', () => {
+  const c = R.corecteazaNumele;
+  assert.equal(c('Charles ce vreme e mâine'), 'Jarvis ce vreme e mâine'); assert.equal(c('hei charles cum ești'), 'hei Jarvis cum ești'); assert.equal(c('CHARLIE, oprește'), 'Jarvis, oprește');
+  assert.equal(c('tu nu poți să umbli în setările Charlie'), 'tu nu poți să umbli în setările Jarvis'); assert.equal(c('nu Charles'), 'nu Jarvis'); assert.equal(c('mersi Charles'), 'mersi Jarvis');
+  assert.equal(c('jar vis spune-mi vremea'), 'Jarvis spune-mi vremea'); assert.equal(c('Jervis deschide Premiere'), 'Jarvis deschide Premiere'); assert.equal(c('Giarvis ce faci'), 'Jarvis ce faci'); assert.equal(c('jarvis ce faci'), 'Jarvis ce faci');
+  assert.equal(c('Prințul Charles a vizitat Londra'), 'Prințul Charles a vizitat Londra'); assert.equal(c('am vorbit cu Charles azi'), 'am vorbit cu Charles azi'); assert.equal(c('deschide un document nou'), 'deschide un document nou');
+  assert.equal(R.cheamaJarvis(c('Charles ce vreme e mâine')), 'ce vreme e mâine', 'trezirea pe calculator prinde și „Charles” corectat');
+  assert.match(readFileSync(join(AICI, '..', 'local.mjs'), 'utf8'), /hotwords = \[\.\.\.new Set\(\['Jarvis', \.\.\.hotwords\]\)\]/); assert.match(citeste('web', 'app.mjs'), /\['Jarvis', \.\.\.vorb\.hotwords\]/);
+});
+test('punctuația: majusculă, semnul întrebării la întrebări, virgulă înainte de „dar”; textul deja punctat de recunoaștere rămâne', () => {
+  const p = R.punctueaza;
+  assert.equal(p('ce vreme e mâine în Arad'), 'Ce vreme e mâine în Arad?'); assert.equal(p('de ce nu știi lista'), 'De ce nu știi lista?'); assert.equal(p('poți să schimbi vocea'), 'Poți să schimbi vocea?');
+  assert.equal(p('deschide Premiere'), 'Deschide Premiere.'); assert.equal(p('vreau să merg dar plouă'), 'Vreau să merg, dar plouă.'); assert.equal(p('Jarvis ce faci'), 'Jarvis, ce faci?');
+  assert.equal(p('Ce vreme e mâine?'), 'Ce vreme e mâine?'); assert.equal(p('ok, deci mergem'), 'Ok, deci mergem'); assert.equal(p(''), '');
+  assert.equal(R.textRostit('charles ce vreme e mâine'), 'Jarvis, ce vreme e mâine?'); assert.equal(R.textRostit(R.textRostit('ce am de făcut azi')), 'Ce am de făcut azi?', 'de două ori, același text (cererea plecată dinainte se potrivește)');
+  const app = citeste('web', 'app.mjs'); assert.match(app, /text = textRostit\(text\);/); assert.match(app, /return textRostit\(curat\);/); assert.match(app, /baza \+= textRostit\(fix\.trim\(\)\)/);
+});
+test('lucrurile de azi: din briefing, cu același număr ca în „Pe scurt”; ce cere o acțiune rămâne la model', () => {
+  const b = { cate: 3, linii: ['A10 Reel-uri: de ales cadrele', 'C5 Surse: de verificat licențele', 'I1 Librăria web: de văzut'] };
+  const o = { azi: () => b };
+  for (const t of ['Care sunt cele 3 chestii?', 'ce am de făcut azi', 'De ce nu știi cele 3 lucruri dacă spui că ele sunt în Jarvis', 'lista de azi', 'ce mă așteaptă azi']) assert.match(L.raspunsLocal(t, o), /^Azi te așteaptă 3 lucruri, din briefingul de dimineață:\n1\. A10 Reel-uri/, t);
+  assert.equal(L.raspunsLocal('trimite-mi pe email lista de azi', o), null); assert.equal(L.raspunsLocal('ce am de făcut azi', { azi: () => null }), null, 'fără briefing azi: la model, cu unealta briefing');
+  assert.match(L.raspunsDeAzi('ce am de făcut', { cate: 5, linii: ['x', 'y'] }), /Încă 3 nu au încăput în briefing/);
+  const U = citeste('unelte.mjs'); assert.match(U, /'ce am de facut', 'ce mai am de facut', 'ma asteapta'/);
+});
+test('vremea fără loc: unealta prognoza ia localitatea utilizatorului; pe calea rapidă modelul o află din mesaj', async () => {
+  const U = await import('../unelte.mjs'), cerute = [];
+  assert.match(await U.prognozaPentru('', 2, { implicita: () => '' }), /Nu știu localitatea utilizatorului/);
+  const vechi = globalThis.fetch; globalThis.fetch = async (u) => { cerute.push(String(u)); return { ok: true, json: async () => (String(u).includes('geocoding') ? { results: [{ name: 'Arad', country: 'România', country_code: 'RO', latitude: 46.18, longitude: 21.31 }] } : { hourly: { time: [], temperature_2m: [] }, daily: { time: [] } }) }; };
+  try { assert.match(await U.prognozaPentru(undefined, 2, { implicita: () => 'Arad' }), /^Arad, /); assert.ok(cerute[0].includes('name=Arad'));
+    cerute.length = 0; assert.match(await U.prognozaPentru('', 2, { implicita: () => '46.2,21.3' }), /^Zona ta/); assert.ok(cerute[0].includes('latitude=46.2&longitude=21.3'), 'coordonatele telefonului merg direct, fără căutare'); }
+  finally { globalThis.fetch = vechi; }
+  assert.deepEqual(U.unelte().find((u) => u.nume === 'prognoza').schema.required, ['zile']);
+  const api = apiDublu(() => mesajSse(blocText(0, ['Mâine la Arad e soare.'])));
+  const r = await cer('Ce vreme e mâine?', { rapid: { cheie: 'k', cere: api.cere }, locul: { loc: 'Arad', sursa: 'telefon' }, deLa: 'telefon' });
+  assert.equal(r.gata?.raspuns, 'Mâine la Arad e soare.'); assert.match(api.cereri[0].corp.messages[0].content, /Localitatea utilizatorului acum: Arad \(zona telefonului lui\)/);
+  assert.equal(creier.locDinTelefon({ ok: true, oras: 'Arad', lat: 46.18, lon: 21.31 }), 'Arad'); assert.equal(creier.locDinTelefon({ ok: true, oras: '', lat: 46.1834, lon: 21.3123 }), '46.2,21.3', 'fără oraș: doar 0,1°');
+  assert.equal(creier.locDinTelefon({ ok: false, cod: 'fara-permisiune' }), ''); assert.equal(creier.locDinTelefon({ ok: true, lat: 'x' }), '');
+});
+test('setările cu vorba: vocea, limba, textul, tema, localitatea; Autonom doar de pe calculator, din vorbele omului', async () => {
+  const C = await import('../comenzi-setari.mjs'), { IMPLICITE } = await import('../setari.mjs'), s = structuredClone(IMPLICITE);
+  const voci = [{ id: 'ro-RO-EmilNeural', nume: 'Emil (Microsoft)', limba: 'ro' }, { id: 'ro-RO-AlinaNeural', nume: 'Alina (Microsoft)', limba: 'ro' }, { id: 'en-GB-RyanNeural', nume: 'Ryan', limba: 'en' }];
+  const c = (t, o = {}) => C.comandaSetari(t, { s, voci, ...o });
+  assert.deepEqual(c('Schimbă vocea pe Alina').schimbare, { voce: { ro: 'ro-RO-AlinaNeural', nume: 'Alina' } });
+  assert.deepEqual(c('schimbă vocea', { s: { ...s, voce: { ...s.voce, ro: 'ro-RO-AlinaNeural' } } }).schimbare, { voce: { ro: 'ro-RO-EmilNeural' } });
+  assert.deepEqual(c('vorbește mai repede').schimbare, { voce: { viteza: 1.2 } });
+  assert.deepEqual(c('vorbește în engleză').schimbare, { limba: 'en' }); assert.deepEqual(c('treci pe română', { s: { ...s, limba: 'en' } }).schimbare, { limba: 'ro' });
+  assert.equal(c('nu-mi place limba').schimbare, undefined); assert.match(c('nu-mi place limba').raspuns, /limba aplicației sau vocea/);
+  assert.deepEqual(c('fă textul mai mare').schimbare, { text: 'mare' }); assert.deepEqual(c('pune tema luminoasă').schimbare, { tema: 'luminos' });
+  assert.deepEqual(c('locația mea e Arad').schimbare, { locatie: { oras: 'Arad' } }); assert.deepEqual(c('eu stau în cluj-napoca').schimbare, { locatie: { oras: 'Cluj-Napoca' } });
+  assert.equal(c('treci pe mă întreabă', { autonom: true }).autonom, false);
+  assert.equal(c('treci pe autonom').autonom, true); assert.equal(c('treci pe autonom', { deLa: 'telefon' }).autonom, undefined, 'de pe telefon, nu');
+  assert.match(c('ce setări am').raspuns, /Limba interfeței: română/);
+  for (const t of ['fă textul din document mai mare', 'tradu mailul în engleză', 'ce vreme e mâine', 'schimbă limba în Premiere', 'pune o alarmă la 7']) assert.equal(c(t), null, t);
+  // Unealta modelului: doar lucruri fără risc și doar spre mai multă pază (un text citit undeva nu poate porni Autonom).
+  assert.deepEqual(C.dinUnealta({ tema: 'luminos', voce_ro: 'ro-RO-AlinaNeural' }), { schimbare: { tema: 'luminos', voce: { ro: 'ro-RO-AlinaNeural' } } });
+  assert.deepEqual(C.dinUnealta({ acces: 'ma-intreaba' }), { schimbare: null, autonom: false }); assert.throws(() => C.dinUnealta({ acces: 'autonom' }), /Autonom se pornește doar de om/);
+  assert.throws(() => C.dinUnealta({ limba: 'fr' })); assert.deepEqual(C.dinUnealta({}), { schimbare: null });
+  assert.deepEqual(C.unelteSetari()[0].schema.properties.acces.enum, ['ma-intreaba']);
+  // În aplicație: pe loc, fără model, iar setarea chiar se schimbă.
+  SDK.apeluri = []; const r = await cer('Jarvis, fă textul mai mare'); assert.equal(r.decizie.model, 'Fără model'); assert.match(r.gata.raspuns, /textul e acum mare/); assert.equal(SDK.apeluri.length, 0);
+  assert.equal((await import('../setari.mjs')).setari().text, 'mare'); puneSetari({ text: 'normal' });
+  const setari = citeste('setari.mjs'); assert.match(setari, /locatie: \{ oras: '' \}/); assert.match(citeste('server.mjs'), /leagaSetarile\(\{ aplica: \(o, dePe\) => setariNoi\(o, dePe\)/);
+});
+
+test('modul cască: doar pe cererea spusă de pe telefon; de pe calculator sau scrisă nu; linkurile rămân în textul scris', async () => {
+  const TS = await import('../teren-setari.mjs'); TS.puneSetariTeren({ casca: { pornit: true, scurt: true } });
+  try {
+    const prompt = async (o) => { SDK.apeluri = []; SDK.joaca = () => bine('Leonardo.'); await cer('Cine a pictat Gioconda?', o); return JSON.stringify(SDK.apeluri.at(-1).options.systemPrompt); };
+    assert.doesNotMatch(await prompt({ deLa: 'calculator' }), /Modul cască/, 'scris pe calculator');
+    assert.doesNotMatch(await prompt({ deLa: 'calculator', vorbit: true }), /Modul cască/, 'spus pe calculator');
+    assert.doesNotMatch(await prompt({ deLa: 'telefon' }), /Modul cască/, 'scris pe telefon');
+    const p = await prompt({ deLa: 'telefon', vorbit: true }); assert.match(p, /Modul cască e pornit/); assert.match(p, /Linkurile și sursele le pui oricum/); assert.doesNotMatch(p, /fără linkuri/);
+    assert.doesNotMatch(await prompt({ deLa: 'calculator' }), /Modul cască/, 'starea telefonului nu trece la cererea următoare de pe calculator');
+  } finally { TS.puneSetariTeren({ casca: { pornit: false } }); }
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

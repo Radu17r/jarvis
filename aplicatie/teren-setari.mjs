@@ -98,9 +98,12 @@ export function verificaTeren(o, acum = setariTeren()) {
 export function puneSetariTeren(o) {
   const n = verificaTeren(o); writeFileSync(FISIER + '.nou', JSON.stringify(n, null, 1)); renameSync(FISIER + '.nou', FISIER); return setariTeren();
 }
-/** Pentru creier: cât e pornit modul cască, răspunsurile se fac scurte. Gol altfel. */
-export function indiciuCasca() {
-  const c = setariTeren().casca; if (!c.pornit || !c.scurt) return '';
-  return '\n\nModul cască e pornit: e pe drum sau cu mâinile ocupate și doar ascultă. Răspunzi în cel mult două propoziții scurte, fără liste, fără linkuri și fără detalii după un rând gol. Nu îi ceri să citească sau să apese ceva; dacă e nevoie de ecran, spui că rămâne pentru mai târziu.';
+/**
+ * Pentru creier: modul cască, doar pe cererea spusă de pe telefonul cu căștile (`activ`, hotărât în creier.mjs). Gol altfel.
+ * Scurtează doar partea citită cu voce (primul paragraf); linkurile și sursele rămân în răspunsul scris.
+ */
+export function indiciuCasca({ activ = false } = {}) {
+  const c = setariTeren().casca; if (!activ || !c.pornit || !c.scurt) return '';
+  return '\n\nModul cască e pornit pe telefonul de pe care vorbește: e pe drum sau cu mâinile ocupate. Doar primul paragraf se citește cu voce: acolo răspunzi în cel mult două propoziții scurte, fără liste și fără adrese de internet. Linkurile și sursele le pui oricum, după un rând gol: rămân scrise pe ecran, nu se citesc. Nu îi ceri să citească sau să apese ceva acum; dacă e nevoie de ecran, spui că rămâne pentru mai târziu.';
 }
 export const _test = { FISIER };

@@ -258,6 +258,12 @@ object Executor {
             }
 
             "telefon.info" -> return bun("telefon" to Intentii.info(ctx))
+            // Doar orașul (și coordonatele rotunjite la 0,1°, cam 10 km), pentru vreme. Fără acord pe telefon, nimic.
+            "locatie.aproximativa" -> {
+                if (!app.jarvis.android.nucleu.AcorduriTelefon.din(app.jarvis.android.Aplicatie.setari(ctx).getString(app.jarvis.android.EcranTelefon.K_ACORDURI, null)).are(app.jarvis.android.nucleu.AcorduriTelefon.LOCATIE)) throw Stop("fara-permisiune", "Jarvis nu are acordul pentru locație. Îl dai din meniul Telefonul.")
+                val l = Intentii.locatieAproximativa(ctx) ?: throw Stop("fara-locatie", "Telefonul nu știe acum unde e sau locația e oprită.")
+                return bun("oras" to l.first, "lat" to l.second, "lon" to l.third)
+            }
             "verificare.deschide" -> return if (Intentii.porneste(ctx, Intent(ctx, EcranVerificare::class.java))) bun() else rau("esuat", "Nu am putut deschide verificarea.")
         }
         throw Stop("necunoscut", "Nu știu acțiunea „$actiune”.")

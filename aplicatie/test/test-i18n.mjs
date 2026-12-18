@@ -103,7 +103,7 @@ test('fiecare cheie folosită în pagină și în module există în ambele limb
   assert.ok(folosite.size > 600, 'am găsit doar ' + folosite.size);
   assert.deepEqual([...folosite].filter(([k]) => !(k in TEXTE.ro) || !(k in TEXTE.en)).map(([k, f]) => `${f}: ${k}`), []);
   // Modulele care își țin `t` pentru altceva îl aduc pe cel din i18n sub numele T; niciun alt nume nu scapă de verificarea de mai sus.
-  for (const f of MODULE) for (const m of sursa(f).matchAll(/import \{([^}]*)\} from '\.\/i18n\.mjs'/g)) for (const nume of m[1].split(',').map((x) => x.trim())) assert.match(nume, /^(t|t as T|tn|loc|limba|puneLimba|aplicaLimba|dinServer|numeAgent|descriereAgent|TEXTE)$/, f + ': ' + nume);
+  for (const f of MODULE) for (const m of sursa(f).matchAll(/import \{([^}]*)\} from '\.\/i18n\.mjs'/g)) for (const nume of m[1].split(',').map((x) => x.trim())) assert.match(nume, /^(t|t as T|tn|loc|limba|limbaAscultare|puneLimba|aplicaLimba|dinServer|numeAgent|descriereAgent|TEXTE)$/, f + ': ' + nume);
 });
 test('tn() alege forma după număr, iar datele și cifrele se scriu în limba aleasă', () => {
   puneLimba('ro'); assert.equal(tn(1, 'g.cereri'), '1 cerere'); assert.equal(tn(4, 'g.cereri'), '4 cereri'); assert.equal(loc(), 'ro-RO');

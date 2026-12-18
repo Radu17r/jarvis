@@ -2,7 +2,7 @@
 // iar „da” sau „nu” spus cu voce tare răspunde la ele. Ce trimite, șterge, plătește sau rulează comenzi rămâne de apăsat pe ecran.
 // Răspunsurile scurte le cere calculatorul modelului (teren-setari.mjs, indiciuCasca). Setările stau pe calculator, în Teren › Cască.
 // În aplicația Android, căștile conectate pot porni modul singure (comutatorul „Modul cască automat” din ecranul telefonului).
-import { limba, t } from './i18n.mjs';
+import { limbaAscultare, t } from './i18n.mjs';
 
 /* ---------- Partea fără pagină (o verifică testele) ---------- */
 const DA = /^(da|sigur|ok|okay|confirm|confirmat|fa-o|fă-o|da,? fa|da,? fă|accept|yes|yeah|yep|sure|go ahead|do it)(?=$|[\s,.!?])/i;
@@ -40,7 +40,7 @@ function asculta(ms = 7000) {
   ascult?.abort?.();
   return new Promise((gata) => {
     let auzit = '', r; try { r = new Rec(); } catch { return gata(''); }
-    ascult = r; r.lang = limba() === 'en' ? 'en-US' : 'ro-RO'; r.interimResults = false; r.maxAlternatives = 3;
+    ascult = r; r.lang = limbaAscultare(); r.interimResults = false; r.maxAlternatives = 3;
     const ceas = setTimeout(() => { try { r.stop(); } catch {} }, ms);
     r.onresult = (e) => { auzit = [...e.results].map((x) => x[0].transcript).join(' '); };
     r.onerror = () => {}; r.onend = () => { clearTimeout(ceas); if (ascult === r) ascult = null; gata(auzit); };

@@ -84,6 +84,7 @@ export function creeazaPunte(d, { ceasuri = true } = {}) {
   async function cere(ce, date = {}, dePe = 'calculator') {
     date = date && typeof date === 'object' ? date : {};
     if (ce === 'stare') return paginaNoapte(dePe);
+    if (ce === 'setari-jarvis') { if (!d.setariJarvis) throw new Error('Setările nu se pot schimba de aici.'); return d.setariJarvis(date); }
     if (ce === 'noapte-adauga') { if (date.dosar) doarPC(dePe); N.adaugaTask({ ce: date.ce, dece: date.dece, rezultat: date.rezultat, proiect: date.proiect, ...(date.dosar ? { dosar: date.dosar } : {}) }, { sursa: 'tu' }); return paginaNoapte(dePe); }
     // Analiza materialului: dosarul se alege pe calculator; lucrarea rulează la noapte, fără model.
     if (ce === 'noapte-material') {

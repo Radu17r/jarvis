@@ -190,13 +190,13 @@ test('„despre tine”: versiunea, motorul, modul, cine răspunde acum, ultimul
   creier.leagaTelefonul({ stare: () => ({ viu: true, la: Date.now(), model: 'Pixel de probă', acces: { ecran: true, notificari: true } }), port: () => 4791, cheie: 'c' });
   SDK.joaca = () => bine('Sunt Jarvis.'); await cer('ce versiune ești și cu ce model ai răspuns ultima dată?');
   const o = SDK.apeluri[0].options, prompt = typeof o.systemPrompt === 'string' ? o.systemPrompt : o.systemPrompt.append;
-  assert.match(prompt, /Despre tine, acum\.[^\n]*nu spui că nu ai o unealtă/); assert.match(prompt, /Jarvis 2\.0\.5\. Motor: Claude\. Unde rulează: Automat\. Plata: Automat\./);
+  assert.match(prompt, /Despre tine, acum\.[^\n]*nu spui că nu ai o unealtă/); assert.match(prompt, /Jarvis 2\.0\.6\. Motor: Claude\. Unde rulează: Automat\. Plata: Automat\./);
   assert.match(prompt, /Cererea de acum: (Haiku|Sonnet) 5\.5 · credit API\./); assert.match(prompt, /Ultimul răspuns dat: Haiku 5\.5 · credit API · \$0\.0007\./);
   assert.match(prompt, /Internet: da\. Model local: nu e disponibil\./); assert.match(prompt, /Telefon: aplicația Jarvis e conectată \(Pixel de probă\)/); assert.match(prompt, /Credit API, după contorul aplicației/);
   // Procesul de unelte primește aceeași stare.
   const stare = JSON.parse(o.mcpServers.jarvis.env.JARVIS_STARE); assert.equal(stare.online, true); assert.equal(stare.telefon, 'Pixel de probă'); assert.match(stare.acum, /credit API/);
   const [r] = await MCP({ JARVIS_STARE: o.mcpServers.jarvis.env.JARVIS_STARE }, [apel(1, 'despre_mine', {})]), t = r.result.content[0].text;
-  assert.match(t, /Jarvis 2\.0\.5\. Motor: Claude/); assert.match(t, /Ultimul răspuns dat: Haiku 5\.5 · credit API/); assert.match(t, /Telefon: aplicația Jarvis e conectată/); assert.match(t, /Claude Console, la Billing/);
+  assert.match(t, /Jarvis 2\.0\.6\. Motor: Claude/); assert.match(t, /Ultimul răspuns dat: Haiku 5\.5 · credit API/); assert.match(t, /Telefon: aplicația Jarvis e conectată/); assert.match(t, /Claude Console, la Billing/);
   creier.leagaTelefonul(null);
 });
 test('sub fiecare răspuns: modelul, portofelul și costul', async () => {
@@ -230,8 +230,8 @@ test('fără internet, o cerere care are nevoie de căutare rămâne păstrată,
 });
 
 /* ---------- Pachetul ---------- */
-test('versiunea 2.0.5; plata.mjs e în lista de construire și nu aduce nimic personal', () => {
-  assert.equal(JSON.parse(readFileSync(join(AICI, '..', 'package.json'), 'utf8')).version, '2.0.5'); assert.equal(P.VERSIUNE, '2.0.5');
+test('versiunea 2.0.6; plata.mjs e în lista de construire și nu aduce nimic personal', () => {
+  assert.equal(JSON.parse(readFileSync(join(AICI, '..', 'package.json'), 'utf8')).version, '2.0.6'); assert.equal(P.VERSIUNE, '2.0.6');
   assert.match(readFileSync(join(AICI, '..', '..', 'construire', 'construieste.mjs'), 'utf8'), /'plata\.mjs'/);
   assert.ok(!/sk-ant-|@gmail|Users\\\\[a-z]/i.test(readFileSync(join(AICI, '..', 'plata.mjs'), 'utf8')));
 });

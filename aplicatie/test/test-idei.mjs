@@ -253,6 +253,16 @@ test('pagina arată semnul „conținut din afară” și butonul Analiză; isto
   assert.match(app, /idei\.subRaspuns\(t\.el, t\.id, meta, eroare\)/); assert.match(app, /idei\.eveniment\(e,/);
   assert.match(ses, /meta\?\.dinAfara \? \{ meta: \{ dinAfara: meta\.dinAfara\.map\(\(x\) => x\.sursa\)/);
 });
+test('semnul surselor din afară e o etichetă mică în rândul de jos, cu explicație, nu un paragraf mare sub răspuns', async () => {
+  const { semnAfara } = await import('../web/idei.mjs'), { TEXTE } = await import('../web/i18n.mjs');
+  assert.equal(semnAfara([]), null); assert.equal(semnAfara(undefined), null);
+  const s = semnAfara(['cautare', 'cautare']); assert.equal(s.text, 'sursă: căutare web'); assert.equal(s.alarma, false); assert.match(s.titlu, /căutare web/); assert.match(s.titlu, /Analiză/);
+  const i = semnAfara(['web', 'mail'], true); assert.match(i.text, /^sursă: web, mail · atenție/); assert.equal(i.alarma, true);
+  assert.doesNotMatch(TEXTE.ro['ia.semn.afara'], /conținut din afară/); assert.match(TEXTE.ro['ia.a.afara.da'], /nu a ascultat/); assert.match(TEXTE.en['ia.semn.afara'], /^source:/);
+  const idei = citeste('web', 'idei.mjs'), css = citeste('web', 'stil.css');
+  assert.doesNotMatch(idei, /h\('p', \{ className: 'nota ia-semn'/, 'nu mai e un paragraf'); assert.match(idei, /el\.querySelector\('\.sursa'\); if \(!r\) el\.append\(r = h\('p', \{ className: 'sursa' \}\)\)/);
+  assert.match(idei, /h\('span', \{ className: 'ia-semn' \+ \(semn\.alarma \? ' alarma' : ''\), title: semn\.titlu/); assert.match(css, /\.tura \.sursa \{ color: var\(--stins2\); font-size: 12px;/);
+});
 
 /* ---------- 7. „Am pregătit deja” ---------- */
 test('un export terminat: lista de livrare și ciorna mesajului; nimic trimis', () => {

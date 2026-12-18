@@ -11,7 +11,7 @@ import * as colector from './colector.mjs';
 import { PRIVAT, cheieDisc, config, dinInterfata, pregateste, ps, puneCheia, stergeCheia } from './config.mjs';
 import { curataPrimite } from './fisiere.mjs';
 import { laCosWindows } from './verificari.mjs';
-import { incalzeste, intreabaIeftin, leagaAnunturile, leagaTelefonul, noteazaCheltuiala, ruleaza, stare } from './creier.mjs';
+import { incalzeste, intreabaIeftin, leagaAnunturile, leagaSetarile, leagaTelefonul, noteazaCheltuiala, ruleaza, stare } from './creier.mjs';
 import { creeazaFlux } from './flux-server.mjs';
 import { opresteVocea, pornesteVocea, recunoaste, rosteste, stareLocal, uitaStareaLocala } from './local.mjs';
 import { conecteazaChatGPT, instaleaza, stareMotoare } from './motoare.mjs';
@@ -79,7 +79,7 @@ const raportPagina = (c) => R.pentruPagina({ id: c.id, vazut: c.vazut === true }
 const raportAcum = () => { col?.scrie(); R.fa(pentruRaport).catch((e) => { console.error(e); anunta('Nu am reușit să fac raportul: ' + String(e.message).slice(0, 200)); }); return raportPagina({}); };
 
 /* ---------- Legătura cu Claude Code, tura de noapte și briefingul (punte-server.mjs) ---------- */
-const punte = creeazaPunte({ conv, fise, intreaba: intreabaIeftin, stare, anunta, sesiune, proiecte, noteazaApi: noteazaCheltuiala, setari }, { ceasuri: !process.env.JARVIS_FARA_CEASURI });
+const punte = creeazaPunte({ conv, fise, intreaba: intreabaIeftin, stare, anunta, sesiune, proiecte, noteazaApi: noteazaCheltuiala, setari, setariJarvis }, { ceasuri: !process.env.JARVIS_FARA_CEASURI });
 
 /* ---------- „Fă tu în Claude Code”, rețetele și cronologia pe proiect (flux-server.mjs) ---------- */
 const fluxul = creeazaFlux({ lucrari, lucrareProprie, opresteLucrare, semnaleaza, anunta, intreaba: intreabaIeftin, ruleaza, motorPentru: punte.depsTura.motorPentru, cont: punte.depsTura.cont });
@@ -168,6 +168,13 @@ async function voceInBucati(c, emite) {
   let r; try { r = await voce.rosteste({ text: c.text, limba: c.limba, voce: c.nume || undefined }); } catch (e) { return emite({ tip: 'eroare', mesaj: String(e.message).slice(0, 300) }); }
   const din = Math.max(1, Math.ceil(r.audio.length / BUCATA_VOCE));
   for (let i = 0; i < din; i++) emite({ tip: 'voce', parte: i, din, sunet: r.tip, voce: r.voce, motor: r.motor, limba: r.limba, ms: r.ms, cache: r.cache, date: r.audio.subarray(i * BUCATA_VOCE, (i + 1) * BUCATA_VOCE).toString('base64') });
+}
+// Unealta setari_aplicatie a modelului (comenzi-setari.mjs): doar chei fără risc și doar spre „Mă întreabă”; schimbarea ajunge pe loc pe toate ecranele.
+async function setariJarvis(date) {
+  const { dinUnealta, rezumatSetari } = await import('./comenzi-setari.mjs');
+  let x; try { x = dinUnealta(date); } catch (e) { return { text: String(e.message) }; }
+  try { if (x.schimbare) setariNoi(x.schimbare, 'calculator'); if (x.autonom === false) puneAutonom(false); } catch (e) { return { text: 'Nu am schimbat nimic: ' + String(e.message).slice(0, 200) }; }
+  return { text: (x.schimbare || x.autonom === false ? 'Gata. ' : '') + rezumatSetari(setari(), config().autonom === true) };
 }
 const dinText = (t) => { try { const o = JSON.parse(String(t).slice(0, 4000)); return o && typeof o === 'object' ? o : null; } catch { return null; } };
 // Ce a învățat despre vorbire: citire, ștergere (o corectură, un cuvânt sau tot) și o corectură scrisă de mână.
@@ -335,7 +342,7 @@ const server = createServer(async (req, res) => {
 // Portul ales se scrie într-un fișier, ca pictograma Jarvis să știe ce pagină să deschidă.
 let port = Number(process.env.PORT) || 4777; const ultimul = port + 10;
 server.on('error', (e) => { if (e.code === 'EADDRINUSE' && port < ultimul) server.listen(++port, '127.0.0.1'); else { console.error(e); process.exit(1); } });
-server.on('listening', () => { leagaTelefonul({ stare: telefon.stare, port: () => port, cheie: cheieUnelte }); leagaPC({ port: () => port, cheie: cheieUnelte }); writeFileSync(join(PRIVAT, 'port.txt'), String(port)); console.log(`Jarvis ${VERSIUNE}: http://127.0.0.1:${port}`); });
+server.on('listening', () => { leagaTelefonul({ stare: telefon.stare, cere: telefon.cere, port: () => port, cheie: cheieUnelte }); leagaSetarile({ aplica: (o, dePe) => setariNoi(o, dePe), autonom: (v) => puneAutonom(v === true), voci: () => voce.voci().then((v) => v ?? [], () => []) }); leagaPC({ port: () => port, cheie: cheieUnelte }); writeFileSync(join(PRIVAT, 'port.txt'), String(port)); console.log(`Jarvis ${VERSIUNE}: http://127.0.0.1:${port}`); });
 server.listen(port, '127.0.0.1');
 
 // Pictograma Jarvis închide intrarea când utilizatorul alege Oprește: cererile în curs se opresc, apoi ieșim.

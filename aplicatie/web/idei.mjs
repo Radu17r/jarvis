@@ -1,5 +1,5 @@
 // Însoțitorul, partea din pagină: spune calculatorului când scrii sau vorbești (ca anunțurile să aștepte o pauză),
-// pune semnul „conținut din afară” și butonul „Analiză” sub răspunsuri, ține modul mut și deschide foile
+// pune semnul mic „sursă: căutare web” și butonul „Analiză” sub răspunsuri, ține modul mut și deschide foile
 // „Unde am rămas”, „Pregătit de Jarvis” și „Promisiuni”. Logica stă pe calculator, în idei-server.mjs.
 import { loc, t } from './i18n.mjs';
 import { paragrafe } from './text.mjs';
@@ -10,6 +10,12 @@ const buton = (text, onclick, cls = 'buton mic') => h('button', { type: 'button'
 const nota = (text, cls = '') => h('p', { className: 'nota' + (cls ? ' ' + cls : ''), textContent: text });
 const SURSE = ['web', 'cautare', 'mail', 'document', 'ecran', 'telefon', 'clienti', 'fisier'];
 const numeSursa = (s) => (SURSE.includes(s) ? t('ia.sursa.' + s) : String(s));
+/** Eticheta mică de sub răspuns, „sursă: căutare web”, cu explicația la trecerea mouse-ului. null fără surse din afară. */
+export function semnAfara(surse, injectie = false) {
+  const l = [...new Set((surse ?? []).filter((x) => typeof x === 'string'))]; if (!l.length) return null;
+  const nume = l.map(numeSursa).join(', ');
+  return { text: t('ia.semn.afara', nume) + (injectie ? ' · ' + t('ia.semn.injectie') : ''), titlu: t('ia.semn.afara.titlu', nume), alarma: injectie === true };
+}
 
 let o = { pePC: true, local: null, leg: () => null, setari: () => ({}) };
 const afara = new Map(); // id lucrare → { surse: Set, injectie }
@@ -61,7 +67,9 @@ export function subRaspuns(el, id, meta, eroare) {
   el.querySelectorAll('.ia-semn').forEach((x) => x.remove());
   const viu = afara.get(id), surse = [...new Set([...(meta?.meta?.dinAfara ?? meta?.dinAfara ?? []), ...(viu?.surse ?? [])])].filter((x) => typeof x === 'string');
   const injectie = viu?.injectie || meta?.meta?.injectie === true || meta?.injectie === true;
-  if (surse.length) el.append(h('p', { className: 'nota ia-semn' + (injectie ? ' alarma' : ''), title: t('ia.semn.afara.titlu'), textContent: t('ia.semn.afara', surse.map(numeSursa).join(', ')) + (injectie ? ' · ' + t('ia.semn.injectie') : '') }));
+  const semn = semnAfara(surse, injectie);
+  // Semnul stă mic, în rândul de jos (model · plată · sursă · Analiză), nu ca un paragraf al răspunsului.
+  if (semn) { let r = el.querySelector('.sursa'); if (!r) el.append(r = h('p', { className: 'sursa' })); const x = h('span', { className: 'ia-semn' + (semn.alarma ? ' alarma' : ''), title: semn.titlu, textContent: semn.text }); const b = r.querySelector('.ia-analiza'); if (r.textContent) x.prepend(' · '); if (b) r.insertBefore(x, b.previousSibling ?? b); else r.append(x); }
   if (eroare || !meta?.model || !id || id.startsWith('nr-')) return;
   const s = el.querySelector('.sursa');
   if (s && !s.querySelector('.ia-analiza')) s.append(' · ', h('button', { type: 'button', className: 'legatura ia-analiza', textContent: t('ia.analiza'), title: t('ia.analiza.eticheta'), onclick: () => deschideAnaliza(id) }));

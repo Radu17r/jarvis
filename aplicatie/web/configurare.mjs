@@ -1,6 +1,6 @@
 // Pașii de configurare. Apar singuri la prima pornire și se pot redeschide oricând. Există doar pe calculator.
 import { restaurareLaInceput } from './copie-ui.mjs';
-import { loc, t as T } from './i18n.mjs';
+import { limbaAscultare, loc, t as T } from './i18n.mjs';
 import { deseneaza } from './qr.mjs';
 
 const $ = (s) => document.querySelector(s);
@@ -78,7 +78,7 @@ const ECRANE = [
     const rezultat = p('', 'bine'); rezultat.setAttribute('role', 'status');
     const asculta = () => {
       const Rec = window.SpeechRecognition ?? window.webkitSpeechRecognition; if (!Rec) { rezultat.textContent = T('c.voce.fararec'); return; }
-      const r = new Rec(); r.lang = 'ro-RO'; r.interimResults = true; rezultat.textContent = T('c.voce.ascult');
+      const r = new Rec(); r.lang = limbaAscultare(); r.interimResults = true; rezultat.textContent = T('c.voce.ascult');
       r.onresult = (e) => { rezultat.textContent = T('c.voce.auzit', [...e.results].map((x) => x[0].transcript).join(' ')); };
       r.onerror = (e) => { rezultat.textContent = { 'not-allowed': T('c.voce.e.blocat'), 'no-speech': T('c.voce.e.nimic'), 'audio-capture': T('mic.lipsa'), network: T('c.voce.e.retea') }[e.error] ?? T('c.voce.e.alta'); };
       r.start();

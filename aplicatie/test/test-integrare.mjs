@@ -67,7 +67,7 @@ test('mascarea acoperă toate drumurile spre model, și judecata directă; ce se
   assert.equal((s.match(/Masca\.ascunde\(/g) ?? []).length, 5); // și calea rapidă (1.9)
   // Modul cască se schimbă din mers: indiciul lui e în partea dinamică, nu în promptul stabil.
   const stabil = s.slice(s.indexOf('\nfunction despre() {'), s.indexOf('\n}', s.indexOf('\nfunction despre() {')));
-  assert.doesNotMatch(stabil, /indiciuCasca\(\)/); assert.match(s, /export const despreAcum = \(\) => `[^`]*\$\{indiciuCasca\(\)\}`/);
+  assert.doesNotMatch(stabil, /indiciuCasca\(\)/); assert.match(s, /export const despreAcum = \(lucrare\) => `[^`]*\$\{indiciuCasca\(\{ activ: inCasca\.get\(lucrare\) === true \}\)\}`/);
   assert.match(s, /SYSTEM_PROMPT_DYNAMIC_BOUNDARY/);
 });
 
@@ -144,11 +144,11 @@ test('uneltele Teren au grupa lor: nu încarcă promptul unei cereri care nu are
   assert.deepEqual(U.dinGrupe(lista, []).map((u) => u.nume), ['tine_minte']); assert.equal(U.dinGrupe(lista, ['teren']).length, 6);
 });
 
-test('pachetul: toate fișierele noi ale celor șapte ramuri sunt în lista de construire; Android 1.5.0 (8)', () => {
+test('pachetul: toate fișierele noi ale celor șapte ramuri sunt în lista de construire; Android 1.6.0 (9)', () => {
   const c = readFileSync(join(APP, '..', 'construire', 'construieste.mjs'), 'utf8');
   for (const f of ['acces-local.mjs', 'clase-actiuni.mjs', 'acorduri-legale.mjs', 'date-clienti.mjs', 'legal-server.mjs', 'idei-server.mjs', 'carantina.mjs', 'teren-server.mjs', 'teren-unelte.mjs', 'vant.mjs', 'atelier-server.mjs', 'mascare.mjs', 'dictare.mjs', 'programate.mjs', 'vreme-met.mjs']) assert.ok(c.includes(`'${f}'`), f);
-  const g = readFileSync(join(APP, '..', 'android', 'app', 'build.gradle.kts'), 'utf8'); assert.match(g, /versionCode = 8\b/); assert.match(g, /versionName = "1\.5\.0"/);
-  assert.equal(JSON.parse(sursa('package.json')).version, '2.0.5');
+  const g = readFileSync(join(APP, '..', 'android', 'app', 'build.gradle.kts'), 'utf8'); assert.match(g, /versionCode = 9\b/); assert.match(g, /versionName = "1\.6\.0"/);
+  assert.equal(JSON.parse(sursa('package.json')).version, '2.0.6');
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

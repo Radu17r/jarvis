@@ -103,11 +103,14 @@ aside h2 { font-size: 14px; font-weight: 400; color: var(--stins); margin-bottom
 .tura .jarvis { font-size: 18px; line-height: 1.5; max-width: 66ch; }
 .tura .detalii { color: var(--text2); max-width: 70ch; }
 .tura .sursa { color: var(--stins2); font-size: 12px; margin-top: -4px; }
+.tura .sursa .ia-semn { cursor: help; }
+.tura .sursa .ia-semn.alarma { color: var(--alarma); }
 .tura a { color: var(--tu); overflow-wrap: anywhere; }
 .tura code, .cod-text { font: 14px/1.5 Consolas, monospace; }
 .tura code { color: var(--cod); }
 .cod-text { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--cutie); border-radius: 10px; padding: 12px 16px; }
 .tura .viu { opacity: .8; }
+.tura .umplutura { color: var(--stins2); font-style: italic; }
 .tura .alarma { color: var(--alarma); }
 .tura.lucreaza::after { content: ""; width: 44px; height: 2px; background: var(--jarvis); animation: bate 1.2s ease-in-out infinite alternate; }
 @keyframes bate { from { opacity: .25; width: 18px; } }

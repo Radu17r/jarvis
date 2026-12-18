@@ -39,10 +39,11 @@ test('setările Teren: valori implicite, verificare, scriere doar în folderul d
   const l = TS.verificaLoc({ nume: 'Lac', loc: 'Mamaia', directii: 'W, nw ,N', minKn: 12, maxKn: 25 }); assert.deepEqual(l.directii, ['V', 'NV', 'N']); assert.throws(() => TS.verificaLoc({ nume: 'x', directii: 'XY' }), /Direcția/); assert.throws(() => TS.verificaLoc({ nume: 'x', minKn: 20, maxKn: 10 }), /maxim/);
   assert.throws(() => TS.verificaCadru({ nume: 'Ceață', loc: 'Snagov', conditie: 'curcubeu' }), /condiție/);
   mkdirSync(join(D, 'copii')); const n = TS.puneSetariTeren({ card: { destinatie: join(D, 'copii'), faraCopie: ['g', 'D:'] }, casca: { pornit: true } });
-  assert.equal(n.card.destinatie, join(D, 'copii')); assert.deepEqual(n.card.faraCopie, ['D:', 'G:']); assert.match(TS.indiciuCasca(), /Modul cască e pornit/);
+  assert.equal(n.card.destinatie, join(D, 'copii')); assert.deepEqual(n.card.faraCopie, ['D:', 'G:']); assert.match(TS.indiciuCasca({ activ: true }), /Modul cască e pornit/);
+  assert.equal(TS.indiciuCasca(), '', 'fără o cerere spusă de pe telefon nu e modul cască'); assert.match(TS.indiciuCasca({ activ: true }), /Linkurile și sursele le pui oricum/); assert.doesNotMatch(TS.indiciuCasca({ activ: true }), /fără linkuri/);
   assert.deepEqual(TS.puneSetariTeren({ card: { areCopie: ['G:'] } }).card.faraCopie, ['D:'], 'un disc e într-o singură listă');
   TS.puneSetariTeren({ casca: { pornit: false } }); assert.ok(existsSync(join(PRIVAT, 'teren.json'))); assert.ok(PRIVAT.startsWith(D));
-  assert.match(sursa('creier.mjs'), /\$\{indiciuCasca\(\)\}/, 'creierul primește indiciul modului cască');
+  assert.match(sursa('creier.mjs'), /\$\{indiciuCasca\(\{ activ: inCasca\.get\(lucrare\) === true \}\)\}/, 'creierul primește indiciul modului cască, doar pe cererea lui');
 });
 
 /* ---------- Cardul ---------- */

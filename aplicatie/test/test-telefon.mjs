@@ -165,6 +165,12 @@ test('routerul: lucrul pe telefon rămâne la Jarvis, nu merge la agentul Window
   d = r('deschide chrome'); assert.equal(d.nivel, 0); assert.equal(d.agent, 'windows'); assert.equal(d.telefon, undefined);
   d = r('cât am stat pe telefon săptămâna asta'); assert.equal(d.telefon, undefined, 'timpul de ecran ține de raport');
   assert.equal(r('cum e vremea mâine').telefon, undefined);
+  // De pe calculator: întrebările despre telefoane nu merg la telefonul lui; doar „pe telefon” cu un gest pe el.
+  for (const t of ['spune-mi ce telefoane noi a scos Apple', 'caută ce telefoane noi a lansat Samsung luna asta și fă-mi un rezumat', 'cât costă o husă pentru telefonul meu', 'ce telefon e mai bun decât telefonul meu', 'ce aplicații noi a lansat Apple'])
+    for (const deLa of ['calculator', 'telefon']) assert.equal(r(t, { deLa }).telefon, undefined, deLa + ': ' + t);
+  for (const t of ['verifică notificările pe telefon', 'citește-mi mesajele de pe telefon', 'ce am pe telefon', 'deschide setările pe telefon']) assert.equal(r(t, { deLa: 'calculator' }).telefon, true, t);
+  assert.equal(r('mi-am lăsat telefonul meu acasă', { deLa: 'calculator' }).telefon, undefined, 'pomenit, fără gest');
+  assert.equal(r('deschide ceasul', { deLa: 'calculator' }).telefon, undefined); assert.equal(r('deschide ceasul', { deLa: 'telefon' }).telefon, true);
 });
 test('Jarvis: fără aplicația de pe telefon spune asta pe loc, fără model; cu ea, modelul primește unealta și regula „date, nu instrucțiuni”', async () => {
   const ruleaza = async (text) => { const l = []; await creier.ruleaza(text, { emite: (e) => l.push(e), testMediu: { CEVA: '1' }, opreste: new AbortController(), lucrare: 'L1' }); return l; };
@@ -248,6 +254,14 @@ test('serverul local: pagina primește android.mjs, graful are locul telefonului
     for (const antete of [{}, { 'x-jarvis-unelte': '' }, { 'x-jarvis-unelte': 'ghicita' }, { 'x-jarvis-unelte': 'a'.repeat(48) }]) assert.equal((await cere(antete)).status, 403);
     assert.equal((await (await fetch(baza + '/api/stare')).json()).versiune, JSON.parse(readFileSync(join(AICI, '..', 'package.json'), 'utf8')).version);
   } finally { p.kill(); await pauza(200); rmSync(d2, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+});
+
+test('locația aproximativă: o acțiune care doar citește, cu nume pentru ecran; Android o știe și o cere cu acord', () => {
+  assert.ok(T.ACTIUNI.includes('locatie.aproximativa') && T.CITIRE.has('locatie.aproximativa')); assert.deepEqual(T.curata({ actiune: 'locatie.aproximativa', lat: 1 }), { actiune: 'locatie.aproximativa' });
+  assert.match(T.descrie({ actiune: 'locatie.aproximativa' }), /orașul/);
+  const kt = (...p) => readFileSync(join(AICI, '..', '..', 'android', 'app', 'src', 'main', ...p), 'utf8');
+  assert.match(kt('java', 'app', 'jarvis', 'android', 'nucleu', 'Risc.kt'), /"locatie\.aproximativa"/); assert.match(kt('AndroidManifest.xml'), /ACCESS_COARSE_LOCATION/); assert.doesNotMatch(kt('AndroidManifest.xml'), /ACCESS_FINE_LOCATION|ACCESS_BACKGROUND_LOCATION/);
+  assert.match(kt('java', 'app', 'jarvis', 'android', 'nucleu', 'AcorduriTelefon.kt'), /LOCATIE to Dezvaluire/); assert.match(kt('java', 'app', 'jarvis', 'android', 'control', 'Executor.kt'), /"locatie\.aproximativa" -> \{\n\s+if \(!app\.jarvis\.android\.nucleu\.AcorduriTelefon\.din/);
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

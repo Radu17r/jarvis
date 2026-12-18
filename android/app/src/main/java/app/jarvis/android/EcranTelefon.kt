@@ -100,6 +100,7 @@ class EcranTelefon : Activity() {
         rand(A.APELURI, "Sună", "Doar după ce aprobi fiecare apel. Fără acest acces, îți deschide tastatura cu numărul.", are(Manifest.permission.CALL_PHONE), "Permite apelurile") { requestPermissions(arrayOf(Manifest.permission.CALL_PHONE), 3) }
         rand(A.SMS, "Trimite SMS", "Doar după ce aprobi fiecare mesaj. Fără acest acces, îți pregătește mesajul și îl trimiți tu.", are(Manifest.permission.SEND_SMS), "Permite SMS-urile") { requestPermissions(arrayOf(Manifest.permission.SEND_SMS), 4) }
         rand(A.MEDIA, "Vede pozele și filmele mari", "Doar mărimea lor, pentru verificarea spațiului.", Colector.areAccesMedia(this), "Permite pozele și filmele") { requestPermissions(Colector.permisiuniMedia(), 5) }
+        rand(A.LOCATIE, "Știe în ce oraș ești", "Doar orașul, doar când întrebi de vreme de pe telefon. Fără locație precisă și fără urmărire.", are(Manifest.permission.ACCESS_COARSE_LOCATION), "Permite locația aproximativă") { requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 6) }
 
         col.addView(Ui.text(this, "Dacă un comutator e gri și scrie „Setare restricționată”: deschide informațiile aplicației, apasă cele trei puncte din colț și alege „Permiteți setări restricționate”.", true))
         col.addView(Ui.cuSpatiu(Ui.buton(this, "Deschide informațiile aplicației") {

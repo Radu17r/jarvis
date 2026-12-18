@@ -64,16 +64,16 @@ test('cuvintele date recunoașterii: formele corecte și numele scrise des, puț
   v.sterge({ cuvant: 'Brașov' }); assert.ok(!v.pentruPagina().cuvinte.some((c) => c.cuvant === 'Brașov'));
 });
 test('așteptarea după tăcere: cea obișnuită până are destule pauze, apoi pe măsura lor, între limite', async () => {
-  const a = noua(); assert.deepEqual(a.v.tacere(), { scurt: 1400, lung: 2200, local: 1300, scurtSens: 700, invatat: false });
+  const a = noua(); assert.deepEqual(a.v.tacere(), { scurt: 1200, lung: 2000, local: 1100, scurtSens: 600, invatat: false });
   a.spus('unu doi trei', { ms: 3000, pauze: [400, 500, 600, 50, 9000, 'x'] }); assert.equal(a.v.pentruPagina().pauze, 3); assert.equal(a.v.tacere().invatat, false);
   // Cineva care vorbește legat: așteptarea scade, dar nu sub o secundă.
-  const repede = noua(); for (let i = 0; i < 5; i++) repede.spus('text de probă aici', { ms: 2000, pauze: [300, 350, 400, 380] }); assert.deepEqual(repede.v.tacere(), { scurt: 1000, lung: 1800, local: 900, scurtSens: 700, invatat: true });
+  const repede = noua(); for (let i = 0; i < 5; i++) repede.spus('text de probă aici', { ms: 2000, pauze: [300, 350, 400, 380] }); assert.deepEqual(repede.v.tacere(), { scurt: 1000, lung: 1800, local: 900, scurtSens: 600, invatat: true });
   // Cineva care se gândește între cuvinte: așteptarea crește.
   const rar = noua(); for (let i = 0; i < 5; i++) rar.spus('text de probă aici', { ms: 6000, pauze: [900, 1200, 1500, 1100] }); const t = rar.v.tacere(); assert.equal(t.scurt, 2150); assert.equal(t.lung, 2950); assert.equal(t.local, 2050);
   // „M-a tăiat” (a trebuit să întrerupă sau să reia) o lungește; limitele rămân.
   for (let i = 0; i < 4; i++) rar.spus('text de probă aici', { ms: 6000, pauze: [1500], taiat: true }); assert.ok(rar.v.tacere().scurt > 2150); assert.ok(rar.v.tacere().scurt <= 2800 && rar.v.tacere().lung <= 3600);
-  // După fraza încheiată (1.9): 700 ms, plus 150 ms pentru fiecare tăiere, cel mult 1.400.
-  assert.equal(rar.v.tacere().scurtSens, 1300);
+  // După fraza încheiată (2.0.6): 600 ms, plus 150 ms pentru fiecare tăiere, cel mult 1.400.
+  assert.equal(rar.v.tacere().scurtSens, 1200);
   assert.equal(rar.v.pentruPagina().cuvintePeMinut, Math.round(36 / (54_000 / 60_000)));
   // Aceeași propoziție spusă din nou imediat, cu un cuvânt schimbat: o reluare.
   const b = noua(); b.spus('deschide proiectul figmar de ieri'); b.trece(4000); b.spus('deschide proiectul figma de ieri'); assert.equal(b.v.pentruPagina().reluari, 1);
@@ -187,6 +187,25 @@ test('contextul se învață singur: o corectură întoarsă într-o propoziție
   const w = noua({ personale: () => [{ gresit: 'Business', corect: 'Seedance' }] });
   assert.equal(w.spus('fă planul de business pentru studio').text, 'fă planul de Seedance pentru studio'); w.trece(3000); w.scris('fă planul de business pentru studio'); w.trece(3000);
   assert.equal(w.spus('arată-mi planul de business').text, 'arată-mi planul de business'); assert.equal(w.spus('generează un clip cu Business').text, 'generează un clip cu Seedance');
+});
+
+test('urechea vorbește româna: serverul local primește limba, iar pagina nu mai lasă recunoașterea să ghicească', async () => {
+  const { createServer } = await import('node:http'), L = await import('../local.mjs'), I = await import('../web/i18n.mjs');
+  const primite = []; const srv = createServer((req, res) => { primite.push({ cale: req.url, limba: req.headers['x-limba'], cuvinte: decodeURIComponent(req.headers['x-hotwords'] ?? '') }); req.resume(); req.on('end', () => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ text: 'spune-mi ce telefoane noi a scos Apple', ms: 300 })); }); });
+  await new Promise((g) => srv.listen(0, '127.0.0.1', g));
+  try {
+    K.puneSetari({ local: { stt: `http://127.0.0.1:${srv.address().port}` } });
+    const r = await L.recunoaste(Buffer.alloc(4000, 1), 'audio/wav'); assert.equal(r.text, 'spune-mi ce telefoane noi a scos Apple');
+    assert.equal(primite[0].cale, '/stt'); assert.equal(primite[0].limba, 'ro', 'implicit româna'); assert.match(primite[0].cuvinte, /^Jarvis/);
+    K.puneSetari({ limba: 'en' }); await L.recunoaste(Buffer.alloc(4000, 1)); assert.equal(primite[1].limba, 'en', 'limba aleasă de om ajunge la server');
+    K.puneSetari({ limba: 'ro' }); assert.equal(L.limbaStt('auto'), 'ro'); assert.equal(L.limbaStt(undefined), 'ro');
+  } finally { srv.close(); }
+  I.puneLimba('ro'); assert.equal(I.limbaAscultare(), 'ro-RO'); I.puneLimba('en'); assert.equal(I.limbaAscultare(), 'en-US'); I.puneLimba('ro');
+  const web = (f) => readFileSync(join(import.meta.dirname, '..', 'web', f), 'utf8');
+  for (const f of ['app.mjs', 'casca.mjs', 'media.mjs', 'paleta.mjs', 'teren.mjs', 'configurare.mjs']) { assert.doesNotMatch(web(f), /\.lang = 'ro-RO'|limba\(\) === 'en' \? 'en-US'/, f); assert.match(web(f), /\.lang = limbaAscultare\(\)/, f); }
+  // Pe calculator, cu serverul local viu, ascultă Whisper cu limba fixată, nu recunoașterea din Edge.
+  assert.match(web('app.mjs'), /const sttLocal = \(\) => !!vl && stareJ\?\.local\?\.stt === true && \(PC \|\| faraNet\(\)\);/);
+  assert.match(readFileSync(join(import.meta.dirname, '..', '..', 'local', 'stt.py'), 'utf8'), /limba = \(self\.headers\.get\("X-Limba"\) or "ro"\)/, 'serverul citește limba, implicit româna');
 });
 
 let picate = 0;

@@ -19,6 +19,8 @@ export const IMPLICITE = {
   // Lucrul pe ecranul calculatorului (pc-control.mjs): pornit sau nu, cât de liber, tasta care îl oprește pe loc și semnele de pe ecran.
   pc: { pornit: true, nivel: 'intreaba', tasta: 'Ctrl+Alt+Esc', overlay: true },
   memorie: { rezumate: true, importAuto: true },
+  // Localitatea pentru vreme, când nu spune alta (doar orașul, fără coordonate). Se învață o dată din prima cerere de vreme cu un oraș.
+  locatie: { oras: '' },
   // Copiile din „Primite” (fișierele trase în chat) mai vechi de atâtea zile pleacă în Coșul de reciclare. 0 = niciodată.
   primite: { zile: 0 },
   notificari: { retea: true, raport: true, plafon: true, sistem: false, acorduri: true },
@@ -30,7 +32,7 @@ export const IMPLICITE = {
 export const TASTE_PC = ['Ctrl+Alt+Esc', 'Ctrl+Alt+Pause', 'Ctrl+Alt+F12', 'Ctrl+Shift+F12', 'Ctrl+Alt+Q', ''];
 const ALEGERI = { limba: ['ro', 'en'], tema: ['intunecat', 'luminos', 'sistem'], text: ['mic', 'normal', 'mare'], mod: ['automat', 'internet', 'local'], plata: ['automat', 'api', 'abonament'] };
 // De pe telefon nu se pot schimba adresele și comenzile de pe calculator și nici ce ține de memoria de pe el.
-const DE_PE_TELEFON = new Set(['limba', 'tema', 'text', 'voce', 'mod', 'plata', 'avertizare80', 'aplicatiiBlocate', 'notificari', 'local.pentruMici', ...DE_PE_TELEFON_MICI, ...DE_PE_TELEFON_IDEI]);
+const DE_PE_TELEFON = new Set(['limba', 'tema', 'text', 'voce', 'mod', 'plata', 'avertizare80', 'aplicatiiBlocate', 'notificari', 'local.pentruMici', 'locatie', ...DE_PE_TELEFON_MICI, ...DE_PE_TELEFON_IDEI]);
 
 export const ZILE_PRIMITE = [0, 7, 30, 90, 365];
 const eObiect = (x) => x && typeof x === 'object' && !Array.isArray(x);
@@ -111,6 +113,9 @@ export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {})
       n.primite.zile = v.zile;
     } else if (verificaLegal(k, v, n)) { /* confidențialitatea */
     } else if (verificaIdei(k, v, n)) { /* reglajele TARS și însoțitorul */
+    } else if (k === 'locatie') {
+      if (!eObiect(v)) throw new Error('Localitatea nu e bună.');
+      if (v.oras !== undefined) n.locatie.oras = String(v.oras).replace(/[^\p{L}\p{N} .'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60);
     } else if (k === 'memorie' || k === 'notificari') {
       if (!eObiect(v)) throw new Error('Setarea nu e bună.');
       for (const [c, x] of Object.entries(v)) { if (!(c in IMPLICITE[k])) throw new Error('Setare necunoscută.'); n[k][c] = bool(x, c); }

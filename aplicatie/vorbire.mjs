@@ -10,7 +10,7 @@ import { setari } from './setari.mjs';
 const simplu = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const cuvinte = (t) => String(t).match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? [];
 const COMUNE = new Set('si sau este sunt pentru care din cu la in pe nu da ca mai am ai are a fost fi sa se de un o cel cea ce cum cand unde acum aici the and is are for with from this that you your have not but what when where how can will be do yes no it of to on at by an eu tu el ea noi voi imi iti ma te il le va vor as ar fie tot foarte bine doar deja apoi dupa pana fara inca'.split(' '));
-const FEREASTRA = 120_000, TACERE = { scurt: 1400, lung: 2200, local: 1300, scurtSens: 700 };
+const FEREASTRA = 120_000, TACERE = { scurt: 1200, lung: 2000, local: 1100, scurtSens: 600 }; // 2.0.6: mai scurte (erau 1400/2200/1300/700); „m-a tăiat” le lungește tot singur
 const intre = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /* ---------- Contextul unei corecturi ----------
@@ -163,7 +163,7 @@ export function creeazaVorbire({ fisier, personale = () => [], pornit = () => tr
   }
 
   /** Cât se așteaptă după tăcere, în ms: `scurt` după o bucată încheiată, `lung` cât încă se aude ceva, `local` pentru înregistrarea locală,
-   * `scurtSens` după o frază care pare încheiată (router.mjs, frazaIncheiata): 700 ms, plus 150 ms pentru fiecare „m-a tăiat” din ultimele 20, între 500 și 1.400. */
+   * `scurtSens` după o frază care pare încheiată (router.mjs, frazaIncheiata): 600 ms, plus 150 ms pentru fiecare „m-a tăiat” din ultimele 20, între 500 și 1.400. */
   function tacere() {
     const s = citeste(), taiateAcum = (s.taiate ?? []).reduce((x, y) => x + y, 0), scurtSens = intre(Math.round((TACERE.scurtSens + taiateAcum * 150) / 50) * 50, 500, 1400);
     if (!pornit() || s.pauze.length < 15) return { ...TACERE, ...(pornit() ? { scurtSens } : {}), invatat: false };

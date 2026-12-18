@@ -1,6 +1,6 @@
 // Paleta de comenzi: un câmp mic, deasupra celorlalte ferestre, deschis cu o tastă de oriunde din Windows (pictograma Jarvis ține tasta și fereastra).
 // Scrii sau ții apăsat și vorbești; cererea pleacă în aceeași conversație ca din fereastra mare, iar răspunsul pe scurt și cardurile de acord apar aici. Esc închide.
-import { dinServer, limba, t } from './i18n.mjs';
+import { dinServer, limbaAscultare, t } from './i18n.mjs';
 import { aplicaAspect, cere, local, traieste } from './legatura-mica.mjs';
 import { aplica, dinSesiune, incepe, stareNoua, vedere } from './paleta-nucleu.mjs';
 
@@ -46,7 +46,7 @@ const Rec = window.SpeechRecognition ?? window.webkitSpeechRecognition;
 let rec = null, strans = '', renuntat = false;
 function porneste() {
   if (ascult) return; if (!Rec) return spune(t('i.pal.mic.lipsa'));
-  const r = rec = new Rec(); r.lang = limba() === 'en' ? 'en-US' : 'ro-RO'; r.continuous = true; r.interimResults = true; strans = ''; renuntat = false; ascult = true; nota = '';
+  const r = rec = new Rec(); r.lang = limbaAscultare(); r.continuous = true; r.interimResults = true; strans = ''; renuntat = false; ascult = true; nota = '';
   $('#mic').setAttribute('aria-pressed', 'true'); deseneaza();
   r.onresult = (e) => { let fix = '', curs = ''; for (let i = e.resultIndex; i < e.results.length; i++) (e.results[i].isFinal ? (fix += e.results[i][0].transcript) : (curs += e.results[i][0].transcript)); if (fix) strans += fix.trim() + ' '; camp.value = (strans + curs).trim(); potriveste(); };
   r.onerror = (e) => { renuntat = true; nota = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? t('i.pal.mic.blocat') : e.error === 'network' ? t('i.pal.mic.retea') : e.error === 'no-speech' ? t('i.pal.nimic') : ''; };

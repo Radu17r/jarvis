@@ -1,6 +1,6 @@
 // Studio, în foaia din dreapta: randările și exporturile, previzualizarea cu „Aprob” și observații pe timecod, spațiul pe discuri și modul filmare.
 // Aceeași pagină pe calculator și pe telefon; datele le face calculatorul (media-server.mjs). app.mjs cheamă porneste() o dată, eveniment(e) pentru ce vine de la calculator și laLimba().
-import { limba, loc, t, tn } from './i18n.mjs';
+import { limbaAscultare, loc, t, tn } from './i18n.mjs';
 import './texte-media.mjs';
 
 let o = { pePC: true, leg: () => null, local: null }, S = null, fila = 'randari', vazut = null, ceasReincarcare = null;
@@ -143,7 +143,7 @@ function deschidePlayer(p0) {
   const Rec = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
   const dicteaza = Rec ? buton(t('md.pl.dicteaza'), () => {
     if (rec) return rec.stop();
-    prinde(); const baza = text.value.trim() ? text.value.trim() + ' ' : ''; rec = new Rec(); rec.lang = limba() === 'en' ? 'en-US' : 'ro-RO'; rec.interimResults = true; rec.continuous = true;
+    prinde(); const baza = text.value.trim() ? text.value.trim() + ' ' : ''; rec = new Rec(); rec.lang = limbaAscultare(); rec.interimResults = true; rec.continuous = true;
     rec.onresult = (e) => { text.value = baza + [...e.results].map((r) => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); };
     rec.onerror = (e) => { if (e.error !== 'aborted' && e.error !== 'no-speech') spune(t('md.pl.dictare.e'), true); };
     rec.onend = () => { rec = null; dicteaza.textContent = t('md.pl.dicteaza'); dicteaza.setAttribute('aria-pressed', 'false'); if (!text.value.trim()) lasa(); };

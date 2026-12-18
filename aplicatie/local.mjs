@@ -1,5 +1,6 @@
 // Piesele care merg fără internet, pe acest calculator: modelul local (prin Ollama) și serverele de voce.
 // Nimic de aici nu e obligatoriu: unde lipsesc, modul local apare „indisponibil”, cu motivul într-o propoziție.
+import { corecteazaNumele } from './web/router.mjs';
 import { spawn } from 'node:child_process';
 import { ps } from './config.mjs';
 import { setari } from './setari.mjs';
@@ -66,12 +67,15 @@ export async function discuta({ model, sistem, cerere, unelte = [], ruleazaUneal
 /* ---------- Vocea locală ---------- */
 const MAX_AUDIO = 12 * 1048576;
 /** Sunet (wav, webm, ogg, mp3) → text, cu serverul local de recunoaștere. */
-export async function recunoaste(sunet, tip = 'application/octet-stream', { hotwords = [] } = {}) {
+/** Limba trimisă serverului local de recunoaștere (antetul X-Limba din local/stt.py): cea aleasă de om, altfel româna. Niciodată „auto”, care scria în engleză. */
+export const limbaStt = (l = setari().limba) => (l === 'en' ? 'en' : 'ro');
+export async function recunoaste(sunet, tip = 'application/octet-stream', { hotwords = [], limba = limbaStt() } = {}) {
   const u = setari().local.stt; if (!u) throw new Error('Recunoașterea locală a vocii nu e configurată.');
   if (!sunet?.length || sunet.length > MAX_AUDIO) throw new Error('Înregistrarea e goală sau prea lungă.');
-  const r = await ia(u + '/stt', { method: 'POST', headers: { 'content-type': tip, ...(hotwords.length ? { 'x-hotwords': encodeURIComponent(hotwords.join(', ')).slice(0, 1200) } : {}) }, body: sunet }, 60_000).catch(() => { throw new Error('Serverul local de recunoaștere a vocii nu răspunde.'); });
+  hotwords = [...new Set(['Jarvis', ...hotwords])]; // numele lui întâi: Whisper îl primește ca indiciu și nu mai scrie „Charles”
+  const r = await ia(u + '/stt', { method: 'POST', headers: { 'content-type': tip, 'x-limba': limbaStt(limba), ...(hotwords.length ? { 'x-hotwords': encodeURIComponent(hotwords.join(', ')).slice(0, 1200) } : {}) }, body: sunet }, 60_000).catch(() => { throw new Error('Serverul local de recunoaștere a vocii nu răspunde.'); });
   if (!r.ok) throw new Error('Serverul local de recunoaștere a vocii a dat o eroare.');
-  const j = await r.json(); return { text: String(j.text ?? '').trim(), ms: j.ms ?? null };
+  const j = await r.json(); return { text: corecteazaNumele(String(j.text ?? '').trim()), ms: j.ms ?? null };
 }
 /** Text → wav, cu serverul local de voce. */
 export async function rosteste(text) {

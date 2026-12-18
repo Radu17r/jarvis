@@ -32,13 +32,30 @@ export function calcul(text) {
   return `${e.replace(/\s+/g, ' ')} fac ${numar(v)}.`;
 }
 
+/* ---------- Lucrurile de azi, din briefingul lui Jarvis ---------- */
+// „Ce am de făcut azi?”, „care sunt cele 16 lucruri?”, „lista de azi”: lista e chiar în briefingul de dimineață, deci răspunsul vine de acolo, fără model.
+// Ce cere o acțiune („trimite-mi lista pe mail”, „adaugă…”) rămâne la model.
+const ACTIUNE = /\b(trimite|trimit|scrie|pune|adauga|sterge|muta|bifeaza|programeaza|mail|email|e-mail|sms|printeaza|salveaza|copiaza|noteaza)\b/;
+const DE_AZI = [/\b(cele )?\d+ (de )?(lucruri|chestii|taskuri|sarcini|treburi)\b/, /\bce (mai )?am de facut\b/, /\b(lista|lucrurile|taskurile|sarcinile|treburile|chestiile) (de azi|de astazi|pe azi|pentru azi|de facut)\b/,
+  /\bce (ma|te) (mai )?asteapta\b/, /\b(lucruri|taskuri|treburi) (am )?(de facut )?azi\b/];
+export const intrebareDeAzi = (text) => { const t = fara(text); return !!t && t.split(' ').length <= 20 && !ACTIUNE.test(t) && DE_AZI.some((r) => r.test(t)); };
+/** Răspunsul din briefingul de azi (`b` = { cate, linii } din brief.mjs lucrurileDeAzi), sau null. */
+export function raspunsDeAzi(text, b) {
+  if (!b?.linii?.length || !intrebareDeAzi(text)) return null;
+  const n = b.cate, cap = n === 1 ? 'Azi te așteaptă un lucru, din briefingul de dimineață:' : `Azi te așteaptă ${n} lucruri, din briefingul de dimineață:`;
+  const rest = n > b.linii.length ? `\nÎncă ${n - b.linii.length} nu au încăput în briefing; le vezi în Proiecte.` : '';
+  return [cap, ...b.linii.map((l, i) => `${i + 1}. ${l.length > 170 ? l.slice(0, 168).replace(/\s+\S*$/, '') + '…' : l}`)].join('\n') + rest;
+}
+
 /* ---------- Despre Jarvis ---------- */
 const PORTOFEL = { api: 'din creditul API', abonament: 'din abonament', gratuit: 'fără cost', chatgpt: 'din abonamentul ChatGPT', openai: 'din cheia OpenAI' };
 /**
  * Răspunsul fără model, dacă cererea e întreagă una dintre întrebările de mai jos; altfel null.
- * `o`: { versiune, stare (din creier.stare), online, ultimele: (n) => intrările din istoric, vreme: (text) => răspunsul din prognoza ținută minte sau null }.
+ * `o`: { versiune, stare (din creier.stare), online, ultimele: (n) => intrările din istoric, vreme: (text) => răspunsul din prognoza ținută minte sau null,
+ *   azi: () => lucrurile de azi din briefing ({ cate, linii }) sau null }.
  */
-export function raspunsLocal(text, { versiune = '?', stare = {}, online = true, ultimele = () => [], vreme = () => null } = {}) {
+export function raspunsLocal(text, { versiune = '?', stare = {}, online = true, ultimele = () => [], vreme = () => null, azi = () => null } = {}) {
+  if (intrebareDeAzi(text)) { const r = raspunsDeAzi(text, azi()); if (r) return r; }
   const t = fara(text); if (!t || t.split(' ').length > 12) return null;
   const c = calcul(text); if (c) return c;
   if (/^(ce versiune (esti|ai|rulezi|e asta|are aplicatia)|ce versiune de jarvis (ai|rulezi|esti|e)|care e versiunea( ta)?)$/.test(t)) return `Rulez versiunea ${versiune} a aplicației Jarvis.`;

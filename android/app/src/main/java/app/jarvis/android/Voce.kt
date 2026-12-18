@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -97,10 +98,19 @@ class Voce(private val act: Activity, private val eveniment: (JSONObject) -> Uni
             override fun onEndOfSpeech() {}
             override fun onEvent(t: Int, p: Bundle?) {}
         })
-        r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        val cerere = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, limba).putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, limba)
-            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, partial).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1))
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, partial).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            // Tăcerea după care telefonul încheie singur (unele servicii de voce o ignoră; pagina oprește oricum mai devreme, după sens: router.mjs).
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 500L)
+        if (Build.VERSION.SDK_INT >= 33) {
+            // Numele „Jarvis” înaintea altor cuvinte asemănătoare („Charles”) și textul cu punctuație și majuscule, unde serviciul de voce le are.
+            cerere.putExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, arrayListOf("Jarvis", "Hei Jarvis", "Jarvis, ce vreme e"))
+            cerere.putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_LATENCY)
+        }
+        r.startListening(cerere)
     }
 
     /** Răspunsul la cererea de permisiune pentru microfon. */

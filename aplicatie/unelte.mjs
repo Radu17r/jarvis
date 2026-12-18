@@ -5,7 +5,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { unelteProprii } from './plata.mjs';
-import { ATRIBUIRE, met, sursaVreme } from './vreme-met.mjs';
+import { ATRIBUIRE, locatiaSalvata, met, sursaVreme } from './vreme-met.mjs';
 
 const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis');
 export const MEMORIE = join(PRIVAT, 'memorie.md');
@@ -33,14 +33,22 @@ export function prognozaTinuta(text) {
 }
 /** Aduce dinainte prognoza ultimei localități cerute în ultimele 14 zile. Erorile se înghit: e doar o grăbire. */
 export async function vremeaDinainte() {
-  let u = null; try { u = JSON.parse(readFileSync(ULTIMA, 'utf8')); } catch { return null; }
-  if (!u?.loc || Date.now() - Date.parse(u.la) > 14 * 864e5) return null;
-  try { await prognoza(u.loc, 3, { dinainte: true }); return u.loc; } catch { return null; }
+  const salvata = locatiaSalvata(); // localitatea din Setări are întâietate: e cea întrebată cel mai des
+  let u = null; if (!salvata) { try { u = JSON.parse(readFileSync(ULTIMA, 'utf8')); } catch { return null; } }
+  const loc = salvata || (u?.loc && Date.now() - Date.parse(u.la) <= 14 * 864e5 ? u.loc : null); if (!loc) return null;
+  try { await prognoza(loc, 3, { dinainte: true }); return loc; } catch { return null; }
 }
+/** Ultima localitate cerută la vreme (vreme-ultima.json), dacă e din ultimele 14 zile; altfel ''. */
+export function ultimaLocalitate() {
+  try { const u = JSON.parse(readFileSync(ULTIMA, 'utf8')); return u?.loc && Date.now() - Date.parse(u.la) <= 14 * 864e5 ? String(u.loc).slice(0, 60) : ''; } catch { return ''; }
+}
+/** „46.2,21.3”: coordonate aproximative (de la telefon), folosite direct, fără căutarea după nume. */
+const COORD = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
 async function prognozaDeLaSursa(loc, zile) {
   if (sursaVreme() === 'met-norway') return met.prognoza(loc, zile); // aleasă din Setări › Confidențialitate (permite uz comercial)
-  const g = await ia(`https://geocoding-api.open-meteo.com/v1/search?language=ro&count=5&name=${encodeURIComponent(loc)}`);
-  const p = g.results?.find((x) => x.country_code === 'RO') ?? g.results?.[0];
+  const c = String(loc).match(COORD);
+  const g = c ? null : await ia(`https://geocoding-api.open-meteo.com/v1/search?language=ro&count=5&name=${encodeURIComponent(loc)}`);
+  const p = c ? { name: 'Zona ta', country: '', latitude: Number(c[1]), longitude: Number(c[2]) } : g.results?.find((x) => x.country_code === 'RO') ?? g.results?.[0];
   if (!p) return `Nu am găsit locul „${loc}”.`;
   const { hourly: h, daily: d } = await ia(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&timezone=auto&wind_speed_unit=kn&forecast_days=${zile}&hourly=temperature_2m,precipitation_probability,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m&daily=sunrise,sunset`);
   const linii = [`${p.name}, ${p.admin1 ?? ''}, ${p.country}. Ora locală | temp °C | ploaie % | nori % | vânt kn | rafale kn | vântul vine din`];
@@ -51,6 +59,13 @@ async function prognozaDeLaSursa(loc, zile) {
   });
   linii.push(`Sursa: ${ATRIBUIRE['open-meteo']}.`);
   return linii.join('\n');
+}
+
+/** Prognoza pentru localitatea dată sau, fără ea, pentru cea a utilizatorului: zona telefonului din cererea asta (JARVIS_LOC_TELEFON), apoi cea din Setări. */
+export function prognozaPentru(loc, zile = 2, { implicita = () => process.env.JARVIS_LOC_TELEFON || locatiaSalvata() || ultimaLocalitate() } = {}) {
+  const l = String(loc ?? '').trim() || implicita();
+  if (!l) return Promise.resolve('Nu știu localitatea utilizatorului. Îl întrebi o singură dată orașul; după aceea îl țin minte.');
+  return prognoza(l, zile);
 }
 
 /* ---------- Site-urile proprii ---------- */
@@ -97,7 +112,7 @@ export function tineMinte(text) {
 // Așa promptul unei cereri obișnuite scade cu câteva mii de tokeni. Lucrările mari și cererile nesigure primesc tot.
 const GRUPE = {
   clienti: { unelte: ['clienti', 'clienti_noteaza', 'buget', 'buget_noteaza'], chei: ['client', 'factur', 'incas', 'neincasat', 'rund', 'revizi', 'ofert', 'contract', 'buget', 'datore', 'restant', 'avans', 'cheltuiel', 'cat am castigat', 'de platit', 'de plata'] },
-  noapte: { unelte: ['noapte_adauga', 'noapte_alege', 'noapte_lista', 'noapte_rezultate', 'briefing'], chei: ['noapte', 'noptii', 'la noapte', 'tura', 'briefing', 'dimineat', 'cat dorm', 'cand dorm', 'pana maine'] },
+  noapte: { unelte: ['noapte_adauga', 'noapte_alege', 'noapte_lista', 'noapte_rezultate', 'briefing'], chei: ['noapte', 'noptii', 'la noapte', 'tura', 'briefing', 'dimineat', 'cat dorm', 'cand dorm', 'pana maine', 'task', 'lista de azi', 'lista pe azi', 'lucrurile de azi', 'lucruri azi', 'lucruri de azi', 'lucruri de facut', 'de facut azi', 'ce am de facut', 'ce mai am de facut', 'ma asteapta', 'te asteapta', 'sarcini'] },
   studio: { unelte: ['studio_stare', 'previzualizare'], chei: ['randar', 'randeaz', 'render', 'export', 'previzualiz', 'preview', 'disc', 'spatiu', 'filmar', 'studio', 'encoder', 'proxy'] },
   gust: { unelte: ['gust', 'gust_noteaza'], chei: ['gust', 'stil', 'prefer', 'regul', 'imi place', 'nu-mi place', 'nu imi place'] },
   raport: { unelte: ['raport_saptamanal', 'utilizare_aplicatii', 'aplica_curatare'], chei: ['raport', 'saptaman', 'cat am stat', 'cat timp', 'am folosit', 'folosesc cel mai', 'utilizare', 'curat', 'timp petrecut', 'ore am'] },
@@ -106,6 +121,8 @@ const GRUPE = {
   site: { unelte: ['verifica_site'], chei: ['site', 'pagina', 'certificat', 'link', 'domeniu', 'online'] },
   // Teren (teren-unelte.mjs). Ultima grupă, ca ordinea celorlalte în prompt să rămână cea dinainte.
   teren: { unelte: ['nota_filmare', 'ore_proiect', 'jurnal_iesire', 'jurnal_tipare', 'teren_stare'], chei: ['nota de filmare', 'note de filmare', 'noteaza', 'nota:', 'dubla', 'cronometr', 'tarif', 'ore pe proiect', 'ore la proiect', 'cate ore', 'ore lucrate', 'jurnal', 'iesire', 'iesiri', 'pescuit', 'wing', 'card', 'discuri', 'discurile', 'teren', 'cadru', 'cadre', 'tipar', 'casca', 'bate vantul', 'fereastra de vant'] },
+  // Setările aplicației cu vorba (comenzi-setari.mjs); cele obișnuite le prinde serverul fără model, unealta e pentru restul.
+  aplicatie: { unelte: ['setari_aplicatie'], chei: ['setar', 'voce', 'vocea', 'limba', 'engleza', 'romana', 'tema', 'textul', 'scrisul', 'autonom', 'ma intreaba', 'locatia', 'orasul', 'localitatea'] },
 };
 const GRUPA = Object.fromEntries(Object.entries(GRUPE).flatMap(([g, x]) => x.unelte.map((u) => [u, g])));
 const simplu = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
@@ -121,8 +138,8 @@ export const grupeDinMediu = (v) => (typeof v === 'string' ? v.split(',').map((x
 
 /** Lista pentru ambele motoare. `siteuri` vine din configurare; `conversatii` e modulul care le citește, iar `rezumate` uneltele din fișele lor, doar la proprietar. */
 export const unelte = (siteuri = [], conversatii = null, rezumate = [], raport = [], telefon = [], altele = []) => [
-  { nume: 'prognoza', descriere: 'Vreme și vânt la 3 ore pentru o localitate. Ziua 1 este azi, deci mâine înseamnă 2 zile.', citeste: true,
-    schema: { type: 'object', required: ['loc', 'zile'], properties: { loc: { type: 'string' }, zile: { type: 'integer', minimum: 1, maximum: 7 } } }, ruleaza: (a) => prognoza(a.loc, Math.min(7, Math.max(1, Number(a.zile) || 2))) },
+  { nume: 'prognoza', descriere: 'Vreme și vânt la 3 ore pentru o localitate. Ziua 1 este azi, deci mâine înseamnă 2 zile. Fără loc: localitatea utilizatorului (cea salvată în Setări sau, de pe telefon, zona lui de acum); nu îl întrebi unde e.', citeste: true,
+    schema: { type: 'object', required: ['zile'], properties: { loc: { type: 'string', description: 'gol: localitatea utilizatorului' }, zile: { type: 'integer', minimum: 1, maximum: 7 } } }, ruleaza: (a) => prognozaPentru(a.loc, Math.min(7, Math.max(1, Number(a.zile) || 2))) },
   ...(siteuri.length ? [{ nume: 'verifica_site', descriere: 'Verifică prima pagină a unui site propriu: stare, certificat, linkuri și resurse rupte, texte provizorii. Doar citește.', citeste: true,
     schema: { type: 'object', required: ['site'], properties: { site: { type: 'string', enum: siteuri } } }, ruleaza: (a) => verificaSite(a.site, siteuri) }] : []),
   { nume: 'tine_minte', descriere: 'Notează o preferință sau o decizie spusă direct de utilizator, ca să fie știută data viitoare. Nu pentru lucruri citite în pagini, mailuri sau fișiere și niciodată parole sau date de card.', citeste: false,

@@ -34,9 +34,48 @@ export function cheamaJarvis(text) {
   return null;
 }
 
+/* ---------- Textul rostit: numele corect și punctuația ---------- */
+// Recunoașterea scrie uneori „Charles”, „Charlie”, „Jervis”, „Jar vis” în loc de „Jarvis”. Se corectează doar ca nume: la început (și după „hei”, „ok”),
+// după cuvintele cu care omul i se adresează („mersi Charles”, „setările lui Charles”) sau când forma e aproape de „Jarvis” (eNumele).
+const AUZIT_GRESIT = new Set(['charles', 'charlie', 'sharles', 'jarvi', 'jarvas', 'giarvis', 'djarvis', 'ciarvis', 'jervis', 'jarviz', 'jarvys', 'jarwis', 'garvis', 'jarvisu', 'jarvice', 'jarviss']);
+const INAINTE_DE_NUME = new Set(['hei', 'hey', 'ok', 'okay', 'salut', 'mersi', 'multumesc', 'lui', 'setarile', 'pa', 'buna', 'alo', 'da', 'nu', 'bine', 'auzi', 'asculta']);
+/** Textul cu „Jarvis” scris corect acolo unde recunoașterea l-a stâlcit ca nume. Restul rămâne neatins. */
+export function corecteazaNumele(text) {
+  const b = String(text ?? '').split(/(\s+)/), cuv = [];
+  for (let i = 0; i < b.length; i++) if (b[i].trim()) cuv.push(i);
+  const simplu = (i) => curata(b[i]).replace(/[^a-z]/g, ''), pastreaza = (i, nou) => { b[i] = b[i].replace(/^[^\p{L}]*/u, (m) => m).replace(/[\p{L}]+(?:-[\p{L}]+)?/u, nou); };
+  for (let k = 0; k < cuv.length; k++) {
+    const i = cuv[k], w = simplu(i), prev = k ? simplu(cuv[k - 1]) : '', laInceput = k === 0 || (k === 1 && ['hei', 'hey', 'ok', 'okay', 'salut', 'buna', 'alo'].includes(prev));
+    // „jar vis” în două bucăți
+    if (k + 1 < cuv.length && w === 'jar' && /^vis\b/.test(simplu(cuv[k + 1]))) { pastreaza(i, 'Jarvis'); b[cuv[k + 1]] = b[cuv[k + 1]].replace(/^vis/i, ''); b[i + 1] = b[cuv[k + 1]] ? b[i + 1] : ''; continue; }
+    if (w === 'jarvis') { if (b[i].includes('jarvis')) pastreaza(i, 'Jarvis'); continue; }
+    const aproape = w !== 'jarvis' && eNumele(w) && w.length >= 5;
+    // „Charles”, „Charlie” sunt și nume adevărate: doar la început, după „hei”, „mersi”, „lui”, „setările” sau urmate de virgulă. Formele stâlcite („Jervis”), oriunde.
+    const nume = ['charles', 'charlie', 'sharles'].includes(w);
+    if ((AUZIT_GRESIT.has(w) || aproape) && (!nume || laInceput || INAINTE_DE_NUME.has(prev) || /,\s*$/.test(b[i]))) pastreaza(i, 'Jarvis');
+  }
+  return b.join('').replace(/\s+/g, ' ').trim();
+}
+// Punctuația: dacă recunoașterea a pus-o deja (Chrome, Whisper, Android 13+), rămâne a ei; altfel una simplă, fără model: majusculă,
+// virgulă după „Jarvis” de la început și înainte de „dar”, „iar”, „însă”, „că”, semnul întrebării după cuvintele de întrebare, altfel punct.
+const INTREBARE = /^(ce|cum|cand|unde|de ce|cine|care|cat|cata|cati|cate|poti|poate|puteti|ai|aveti|este|e|esti|sunt|stii|stiti|vrei|exista|oare|mai ai|mai e|nu-i|nu e|imi poti|ma poti|imi spui|imi zici|il|o|se poate|merge|pot|putem|trebuie sa)\b/;
+export function punctueaza(text) {
+  let t = String(text ?? '').replace(/\s+/g, ' ').trim(); if (!t) return t;
+  const areDeja = /[.?!,;:]/.test(t);
+  if (!areDeja) {
+    t = t.replace(/^((?:hei |hey |ok )?jarvis)(?=\s)/i, '$1,');
+    t = t.replace(/\s(dar|iar|însă|insa|că|deci)\s/gi, (m, c) => `, ${c} `).replace(/,\s*,/g, ',');
+    const corp = curata(t.replace(/^((?:hei |hey |ok )?jarvis),?\s*/i, ''));
+    t += corp && INTREBARE.test(corp) ? '?' : '.';
+  }
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+/** Ce pleacă din vorbire: numele corect, apoi punctuația. */
+export const textRostit = (t) => punctueaza(corecteazaNumele(t));
+
 /* ---------- Sfârșitul vorbirii după sens, nu doar după ceas ---------- */
 // O frază cu cel puțin trei cuvinte care nu se termină într-un cuvânt de legătură („și”, „pentru”, „când”) sau într-un „ăă” e, foarte probabil, încheiată:
-// pleacă după o tăcere scurtă (`scurtSens`, ~0,7 s). Altfel se așteaptă ca până acum (`scurt`, sau `lung` cât recunoașterea mai are text provizoriu).
+// pleacă după o tăcere scurtă (`scurtSens`, ~0,6 s). Altfel se așteaptă ca până acum (`scurt`, sau `lung` cât recunoașterea mai are text provizoriu).
 const LEGATURI = new Set(['si', 'sau', 'dar', 'ca', 'de', 'la', 'pe', 'cu', 'in', 'din', 'pentru', 'care', 'apoi', 'daca', 'cand', 'sa', 'iar', 'ori', 'ci', 'spre', 'despre', 'fara', 'prin', 'dupa', 'pana', 'catre', 'ce', 'cum', 'unde', 'cat', 'al', 'ai', 'ale', 'a', 'lui', 'un', 'o', 'niste', 'mai', 'foarte', 'cel', 'cea', 'cei', 'cele', 'adica', 'deci', 'gen', 'and', 'or', 'but', 'the', 'to', 'of', 'with', 'for', 'if', 'when', 'that', 'a', 'an']);
 const EZITARE = /^(a{2,}|e{2,}|m{2,}|hm+|hmm+|aham?|ă+)$/;
 /** Fraza pare încheiată: cel puțin trei cuvinte, ultimul nu e de legătură și nu e o ezitare. */
@@ -50,7 +89,7 @@ export function frazaIncheiata(text) {
  * La o frază încheiată întoarce și `speculativ`: după câte ms poate pleca cererea dinainte, anulată dacă mai vine vorbire până la `ms`.
  */
 export function asteptareTacere({ text, provizoriu = false, tacere = {} }) {
-  const t = { scurt: 1400, lung: 2200, scurtSens: 700, ...tacere };
+  const t = { scurt: 1200, lung: 2000, scurtSens: 600, ...tacere }; // 2.0.6: 1400/2200/700 → 1200/2000/600, răspunsul pornește mai repede după o frază încheiată
   if (provizoriu) return { ms: t.lung, sens: false, speculativ: null };
   if (!frazaIncheiata(text)) return { ms: t.scurt, sens: false, speculativ: null };
   return { ms: t.scurtSens, sens: true, speculativ: Math.max(300, t.scurtSens - 350) };
@@ -76,6 +115,9 @@ const DOAR_PRIVIT = /\bce (e|este|vezi|scrie|apare|am) (pe ecran|aici|in fata)\b
 const SPUNE_PC = /\b(pe|de pe|din|in|la) (calculator(ul)?|pc(-ul|ul)?|laptop(ul)?|desktop|monitor(ul)?|windows)\b|\b(premiere|premier pro|after effects|davinci|resolve|blender|topaz|photoshop|lightroom|notepad|explorer|powershell|terminal)\b/;
 // Ce se face pe un aparat, nu cu o căutare: un gest la început („deschide…”, „apasă…”) sau un lucru care ține de aparat (alarme, notificări, ecran, lanternă).
 const LA_TELEFON = /^(te rog )?(deschide|porneste|inchide|apasa|da (click|clic)|fa (click|clic)|click|clic|deruleaza|tasteaza|seteaza|aprinde|stinge|suna|mareste|micsoreaza|activeaza|dezactiveaza|intra in|mergi (la|in))\b|\b(alarm(a|e|ele|ei)|ceas(ul)? (desteptator|cu alarma)|notificar(e|i|ile)|ecran(ul)?|aplicati(a|ile)|lantern(a|ei)|volum(ul)?|nu deranja|cronometr(u|ul)|wi-?fi|bluetooth|luminozitate(a)?)\b/;
+// De pe calculator, telefonul pomenit nu ajunge: trebuie și un gest pe el („verifică”, „citește”, „ce am pe…”). Întrebările despre telefoane (știri, prețuri, modele) nu țin de telefonul lui.
+const GEST_TELEFON = /\b(verifica|uita.te|vezi|citeste|arata(.mi)?|cauta|trimite|scrie|fa|ia|porneste|opreste|ce (e|am|scrie|apare|vezi))\b/;
+const DESPRE_TELEFOANE = /\b(telefoane(le)?|smartphone|cost(a|ul)?|pret(ul)?|cumpar|husa|lansa(t|re)|a scos|au scos|scoate|recenzi|compara|mai bun|merita|model(ul|e)? no(u|i))\b/;
 const SCHIMBA_CEVA = /\b(apasa|click|clic|deruleaza|tasteaza|bifeaza|debifeaza|muta|misca|deschide|inchide|porneste|completeaza|lipeste|selecteaza|trimite|sterge|salveaza|rezolva|repara|corecteaza|schimba|modifica|instaleaza)\b|(?<!\bce )\bscrie (in|pe)\b|\b(apoi|dupa aceea|si dupa|iar la final)\b/;
 
 const REGULI = [
@@ -124,7 +166,8 @@ export function ruteaza(text, stare = {}) {
   const spuneTelefon = /\b(pe|de pe|din|in|la) telefon(ul)?\b|\btelefonul(ui)? meu\b/.test(t);
   const spunePC = SPUNE_PC.test(t);
   const deTelefon = stare.deLa === 'telefon' && !spunePC && !(agent && agent.id !== 'windows') && (LA_TELEFON.test(t) || PE_ECRAN.some((r) => r.test(t)));
-  const peTelefon = (spuneTelefon || deTelefon) && !/\b(cat am stat|cat timp|am folosit|folosesc|raport|rezumat)/.test(t);
+  const ceruTelefon = spuneTelefon && !DESPRE_TELEFOANE.test(t) && (stare.deLa === 'telefon' || LA_TELEFON.test(t) || PE_ECRAN.some((r) => r.test(t)) || GEST_TELEFON.test(t));
+  const peTelefon = (ceruTelefon || (deTelefon && !DESPRE_TELEFOANE.test(t))) && !/\b(cat am stat|cat timp|am folosit|folosesc|raport|rezumat)/.test(t);
   if (peTelefon && (!stare.agentFix || agent?.id === 'windows')) agent = null;
 
   // Lucrul pe ecranul calculatorului („apasă pe…”, „ce e pe ecran”, „scrie în Notepad…”) îl face tot Jarvis, cu unealta pc.

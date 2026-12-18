@@ -7,12 +7,12 @@ import { randomBytes } from 'node:crypto';
 
 export const ACTIUNI = ['ecran.citeste', 'ecran.apasa', 'ecran.apasa-lung', 'ecran.scrie', 'ecran.tasta', 'ecran.asteapta', 'ecran.deruleaza', 'ecran.inapoi', 'ecran.acasa',
   'ecran.recente', 'ecran.notificari', 'ecran.setari-rapide', 'aplicatie.deschide', 'aplicatie.inchide', 'aplicatii.lista', 'notificari.citeste', 'notificare.raspunde',
-  'notificare.inchide', 'alarma.pune', 'cronometru.pune', 'alarme.arata', 'setare.deschide', 'lanterna', 'volum', 'nu-deranja', 'apel', 'sms', 'telefon.info', 'verificare.deschide'];
+  'notificare.inchide', 'alarma.pune', 'cronometru.pune', 'alarme.arata', 'setare.deschide', 'lanterna', 'volum', 'nu-deranja', 'apel', 'sms', 'telefon.info', 'verificare.deschide', 'locatie.aproximativa'];
 const PARAMETRI = { i: 'number', x: 'number', y: 'number', text: 'string', camp: 'string', directie: 'string', nume: 'string', pachet: 'string', cheie: 'string', ora: 'number', minut: 'number',
   secunde: 'number', eticheta: 'string', care: 'string', pornit: 'boolean', nivel: 'number', pas: 'number', numar: 'string', faraEcran: 'boolean' };
 const ASTEPTARE = 150_000, VIU = 10 * 60_000, INFO_MAX = 20_000;
 /** Pași care doar citesc: nu cer niciun acord pe calculator. */
-export const CITIRE = new Set(['ecran.citeste', 'ecran.asteapta', 'aplicatii.lista', 'notificari.citeste', 'telefon.info']);
+export const CITIRE = new Set(['ecran.citeste', 'ecran.asteapta', 'aplicatii.lista', 'notificari.citeste', 'telefon.info', 'locatie.aproximativa']); // locația: doar orașul, cu acordul dat pe telefon
 export const FARA_TELEFON = 'Aplicația Jarvis de pe telefon nu e conectată acum. Deschide-o pe telefon și încearcă din nou.';
 export const FARA_ACCES_TELEFON = 'Pe telefon nu am acces la ecran, deci nu pot citi și nu pot apăsa acolo. Îl pornești din Setările telefonului: Accesibilitate, Aplicații instalate, Jarvis. Apoi încearcă din nou.';
 
@@ -135,7 +135,7 @@ export function descrie(c) {
     'ecran.setari-rapide': 'deschid setările rapide', 'aplicatie.deschide': 'deschid ' + scurt(c.nume ?? c.pachet ?? 'o aplicație', 40), 'aplicatie.inchide': 'închid aplicația', 'aplicatii.lista': 'citesc lista de aplicații',
     'notificari.citeste': 'citesc notificările', 'notificare.raspunde': 'răspund la o notificare', 'notificare.inchide': 'închid o notificare', 'alarma.pune': `pun alarma la ${c.ora ?? '?'}:${String(c.minut ?? 0).padStart(2, '0')}`,
     'cronometru.pune': 'pun un cronometru', 'alarme.arata': 'arăt alarmele', 'setare.deschide': 'deschid setarea ' + scurt(c.care ?? '', 30), lanterna: c.pornit === false ? 'sting lanterna' : 'aprind lanterna', volum: 'schimb volumul',
-    'nu-deranja': c.pornit === false ? 'opresc Nu deranja' : 'pornesc Nu deranja', apel: 'sun la ' + scurt(c.numar ?? '', 20), sms: 'trimit un SMS', 'telefon.info': 'citesc starea telefonului', 'verificare.deschide': 'deschid Verificarea' })[c.actiune].trim();
+    'nu-deranja': c.pornit === false ? 'opresc Nu deranja' : 'pornesc Nu deranja', apel: 'sun la ' + scurt(c.numar ?? '', 20), sms: 'trimit un SMS', 'telefon.info': 'citesc starea telefonului', 'verificare.deschide': 'deschid Verificarea', 'locatie.aproximativa': 'aflu orașul în care ești, pentru vreme' })[c.actiune].trim();
 }
 
 /** Din `info`-ul trimis de aplicație rămâne doar ce arată graful și ce îi trebuie modelului. */

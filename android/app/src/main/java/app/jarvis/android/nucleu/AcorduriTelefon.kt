@@ -27,8 +27,8 @@ class AcorduriTelefon(private val acum: () -> Long = System::currentTimeMillis) 
         /** Crește când se schimbă textele de mai jos: acordurile vechi trebuie cerute din nou. */
         const val VERSIUNE = 1
         const val ECRAN = "ecran"; const val NOTIFICARI_CITITE = "notificari-citite"; const val UTILIZARE = "utilizare"
-        const val NOTIFICARI = "notificari"; const val MICROFON = "microfon"; const val APELURI = "apeluri"; const val SMS = "sms"; const val MEDIA = "media"
-        val FELURI = listOf(ECRAN, NOTIFICARI_CITITE, UTILIZARE, NOTIFICARI, MICROFON, APELURI, SMS, MEDIA)
+        const val NOTIFICARI = "notificari"; const val MICROFON = "microfon"; const val APELURI = "apeluri"; const val SMS = "sms"; const val MEDIA = "media"; const val LOCATIE = "locatie"
+        val FELURI = listOf(ECRAN, NOTIFICARI_CITITE, UTILIZARE, NOTIFICARI, MICROFON, APELURI, SMS, MEDIA, LOCATIE)
 
         /** Din ce s-a salvat; ce e stricat sau necunoscut se ignoră (se cere din nou). */
         fun din(json: String?, acum: () -> Long = System::currentTimeMillis): AcorduriTelefon {
@@ -69,6 +69,9 @@ class AcorduriTelefon(private val acum: () -> Long = System::currentTimeMillis) 
                 "Jarvis trimite un SMS doar după ce aprobi textul și destinatarul, de fiecare dată. Nu citește SMS-urile primite. Accesul se retrage din Setări › Aplicații › Jarvis › Permisiuni."),
             MEDIA to Dezvaluire("Jarvis vede mărimea pozelor și filmelor",
                 "Pentru verificarea spațiului, Jarvis citește doar numele, data și mărimea pozelor și filmelor mari, nu conținutul lor. Lista rămâne pe telefon și în raportul trimis criptat calculatorului tău. Accesul se retrage din Setări › Aplicații › Jarvis › Permisiuni."),
+            LOCATIE to Dezvaluire("Jarvis află orașul în care ești",
+                "Când întrebi de vreme de pe telefon, Jarvis cere telefonului locația aproximativă (cam la nivel de oraș, nu adresa) și trimite calculatorului tău, criptat, doar numele orașului. " +
+                "Nu urmărește unde mergi, nu cere locația în fundal și nu o păstrează: calculatorul o ține minte cel mult 30 de minute. $FARA Accesul se retrage din Setări › Aplicații › Jarvis › Permisiuni."),
         )
     }
 }

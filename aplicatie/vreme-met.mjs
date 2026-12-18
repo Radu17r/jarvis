@@ -19,6 +19,11 @@ export function sursaVreme(dosar = PRIVAT) {
   try { return JSON.parse(readFileSync(join(dosar, 'config.json'), 'utf8'))?.setari?.legal?.vreme === 'met-norway' ? 'met-norway' : 'open-meteo'; } catch { return 'open-meteo'; }
 }
 
+/** Localitatea salvată a utilizatorului (Setări › General), pentru vreme când nu spune unde; '' dacă nu e pusă. Doar orașul, fără coordonate. */
+export function locatiaSalvata(dosar = PRIVAT) {
+  try { return String(JSON.parse(readFileSync(join(dosar, 'config.json'), 'utf8'))?.setari?.locatie?.oras ?? '').trim(); } catch { return ''; }
+}
+
 /** @param {{cere?: Function, dosar?: string}} o `cere` e fetch-ul (altul doar la teste) */
 export function creeazaMet({ cere = globalThis.fetch, dosar = PRIVAT } = {}) {
   const ia = async (u) => { const r = await cere(u, { headers: { 'user-agent': AGENT, accept: 'application/json' }, signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error(`${new URL(u).hostname} a răspuns ${r.status}`); return r.json(); };

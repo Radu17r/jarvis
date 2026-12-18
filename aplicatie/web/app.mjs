@@ -1,7 +1,7 @@
 import { creeazaGraf } from './graf.mjs';
-import { aplicaLimba, dinServer, limba, numeAgent, puneLimba, t as T } from './i18n.mjs';
+import { aplicaLimba, dinServer, limba, limbaAscultare, numeAgent, puneLimba, t as T } from './i18n.mjs';
 import { creeazaRaport } from './raport.mjs';
-import { asteptareTacere, curata, cheamaJarvis } from './router.mjs';
+import { asteptareTacere, curata, cheamaJarvis, corecteazaNumele, textRostit } from './router.mjs';
 import { scena } from './scena.mjs';
 import { creeazaSetari } from './setari.mjs';
 import { paragrafe } from './text.mjs';
@@ -100,10 +100,16 @@ function sursa(m) {
   return [m.model === 'Fără model' ? '' : T('l.ai'), model, T('sursa.' + m.portofel), m.portofel === 'api' && m.cost > 0 ? '$' + (m.cost < 0.01 ? m.cost.toFixed(4) : m.cost.toFixed(2)) : ''].filter(Boolean).join(' · ');
 }
 function incheie(t, text, eroare, meta) {
-  t.viu?.remove(); Object.assign(t, { viu: null, curent: '', lucreaza: false, netrimisa: false }); t.el.classList.remove('lucreaza'); t.el.querySelectorAll('.acord, .alarma').forEach((x) => x.remove());
+  scrieUmplutura(t, ''); t.viu?.remove(); Object.assign(t, { viu: null, curent: '', lucreaza: false, netrimisa: false }); t.el.classList.remove('lucreaza'); t.el.querySelectorAll('.acord, .alarma').forEach((x) => x.remove());
   if (eroare) t.el.append(h('p', 'jarvis alarma', text)); else t.el.append(...paragrafe(text));
   const s = eroare ? '' : sursa(meta); if (s) t.el.append(h('p', 'sursa', s));
   idei.subRaspuns(t.el, t.id, meta, eroare); // „conținut din afară” și „Analiză” (idei.mjs)
+}
+// Umplutura scrisă: „Mă uit acum.” apare pe loc sub cerere, în orice mod (și în Scris), cât lucrează o cerere mare sau caută pe internet.
+// Pleacă la primul text al răspunsului. Cu voce se spune doar în Conversație (umple, mai jos).
+function scrieUmplutura(t, fraza) {
+  if (!fraza || t.terminata || t.curent) { t.umplutura?.remove(); t.umplutura = null; return; }
+  if (!t.umplutura) t.el.append(t.umplutura = h('p', 'jarvis viu umplutura')); t.umplutura.textContent = fraza;
 }
 function scrieViu(t) {
   if (!t.curent) { t.viu?.remove(); t.viu = null; return; }
@@ -169,7 +175,7 @@ $$('[data-liber]').forEach((b) => b.onclick = () => { const v = b.dataset.liber 
 
 let stareJ = null;
 // Ce a învățat calculatorul despre vorbirea ta: cuvintele date recunoașterii și cât se așteaptă după tăcere.
-let vorb = { hotwords: [], tacere: { scurt: 1400, lung: 2200, local: 1300, scurtSens: 700 } };
+let vorb = { hotwords: [], tacere: { scurt: 1200, lung: 2000, local: 1100, scurtSens: 600 } };
 const numeMotor = { claude: 'Claude', chatgpt: 'ChatGPT' };
 async function arataStarea() {
   let s; try { s = stareJ = await leg.stare(); } catch (e) { if (PC) anunta(e.message, true); return; }
@@ -242,10 +248,10 @@ function aplica(e) {
   let t = turele.get(e.id); const a = mele.get(e.id);
   if (e.tip === 'cerere') { if (t && e.original) { const p = t.el.querySelector('.tu'); if (p) { p.textContent = e.text; puneOriginal(p, e.original); } } t ??= turaNoua(e.id, e); t.netrimisa = false; incepe(t); puneZilele(); jos(a !== undefined); return arataOcupat(); }
   if (!t) return;
-  if (e.tip === 'decizie') { t.decizie = e; arata(e); if (a && a === tura && (e.nivel >= 2 || e.agent) && !t.curent) { clearTimeout(t.ceasUmplutura); t.ceasUmplutura = setTimeout(() => umple(t, a, [T('umpl.uit'), T('umpl.clipa'), T('umpl.ocup')][a % 3]), UMPLUTURA_MS); } }
+  if (e.tip === 'decizie') { t.decizie = e; arata(e); if ((e.nivel >= 2 || e.agent) && !t.curent) { const f = [T('umpl.uit'), T('umpl.clipa'), T('umpl.ocup')][(a ?? turele.size) % 3]; scrieUmplutura(t, f); if (a && a === tura) { clearTimeout(t.ceasUmplutura); t.ceasUmplutura = setTimeout(() => umple(t, a, f), UMPLUTURA_MS); } } }
   else if (e.tip === 'pas') activ(e.agent);
-  else if (e.tip === 'unealta') { if (a && a === tura && e.nume === 'WebSearch' && !t.curent) umple(t, a, T('umpl.caut')); $('#lucru').textContent = T('lucru.cu', e.nume.replace(/^mcp__/, '').replaceAll('__', ' · ').replaceAll('_', ' ')); if (e.agent) activ(e.agent); t.curent = ''; scrieViu(t); }
-  else if (e.tip === 'text') { clearTimeout(t.ceasUmplutura); t.curent += e.bucata; scrieViu(t); jos(); if (a && a === tura) dinMers(t, a); }
+  else if (e.tip === 'unealta') { if (e.nume === 'WebSearch' && !t.curent) { scrieUmplutura(t, T('umpl.caut')); if (a && a === tura) umple(t, a, T('umpl.caut')); } $('#lucru').textContent = T('lucru.cu', e.nume.replace(/^mcp__/, '').replaceAll('__', ' · ').replaceAll('_', ' ')); if (e.agent) activ(e.agent); t.curent = ''; scrieViu(t); }
+  else if (e.tip === 'text') { clearTimeout(t.ceasUmplutura); scrieUmplutura(t, ''); t.curent += e.bucata; scrieViu(t); jos(); if (a && a === tura) dinMers(t, a); }
   else if (e.tip === 'acord') { cardAcord(t, e.acord); if (casca.laAcord(e.acord)) { /* modul cască întreabă el, cu vocea */ } else if (a && a === tura) vorbeste(e.acord.voce ?? T('acord.voce'), a).then(() => a === tura && linisteste()); }
   else if (e.tip === 'acord-inchis') document.getElementById('acord-' + e.acord)?.remove();
   else if (e.tip === 'gata' || e.tip === 'eroare') {
@@ -259,7 +265,7 @@ const pentruVoce = (t) => t.split(/\n\s*\n/)[0].replace(/```[\s\S]*?```/g, '').r
 // Vocea pornește de la prima frază întreagă, cât restul răspunsului încă se scrie: primul sunet nu mai așteaptă tot răspunsul.
 // Doar la răspunsurile scurte (nivelurile 0–2) și cu vocea lui Jarvis; restul vine la „gata”, cu aceeași voce. Pe răspuns mut nu pornește deloc.
 // Umplutura: o frază scurtă, pregătită dinainte pe calculator (voce.mjs), cât lucrează o cerere mare (nivel 2+ sau un agent) și încă n-a venit niciun text.
-// Doar în Conversație, cu vocea lui Jarvis, nu pe răspuns mut și nu pe „nu deranja”. Răspunsul adevărat așteaptă s-o termine, nu o taie.
+// Scrisă apare mereu (scrieUmplutura); spusă doar în Conversație, cu vocea lui Jarvis, nu pe răspuns mut și nu pe „nu deranja”. Răspunsul adevărat așteaptă s-o termine, nu o taie.
 const UMPLUTURA_MS = 1200;
 function umple(t, a, fraza) {
   if (a !== tura || t.umplut || t.rostit != null || t.terminata || mod !== 'conversatie' || vocea === '' || idei.mut() || !areVoceJarvis() || !mici.poateVorbi()) return;
@@ -380,7 +386,9 @@ const citesteVoci = () => {
 const vl = PC ? creeazaVoceLocala({ laNivel: (n) => { if (st === 'ascult') scena.mic = n; }, laPuls: () => { scena.puls = 1; } }) : null;
 let recCazut = false, inregistrez = false;
 const faraNet = () => S.mod === 'local' || stareJ?.online === false || recCazut;
-const sttLocal = () => !!vl && stareJ?.local?.stt === true && faraNet();
+// Pe calculator, cu serverul local pornit, urechea e Whisper, cu limba fixată (româna): recunoașterea din Edge scria în engleză ce i se spunea în română.
+// Pe telefon și fără server local rămâne recunoașterea browserului, tot cu limba fixată (limbaAscultare).
+const sttLocal = () => !!vl && stareJ?.local?.stt === true && (PC || faraNet());
 const ttsLocal = () => !!vl && stareJ?.local?.tts === true && (S.mod === 'local' || stareJ?.online === false);
 function marcheazaVocea() { const b = $$('#voci button'), are = b.some((x) => x.dataset.voce === vocea); b.forEach((x) => x.setAttribute('aria-pressed', are ? x.dataset.voce === vocea : (x.dataset.voce === '') === (vocea === ''))); }
 speechSynthesis.addEventListener('voiceschanged', citesteVoci); citesteVoci();
@@ -402,6 +410,7 @@ let rostire = { inceput: 0, ultim: 0, pauze: [] };
 function trimiteRostit(text) {
   const r = rostire, taiat = intreruptLa > rostitLa && intreruptLa - rostitLa < 20000; rostire = { inceput: 0, ultim: 0, pauze: [] };
   if (Date.now() - intreruptLa < 8000 && eOprire(text) && !ocupat()) { intreruptLa = 0; camp.placeholder = MODURI()[mod]; if (mod === 'conversatie' && !sttLocal()) asculta(); return; }
+  text = textRostit(text); // „Jarvis” scris corect și punctuația, înainte să apară și să plece (router.mjs)
   rostitLa = Date.now(); const dinainte = spec?.text === text ? spec.id : null; if (!dinainte) retrageSpec();
   trimite(text, JSON.stringify({ ms: Math.round(r.ultim - r.inceput), pauze: r.pauze.slice(0, 40), taiat }), dinainte);
 }
@@ -410,7 +419,7 @@ function deTrimis() {
   const t = strans.trim(); if (!t || tinTasta) return null;
   const rest = cheamaJarvis(t); if (!(!PC || rest !== null || Date.now() < treazPana)) return null;
   const curat = (rest ?? t).trim(); if (!curat || (rest === null && Date.now() - trezitLa < 5000 && t.split(/\s+/).length <= 2)) return null;
-  return curat;
+  return textRostit(curat);
 }
 // La o frază încheiată, cererea pleacă dinainte, la o tăcere și mai scurtă; dacă mai vine vorbire, e retrasă (sesiune.mjs). Doar pe calculator, în Conversație.
 function speculeaza() {
@@ -454,7 +463,7 @@ function vorbesteBrowser(text, a) {
 
 /* ---------- Urechea ---------- */
 const Rec = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-let faraIndicii = false, rec = null, vreau = false, treazPana = 0, flux = null, baza = '', strans = '', ceasTacere = 0, ceasSpec = 0;
+let faraIndicii = false, rec = null, vreau = false, treazPana = 0, flux = null, baza = '', strans = '', ceasTacere = 0, ceasSpec = 0, ceasOprire = 0;
 const MODURI = () => ({ conversatie: T(PC ? 'mod.conversatie.pc' : 'mod.conversatie.tel'), dictare: T(tactil ? 'mod.dictare.tactil' : 'mod.dictare'), scris: T('mod.scris') });
 function eroare(m) { anunta(m); opresteAscultarea(); linisteste(); }
 
@@ -501,8 +510,8 @@ async function ascultaLocal({ tinut = false } = {}) {
     if (!sunet) { camp.placeholder = MODURI()[mod]; return; }
     camp.placeholder = T('asculta.scriu'); const text = await vl.transcrie(sunet); camp.placeholder = MODURI()[mod];
     if (!text) return;
-    if (dictez) return puneText(baza + text);
-    trimiteRostit((cheamaJarvis(text) || text).trim());
+    if (dictez) return puneText(baza + textRostit(text));
+    const corect = corecteazaNumele(text); trimiteRostit((cheamaJarvis(corect) || corect).trim());
   } catch (e) { anunta(e.message); } finally { inregistrez = false; scena.mic = 0; $('#mic').setAttribute('aria-pressed', 'false'); if (st === 'ascult') linisteste(); }
 }
 
@@ -512,24 +521,28 @@ function asculta() {
   if (!Rec) return eroare(PC ? T('rec.lipsa.pc') : T('rec.lipsa.tel'));
   if (rec) return;
   vreau = true; baza = camp.value ? camp.value.trimEnd() + ' ' : ''; masoaraMicrofonul();
-  const r = rec = new Rec(); r.lang = 'ro-RO'; r.continuous = PC; r.interimResults = true; let auzitCeva = false;
+  const r = rec = new Rec(); r.lang = limbaAscultare(); r.continuous = PC; r.interimResults = true; let auzitCeva = false;
   // Numele învățate merg la recunoaștere ca indicii, acolo unde browserul le primește.
-  if (!faraIndicii && vorb.hotwords.length && 'phrases' in r && window.SpeechRecognitionPhrase) { try { r.phrases = vorb.hotwords.map((x) => new window.SpeechRecognitionPhrase(x, 3)); } catch { faraIndicii = true; } }
+  // „Jarvis” e mereu primul, cu greutate mare, ca să nu iasă „Charles”.
+  if (!faraIndicii && 'phrases' in r && window.SpeechRecognitionPhrase) { try { r.phrases = [...new Set(['Jarvis', ...vorb.hotwords])].map((x) => new window.SpeechRecognitionPhrase(x, x === 'Jarvis' ? 6 : 3)); } catch { faraIndicii = true; } }
   r.onstart = () => { $('#mic').setAttribute('aria-pressed', 'true'); pune('ascult'); };
   r.onresult = (e) => {
     if (rec !== r) return; auzitCeva = true;
     { const acum = performance.now(); if (!rostire.inceput) rostire.inceput = acum; else if (acum - rostire.ultim > 350 && rostire.pauze.length < 60) rostire.pauze.push(Math.round(acum - rostire.ultim)); rostire.ultim = acum; }
     let fix = '', curs = '';
     for (let i = e.resultIndex; i < e.results.length; i++) (e.results[i].isFinal ? (fix += e.results[i][0].transcript) : (curs += e.results[i][0].transcript));
-    if (mod !== 'conversatie' && !tinTasta) { if (fix) baza += fix.trim() + ' '; puneText(baza + curs); return; }
+    if (mod !== 'conversatie' && !tinTasta) { if (fix) baza += textRostit(fix.trim()) + ' '; puneText(baza + corecteazaNumele(curs)); return; }
     // În conversație răspunde doar dacă îi spui pe nume sau continui imediat după răspunsul lui.
     // Ce aude fără nume apare în câmpul de jos, ca să se vadă că ascultă.
     // Recunoașterea taie fraza la fiecare pauză scurtă: bucățile se adună și pleacă împreună după o tăcere.
-    if (fix) strans += fix.trim() + ' ';
-    const t = (strans + curs).trim();
+    if (fix) strans += corecteazaNumele(fix.trim()) + ' ';
+    const t = corecteazaNumele((strans + curs).trim());
     if (!PC || tinTasta || cheamaJarvis(t) !== null || Date.now() < treazPana) scrieAuzit(t); else camp.placeholder = T('asculta.aud', t.slice(-70));
     // Cât așteaptă după tăcere: mai puțin când fraza pare încheiată (router.mjs). Orice cuvânt nou retrage cererea plecată dinainte.
-    clearTimeout(ceasTacere); clearTimeout(ceasSpec); if (spec && (curs || deTrimis() !== spec.text)) retrageSpec();
+    clearTimeout(ceasTacere); clearTimeout(ceasSpec); clearTimeout(ceasOprire); if (spec && (curs || deTrimis() !== spec.text)) retrageSpec();
+    // Pe telefon recunoașterea se oprește singură doar după tăcerea ei (1,5–3 s, după telefon). Pagina o oprește mai devreme, după sens:
+    // la o frază încheiată după `scurtSens` de la ultimul cuvânt provizoriu, după una neterminată („și”, „pentru”, „ăă”) după `scurt`. Telefonul dă apoi textul final pe loc.
+    if (!PC && curs && !tinTasta && mod === 'conversatie') { const o = asteptareTacere({ text: t, tacere: vorb.tacere }); ceasOprire = setTimeout(() => { if (rec === r) try { r.stop(); } catch {} }, o.ms); }
     if (!tinTasta) { const a = asteptareTacere({ text: cheamaJarvis(t) ?? t, provizoriu: !!curs, tacere: vorb.tacere }); ceasTacere = setTimeout(gataDeTrimis, a.ms); if (a.speculativ && PC && mod === 'conversatie') ceasSpec = setTimeout(speculeaza, a.speculativ); }
   };
   r.onerror = (e) => {
@@ -542,7 +555,7 @@ function asculta() {
     else if (e.error === 'audio-capture') { vreau = false; eroare(T('mic.lipsa')); }
     else if (e.error === 'phrases-not-supported') faraIndicii = true; // repornește singură, fără indicii
   };
-  r.onend = () => { if (rec !== r) return; rec = null; if (!PC && mod === 'conversatie') gataDeTrimis(); if (vreau && (PC || (mod === 'dictare' && auzitCeva))) setTimeout(() => vreau && asculta(), 250); else { $('#mic').setAttribute('aria-pressed', 'false'); if (st === 'ascult') linisteste(); } };
+  r.onend = () => { clearTimeout(ceasOprire); if (rec !== r) return; rec = null; if (!PC && mod === 'conversatie') gataDeTrimis(); if (vreau && (PC || (mod === 'dictare' && auzitCeva))) setTimeout(() => vreau && asculta(), 250); else { $('#mic').setAttribute('aria-pressed', 'false'); if (st === 'ascult') linisteste(); } };
   r.start();
 }
 function gataDeTrimis() {
@@ -557,7 +570,7 @@ function gataDeTrimis() {
   trimiteRostit(curat);
 }
 function opresteAscultarea() {
-  clearTimeout(ceasTacere); clearTimeout(ceasSpec); retrageSpec(); strans = ''; vreau = false; const r = rec; rec = null; r?.abort(); vl?.renunta(); stergeAuzit(); scena.mic = 0;
+  clearTimeout(ceasTacere); clearTimeout(ceasSpec); clearTimeout(ceasOprire); retrageSpec(); strans = ''; vreau = false; const r = rec; rec = null; r?.abort(); vl?.renunta(); stergeAuzit(); scena.mic = 0;
   $('#mic').setAttribute('aria-pressed', 'false'); if (st === 'ascult') linisteste();
 }
 
