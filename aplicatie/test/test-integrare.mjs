@@ -1,6 +1,6 @@
 // Unirea 1.8.0: regulile care trec peste ramuri. Securitatea (cheia locală, clasele de acțiuni, acordurile, carantina, mascarea) câștigă în fața funcțiilor noi din Teren, Atelier și Idei.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +10,13 @@ const LUCRU = join(D, 'lucru'); mkdirSync(LUCRU, { recursive: true });
 writeFileSync(join(D, 'config.json'), JSON.stringify({ motor: 'claude', gata: true, folder: LUCRU }));
 const sursa = (...p) => readFileSync(join(APP, ...p), 'utf8');
 const teste = [], test = (n, f) => teste.push([n, f]);
+
+test('ferestrele nu afișează „null”: listele cu rânduri opționale se filtrează', () => {
+  for (const f of readdirSync(join(APP, 'web')).filter((x) => x.endsWith('.mjs'))) {
+    const s = readFileSync(join(APP, 'web', f), 'utf8');
+    for (const m of s.matchAll(/\.(replaceChildren|append)\(\n([\s\S]*?)\n\s*\);/g)) assert.doesNotMatch(m[2], /: null,/, f);
+  }
+});
 
 test('pictograma: taste.json și dictare.json se citesc separat, iar pornirea are răbdare cât Windows verifică fișierele noi', () => {
   const cs = readFileSync(join(APP, '..', 'construire', 'Jarvis.cs'), 'utf8');
@@ -141,7 +148,7 @@ test('pachetul: toate fișierele noi ale celor șapte ramuri sunt în lista de c
   const c = readFileSync(join(APP, '..', 'construire', 'construieste.mjs'), 'utf8');
   for (const f of ['acces-local.mjs', 'clase-actiuni.mjs', 'acorduri-legale.mjs', 'date-clienti.mjs', 'legal-server.mjs', 'idei-server.mjs', 'carantina.mjs', 'teren-server.mjs', 'teren-unelte.mjs', 'vant.mjs', 'atelier-server.mjs', 'mascare.mjs', 'dictare.mjs', 'programate.mjs', 'vreme-met.mjs']) assert.ok(c.includes(`'${f}'`), f);
   const g = readFileSync(join(APP, '..', 'android', 'app', 'build.gradle.kts'), 'utf8'); assert.match(g, /versionCode = 8\b/); assert.match(g, /versionName = "1\.5\.0"/);
-  assert.equal(JSON.parse(sursa('package.json')).version, '2.0.2');
+  assert.equal(JSON.parse(sursa('package.json')).version, '2.0.3');
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

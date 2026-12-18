@@ -101,7 +101,7 @@ export async function deschideAnaliza(id = null) {
     const plata = { gratuit: t('ia.p.gratuit'), api: t('ia.p.api', fix(a.cost) + ' $'), abonament: t('ia.p.abonament'), chatgpt: t('ia.p.chatgpt'), openai: t('ia.p.openai') }[a.portofel] ?? a.portofel;
     const unelte = [...new Set((a.unelte ?? []).map((u) => String(u.nume).replace(/^mcp__/, '').replaceAll('__', ' · ')))];
     const surse = [...new Set(a.dinAfara.map((x) => x.sursa))];
-    corp.replaceChildren(
+    corp.replaceChildren(...[ // rândurile lipsă (null) nu se afișează
       rand(t('ia.a.cerere'), a.cerere),
       rand(t('ia.a.model'), [a.model, a.effort].filter(Boolean).join(' · ')),
       rand(t('ia.a.motiv'), a.motiv),
@@ -114,7 +114,7 @@ export async function deschideAnaliza(id = null) {
       a.injectie?.length ? h('div', {}, nota(t('ia.a.injectie'), 'alarma'), h('ul', { className: 'marunte' }, a.injectie.map((s) => h('li', { textContent: s })))) : null,
       rand(t('ia.a.incredere'), t('ia.a.inc.' + (a.incredere?.nivel === 'mica' ? 'mica' : a.incredere?.nivel === 'mare' ? 'mare' : 'medie')) + (a.incredere?.motive?.length ? ' · ' + a.incredere.motive.join('; ') : '')),
       a.presupuneri ? h('div', {}, h('h3', { textContent: t('ia.a.presupuneri') }), ...paragrafe(a.presupuneri)) : h('div', { className: 'butoane' }, buton(t('ia.a.presupune'), () => { stare.textContent = t('s.incarca'); arata(true); }), nota(t('ia.a.presupune.nota'))),
-    );
+    ].filter(Boolean));
   }
   await arata(false);
 }
@@ -145,14 +145,14 @@ export async function deschideFoaia() {
   async function fa(ce, date) { stare.textContent = ''; try { deseneaza(await cere(ce, date)); } catch (e) { stare.textContent = e.message; } }
   function deseneaza(d) {
     const asteapta = d.anunturi?.asteapta ?? 0;
-    corp.replaceChildren(
+    corp.replaceChildren(...[
       asteapta ? h('div', { className: 'st-memento' }, nota(t('ia.coada', asteapta)), buton(t('ia.coada.acum'), () => fa('anunturi-acum'))) : null,
       d.oprite?.length ? h('div', { className: 'st-memento' }, nota(t('ia.oprite', d.oprite.join(', '))), buton(t('ia.oprite.porneste'), () => fa('anunturi-reporneste'))) : null,
       h('h3', { textContent: t('ia.pregatit.titlu') }), nota(t('ia.pregatit.nota')),
       d.pregatite.length ? h('ul', { className: 'marunte' }, d.pregatite.map((p) => h('li', { className: 'st-memento' }, h('span', { textContent: `${p.titlu} · ${ora(p.la)}` }), h('span', {}, buton(t('ia.pregatit.deschide'), () => deschidePregatit(p.id), 'legatura'), buton('×', () => fa('pregatit-sterge', { id: p.id }), 'buton mic st-x'))))) : nota(t('ia.pregatit.gol')),
       h('h3', { textContent: t('ia.promisiuni.titlu') }),
       d.promisiuni.length ? h('ul', { className: 'marunte' }, d.promisiuni.map((p) => h('li', { className: 'st-memento' }, h('span', { textContent: `${p.text}${p.termen ? ' · ' + t('ia.promisiuni.termen', ziua(p.termen)) : ''}` }), h('span', {}, buton(t('ia.facut'), () => fa('promisiune-gata', { id: p.id })), buton('×', () => fa('promisiune-sterge', { id: p.id }), 'buton mic st-x'))))) : nota(t('ia.promisiuni.gol')),
-    );
+    ].filter(Boolean));
   }
   try { const d = await cere('stare'); deseneaza(d); } catch (e) { gresit(e); }
 }
