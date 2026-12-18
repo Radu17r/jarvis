@@ -395,7 +395,7 @@ if ($a === 'schimb') {
     for (;;) {
         $mesaje = ridica($dir . '/' . $rol, $confirm, $L);
         if ($mesaje || microtime(true) >= $pana) break;
-        usleep(200000);
+        usleep(60000); // 1.9: era 200 ms; un mesaj nou pleacă spre celălalt capăt în cel mult ~60 ms
         clearstatcache();
         // Canal șters în timpul așteptării: telefonul află pe loc că a fost scos.
         if (!is_file($dir . '/meta.json')) raspunde(403, ['ok' => false, 'eroare' => 'refuzat']);

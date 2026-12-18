@@ -198,6 +198,13 @@ test('treapta 1 pe calea obișnuită: Haiku cu efort mic pornește fără gândi
   SDK.apeluri = []; SDK.joaca = () => bine('Leonardo.'); await cer('Cine a pictat Gioconda?'); assert.deepEqual(SDK.apeluri[0].options.thinking, { type: 'disabled' });
 });
 
+/* ---------- 8. Releul mai iute ---------- */
+test('releul: verifică la 60 ms, primul text al unui răspuns pleacă pe loc, restul se lipește 150 ms, orice așteptare se întrerupe la un eveniment nou', () => {
+  const php = citeste('releu', 'api.php'), pc = citeste('releu-pc.mjs');
+  assert.match(php, /usleep\(60000\);/); assert.doesNotMatch(php, /usleep\(200000\)/);
+  assert.match(pc, /const lipi = Date\.now\(\) - v\.textLa > 1500 \? 0 : 150/); assert.match(pc, /asteapta > 0 && !v\.zbor\.length \? new AbortController\(\)/);
+});
+
 /* ---------- 9. Opus rapid pe voce ---------- */
 test('Opus rapid: oprit din fabrică; pornit, doar cererile rostite de nivel 3–4 pe Opus din credit API îl primesc, iar estimarea arată prețul dublu', async () => {
   const { setari: citesteSetari } = await import('../setari.mjs'), E = await import('../estimare.mjs');

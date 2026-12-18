@@ -123,8 +123,8 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
     const t = v.t; let rateu = 0;
     while (!v.ctl.signal.aborted) {
       if ((t.stare === 'asteapta' || t.stare === 'confirma') && acum() > t.expira) return scoate(v, true);
-      // Textul se adună ~300 ms; orice alt eveniment pleacă la prima cerere liberă.
-      if (v.iesire.length && v.iesire.every((x) => x.e?.tip === 'text')) { const rest = 300 - (Date.now() - v.trimisLa); if (rest > 0) await dormi(v, rest, true); }
+      // Textul se adună ~150 ms (1.9: era 300); primul text al unui răspuns pleacă pe loc. Orice alt eveniment pleacă la prima cerere liberă.
+      if (v.iesire.length && v.iesire.every((x) => x.e?.tip === 'text')) { const lipi = Date.now() - v.textLa > 1500 ? 0 : 150, rest = lipi - (Date.now() - v.trimisLa); if (rest > 0) await dormi(v, rest, true); v.textLa = Date.now(); }
       const activ = v.lucru.size > 0 || v.iesire.length > 0 || v.zbor.length > 0;
       await impacheteaza(v);
       v.zbor = v.zbor.filter((z) => Date.now() - z.la < TTL);
@@ -132,7 +132,7 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
       // În repaus, o așteptare lungă la releu. În lucru, scurtă, ca evenimentele noi să plece repede; se lungește cât e liniște.
       // Un telefon care doar urmărește conversația (pagina deschisă, nimic în lucru) nu ține releul ocupat: așteptarea se lungește, iar un eveniment nou o întrerupe.
       const urmarit = v.urmariri === v.lucru.size, asteapta = v.ok !== true ? 0 : t.stare === 'asteapta' ? Math.max(0.2, Math.min(20, (t.expira - acum()) / 1000 + 0.3)) : !activ ? 20 : v.zbor.length ? 0.3 : Math.min(urmarit ? 20 : 2, 0.3 * 2 ** v.liniste), inceput = Date.now();
-      const intrerupere = v.asteptare = asteapta > 1 && !v.zbor.length ? new AbortController() : null; if (v.iesire.length) intrerupere?.abort();
+      const intrerupere = v.asteptare = asteapta > 0 && !v.zbor.length ? new AbortController() : null; if (v.iesire.length) intrerupere?.abort(); // 1.9: și așteptările scurte se întrerup la un eveniment nou
       let x;
       try { x = await cere({ a: 'schimb', canal: t.canal, rol: 'pc', trimite: v.zbor.map((z) => z.plic), confirm: t.idPrimit, asteapta }, { 'x-jarvis-token': t.tok }, (asteapta + 15) * 1000, intrerupere ? AbortSignal.any([v.ctl.signal, intrerupere.signal]) : v.ctl.signal); }
       catch { v.asteptare = null; if (v.ctl.signal.aborted) return; if (intrerupere?.signal.aborted) { v.liniste = 0; continue; } stareLeg(v, false); await dormi(v, PAUZE[Math.min(rateu++, 5)] * 1000); continue; }
@@ -150,7 +150,7 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
     }
   }
   function porneste(t) {
-    const v = { t, ctl: new AbortController(), iesire: [], zbor: [], lucru: new Set(), urmariri: 0, asteptare: null, kT: null, kP: null, ok: null, liniste: 0, trimisLa: 0, trezeste: null };
+    const v = { t, ctl: new AbortController(), iesire: [], zbor: [], lucru: new Set(), urmariri: 0, asteptare: null, kT: null, kP: null, ok: null, liniste: 0, trimisLa: 0, textLa: 0, trezeste: null };
     vii.set(t.id, v);
     (async () => { if (t.stare === 'legat' || t.stare === 'confirma') { v.kT = await C.cheie(t.kPT); v.kP = await C.cheie(t.kTP); } await bucla(v); })().catch(() => {});
   }
