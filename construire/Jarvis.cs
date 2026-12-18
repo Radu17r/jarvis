@@ -99,7 +99,7 @@ static class Pornire
     static void Deschide()
     {
         string adresa = null;
-        for (int i = 0; i < 80 && adresa == null; i++)
+        for (int i = 0; i < 720 && adresa == null; i++) // până la 3 minute: primele porniri după instalare pot dura cât Windows verifică fișierele noi
         {
             try
             {
@@ -207,8 +207,8 @@ static class Pornire
             {
                 var la = File.Exists(FisierTaste) ? File.GetLastWriteTimeUtc(FisierTaste) : DateTime.MinValue; var laD = File.Exists(FisierDictare) ? File.GetLastWriteTimeUtc(FisierDictare) : DateTime.MinValue;
                 if (la == citit && laD == cititD) return false; citit = la; cititD = laD;
-                string textD = laD == DateTime.MinValue ? "{}" : File.ReadAllText(FisierDictare), text = (la == DateTime.MinValue ? "{}" : File.ReadAllText(FisierTaste)) + textD; if (text == acum) return false; acum = text;
-                var o = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(text) ?? new Dictionary<string, object>();
+                string textD = laD == DateTime.MinValue ? "{}" : File.ReadAllText(FisierDictare), textT = la == DateTime.MinValue ? "{}" : File.ReadAllText(FisierTaste), text = textT + "\n" + textD; if (text == acum) return false; acum = text;
+                var o = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(textT) ?? new Dictionary<string, object>();
                 object l; if (o.TryGetValue("limba", out l) && l is string) limba = (string)l;
                 var od = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(textD) ?? new Dictionary<string, object>();
                 Elibereaza(); numeTaste = new string[5];
