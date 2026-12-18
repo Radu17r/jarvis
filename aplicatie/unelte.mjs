@@ -1,7 +1,7 @@
 // Uneltele proprii ale lui Jarvis, aceleași pentru Claude și ChatGPT. Niciuna nu schimbă ceva pe calculator, în afară de memoria lui și de curățarea din raport (doar la Claude, mereu cu acord).
 // Unealta `telefon` (telefon-pc.mjs) lucrează pe telefonul utilizatorului, prin serverul local, care cere acordul unde trebuie.
 import { connect } from 'node:tls';
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { unelteProprii } from './plata.mjs';
@@ -13,7 +13,31 @@ export const MEMORIE = join(PRIVAT, 'memorie.md');
 /* ---------- Vreme: Open-Meteo, fără cont ---------- */
 const VANT = ['N', 'NE', 'E', 'SE', 'S', 'SV', 'V', 'NV'];
 const ia = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error('Open-Meteo a răspuns ' + r.status); return r.json(); };
-export async function prognoza(loc, zile = 2) {
+// Vremea ținută minte (1.9): 30 de minute pe localitate, ca a doua întrebare să nu mai aștepte API-ul; ultima localitate cerută se aduce dinainte (server.mjs).
+const TINUTA = 30 * 60_000, tinute = new Map(), ULTIMA = join(PRIVAT, 'vreme-ultima.json');
+const cheieLoc = (loc) => simplu(loc).replace(/[^a-z0-9 -]/g, '').trim();
+/** Prognoza: din ce e ținut minte, dacă e proaspăt și acoperă zilele cerute; altfel de la sursă. Nu ține minte erorile. */
+export async function prognoza(loc, zile = 2, { dinainte = false } = {}) {
+  const k = sursaVreme() + '|' + cheieLoc(loc), t = tinute.get(k);
+  if (t && Date.now() - t.la < TINUTA && t.zile >= zile) return t.text;
+  const text = await prognozaDeLaSursa(loc, Math.max(zile, 3));
+  if (!/^Nu am găsit/.test(text)) tinute.set(k, { text, zile: Math.max(zile, 3), la: Date.now(), loc: String(loc) });
+  if (!dinainte) try { writeFileSync(ULTIMA, JSON.stringify({ loc: String(loc).slice(0, 80), la: new Date().toISOString() })); } catch {}
+  return text;
+}
+/** Prognoza ținută minte pentru o localitate pomenită în text, sau null. Nu cere nimic de la sursă. */
+export function prognozaTinuta(text) {
+  const t = ' ' + cheieLoc(text) + ' ';
+  for (const [k, x] of tinute) if (k.startsWith(sursaVreme() + '|') && Date.now() - x.la < TINUTA && t.includes(' ' + cheieLoc(x.loc) + ' ')) return x.text;
+  return null;
+}
+/** Aduce dinainte prognoza ultimei localități cerute în ultimele 14 zile. Erorile se înghit: e doar o grăbire. */
+export async function vremeaDinainte() {
+  let u = null; try { u = JSON.parse(readFileSync(ULTIMA, 'utf8')); } catch { return null; }
+  if (!u?.loc || Date.now() - Date.parse(u.la) > 14 * 864e5) return null;
+  try { await prognoza(u.loc, 3, { dinainte: true }); return u.loc; } catch { return null; }
+}
+async function prognozaDeLaSursa(loc, zile) {
   if (sursaVreme() === 'met-norway') return met.prognoza(loc, zile); // aleasă din Setări › Confidențialitate (permite uz comercial)
   const g = await ia(`https://geocoding-api.open-meteo.com/v1/search?language=ro&count=5&name=${encodeURIComponent(loc)}`);
   const p = g.results?.find((x) => x.country_code === 'RO') ?? g.results?.[0];

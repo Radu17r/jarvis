@@ -198,6 +198,26 @@ test('treapta 1 pe calea obișnuită: Haiku cu efort mic pornește fără gândi
   SDK.apeluri = []; SDK.joaca = () => bine('Leonardo.'); await cer('Cine a pictat Gioconda?'); assert.deepEqual(SDK.apeluri[0].options.thinking, { type: 'disabled' });
 });
 
+/* ---------- 7. Vremea adusă dinainte ---------- */
+test('vremea: ținută minte 30 de minute pe localitate, ultima localitate adusă dinainte, iar calea rapidă o primește direct în mesaj', async () => {
+  const U = await import('../unelte.mjs'), fetchVechi = globalThis.fetch, cereri = [];
+  const ore = Array.from({ length: 72 }, (_, i) => `2026-12-${String(18 + Math.floor(i / 24)).padStart(2, '0')}T${String(i % 24).padStart(2, '0')}:00`);
+  globalThis.fetch = async (u) => { cereri.push(String(u)); const j = String(u).includes('geocoding') ? { results: [{ name: 'Cluj-Napoca', admin1: 'Cluj', country: 'România', country_code: 'RO', latitude: 46.77, longitude: 23.6 }] } : { hourly: { time: ore, temperature_2m: ore.map(() => 3), precipitation_probability: ore.map(() => 10), cloud_cover: ore.map(() => 50), wind_speed_10m: ore.map(() => 5), wind_gusts_10m: ore.map(() => 9), wind_direction_10m: ore.map(() => 90) }, daily: { time: ['2026-12-18', '2026-12-19', '2026-12-20'], sunrise: ['2026-12-18T07:50', '2026-12-19T07:51', '2026-12-20T07:51'], sunset: ['2026-12-18T16:35', '2026-12-19T16:35', '2026-12-20T16:36'] } }; return { ok: true, status: 200, json: async () => j }; };
+  try {
+    const a = await U.prognoza('Cluj', 2); assert.match(a, /^Cluj-Napoca, Cluj, România/); assert.equal(cereri.length, 2); assert.match(cereri[1], /forecast_days=3/, 'aduce trei zile odată');
+    assert.equal(await U.prognoza('cluj', 3), a); assert.equal(cereri.length, 2, 'a doua oară din ce e ținut minte');
+    await U.prognoza('Cluj', 5); assert.equal(cereri.length, 4, 'mai multe zile decât are: de la sursă');
+    assert.deepEqual(JSON.parse(readFileSync(join(D, 'vreme-ultima.json'), 'utf8')).loc, 'Cluj'); assert.equal(await U.vremeaDinainte(), 'Cluj');
+    assert.ok(U.prognozaTinuta('Ce vreme e mâine la Cluj?')); assert.equal(U.prognozaTinuta('ce vreme e la Brașov'), null);
+    const api = apiDublu(() => mesajSse(blocText(0, ['Mâine sunt 3 grade la Cluj.'])));
+    const r = await cer('ce vreme e mâine la Cluj', { rapid: { cheie: 'k', cere: api.cere } });
+    assert.equal(r.gata?.raspuns, 'Mâine sunt 3 grade la Cluj.'); const corp = api.cereri[0].corp;
+    assert.match(corp.messages[0].content, /<prognoza_tinuta_minte>[\s\S]*Cluj-Napoca[\s\S]*<\/prognoza_tinuta_minte>/); assert.deepEqual(corp.tools.map((t) => t.name), ['web_search', 'prognoza']);
+    // Serverul o aduce la pornire și la 30 de minute, doar în afara testelor.
+    assert.match(citeste('server.mjs'), /setTimeout\(\(\) => vremeaDinainte\(\), 15_000\)\.unref\(\); setInterval\(\(\) => vremeaDinainte\(\), 30 \* 60_000\)\.unref\(\)/);
+  } finally { globalThis.fetch = fetchVechi; }
+});
+
 /* ---------- 8. Releul mai iute ---------- */
 test('releul: verifică la 60 ms, primul text al unui răspuns pleacă pe loc, restul se lipește 150 ms, orice așteptare se întrerupe la un eveniment nou', () => {
   const php = citeste('releu', 'api.php'), pc = citeste('releu-pc.mjs');

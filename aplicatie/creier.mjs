@@ -23,7 +23,7 @@ import { NUME_PLATA, despreMine, desprePlata, eLimita, eticheta, intrebarePlata,
 import { puneSetari, setari } from './setari.mjs';
 import { FARA_TELEFON, unealtaTelefon } from './telefon-pc.mjs';
 import { desprePC, mediuPC, pcPornit, unealtaLocalaPC } from './pc-legatura.mjs';
-import { citesteMemoria, grupePentru, tineMinte, unelte } from './unelte.mjs';
+import { citesteMemoria, grupePentru, prognozaTinuta, tineMinte, unelte } from './unelte.mjs';
 import { indiciuCasca } from './teren-setari.mjs';
 import { TREPTE, curata, ruteaza } from './web/router.mjs';
 import { acordCost, eComandaIdei, promptIdei, raspunsIdei } from './idei-server.mjs'; // reglajele TARS, carantina, „unde am rămas”, „analiză”, costul spus înainte
@@ -241,11 +241,14 @@ async function peCaleaRapida(text, d, { rap, emite, opreste, lucrare, deDecis, l
   const av = d.agent === 'vreme' ? agent('vreme') : null, ale = agentiActivi().filter((a) => a.val === 1);
   const prog = unelte().find((u) => u.nume === 'prognoza'), cuPrognoza = av || grupePentru(text).includes('vreme');
   const pazit = prog && { ...prog, ruleaza: async (a) => { const r = String(await prog.ruleaza(a)), sursa = sursaUneltei('mcp__jarvis__prognoza'); if (!sursa) return r; try { afara(lucrare, { unealta: 'mcp__jarvis__prognoza', sursa, ce: rezumatIntrare(a), injectie: semneInjectie(r) }); } catch (e) { console.error(e); } return inveleste(r, sursa); } };
+  // Prognoza ținută minte pentru localitatea din cerere intră direct în mesaj, în carantină: fără o rundă de unealtă (1.9).
+  const tinuta = cuPrognoza ? prognozaTinuta(text) : null, sursaV = sursaUneltei('mcp__jarvis__prognoza');
+  const dinVreme = tinuta ? '\n\n<prognoza_tinuta_minte>\n' + (sursaV ? inveleste(tinuta, sursaV) : tinuta) + '\n</prognoza_tinuta_minte>\nPrognoza de mai sus e proaspătă (cel mult 30 de minute): o folosești fără să mai chemi unealta prognoza pentru aceeași localitate.' : '';
   let anuntat = false; const em = (e) => { if (!anuntat) { anuntat = true; laPrimul(); } emite(e); };
   try {
     const r = await raspundeRapid({ cheie: rap.cheie ?? await cheia('claude'), ...(rap.cere ? { cere: rap.cere } : {}), semnal: opreste.signal, emite: em,
       sistem: despre() + CAUTARE + ' Răspunzi în 1-3 propoziții.' + RAPID_FARA_PREAMBUL, unelte: cuPrognoza && pazit ? [pazit] : [], urca: deDecis ? ale : null,
-      mesaj: Masca.ascunde(cuContext(text, { acum: despreAcum(), cunostinte: av ? promptAgent(av) : '' })) + (deDecis ? regulaUrca(ale) : ''), // datele sensibile pleacă doar ca semne
+      mesaj: Masca.ascunde(cuContext(text, { acum: despreAcum(), cunostinte: av ? promptAgent(av) : '' }) + dinVreme) + (deDecis ? regulaUrca(ale) : ''), // datele sensibile pleacă doar ca semne
       observa: (x) => { try { afara(lucrare, { ...x, sursa: sursaUneltei(x.unealta) ?? x.sursa }); } catch (e) { console.error(e); } } });
     cheltuit(r.cost, r.cautari); return r;
   } catch (e) {

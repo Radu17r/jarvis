@@ -31,7 +31,7 @@ import { COMENZI_ATELIER, dePeTelefonAtelier, pornesteAtelier } from './atelier-
 import { lucrari } from './lucrari.mjs';
 import { creeazaLegal } from './legal-server.mjs';
 import { CITIRI_INTERFATA, COMENZI_INTERFATA, WEB_INTERFATA, laSetariNoi, pornesteInterfata } from './interfata-server.mjs';
-import { MEMORIE } from './unelte.mjs';
+import { MEMORIE, vremeaDinainte } from './unelte.mjs';
 import { COMENZI_IDEI, dePeTelefonIdei, pornesteIdei } from './idei-server.mjs';
 import { voce } from './voce.mjs';
 import { vorbire } from './vorbire.mjs';
@@ -127,6 +127,8 @@ if (!process.env.JARVIS_FARA_CEASURI) {
   const curataCopiile = () => { const zile = setari().primite.zile; if (zile > 0) curataPrimite({ zile, laCos: laCosWindows }).then((r) => { if (r.mutate) console.log(`Primite: ${r.mutate} copii vechi au plecat în Coșul de reciclare.`); }).catch((e) => console.error(e)); };
   setTimeout(curataCopiile, 60_000).unref(); setInterval(curataCopiile, 86_400_000).unref();
   urmaresteNet(laSchimbareaNetului); setTimeout(() => verificaNet().then(() => ruleazaCoada()), 8000).unref();
+  // Vremea adusă dinainte (1.9): ultima localitate cerută, la pornire și apoi la 30 de minute, ca „ce vreme e?” să nu aștepte sursa.
+  setTimeout(() => vremeaDinainte(), 15_000).unref(); setInterval(() => vremeaDinainte(), 30 * 60_000).unref();
   if (setari().local.pornesteVoce) pornesteVocea().then((r) => { if (r.pornit) console.log('Vocea locală pornită de Jarvis.'); }).catch((e) => console.error(e));
 }
 // O comandă care va rula la fiecare pornire se pune doar după un Da într-o fereastră Windows, pe calculator (R1): nici pagina, nici un program cu cheia nu o pot pune singure.
