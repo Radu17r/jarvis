@@ -40,10 +40,11 @@ export function scrieTasteDictare({ dosar = PRIVAT, limba = 'ro' } = {}) {
  * - într-un terminal sau în fereastra Run nu se lipește text scris de model (C1): rescrierea e refuzată. Dictarea scrie doar un rând, fără Enter.
  * Aruncă o eroare cu mesaj pentru om; `cereAcord(fel)` arată acordul lipsă în pagina Jarvis.
  */
-export function pazaDictare({ fel, aplicatie = '', titlu = '' }, { areAcord = (f) => acorduri.are(f), blocate = () => setari().aplicatiiBlocate ?? [], cereAcord = () => {} } = {}) {
+export function pazaDictare({ fel, aplicatie = '', titlu = '', produs = '' }, { areAcord = (f) => acorduri.are(f), blocate = () => setari().aplicatiiBlocate ?? [], cereAcord = () => {} } = {}) {
   const lipsa = (fel === 'dictare' ? ['microfon', 'ecran'] : ['ecran']).find((f) => !areAcord(f));
   if (lipsa) { try { cereAcord(lipsa); } catch {} throw new Error(lipsa === 'microfon' ? 'Întâi e nevoie de acordul tău pentru microfon: ți l-am arătat în pagina Jarvis. După „Sunt de acord”, ține din nou tasta.' : 'Întâi e nevoie de acordul tău pentru lucrul pe ecran: ți l-am arătat în pagina Jarvis. După „Sunt de acord”, încearcă din nou.'); }
-  const f = { proc: String(aplicatie ?? ''), titlu: String(titlu ?? '').slice(0, 200) }, motiv = motivBlocajPC(f, blocate());
+  const [prod = '', desc = '', original = ''] = String(produs ?? '').split(' | ');
+  const f = { proc: String(aplicatie ?? ''), titlu: String(titlu ?? '').slice(0, 200), produs: `${prod} ${desc}`.trim(), original }, motiv = motivBlocajPC(f, blocate());
   if (motiv && motiv !== 'propriu') throw new Error(MESAJ_BLOCAT[motiv]);
   if (fel === 'rescriere' && eConsola(f)) throw new Error('Într-un terminal nu lipesc text scris de model. Rescrie textul în altă fereastră.');
 }
@@ -79,6 +80,6 @@ export async function rescrie({ text, stil, aplicatie = '' }, { intreaba }) {
 
 /** Rutele pentru pictogramă: sunetul vine brut (wav), rescrierea ca JSON. */
 export const ruteDictare = (deps) => ({
-  '/api/atelier/sunet': async (req, res, json) => { try { deps().paza?.({ fel: 'dictare', aplicatie: aplicatieDin(req.headers['x-aplicatie']), titlu: titluDin(req.headers['x-titlu']) }); const b = await citesteCorp(req); json(res, 200, await dicteaza(b, { aplicatie: req.headers['x-aplicatie'] }, deps())); deps().semn?.('dictare'); } catch (e) { req.resume?.(); json(res, 400, { eroare: String(e.message).slice(0, 300) }); } },
-  '/api/atelier/rescrie': async (b, res, json) => { try { deps().paza?.({ fel: 'rescriere', aplicatie: aplicatieDin(b?.aplicatie), titlu: String(b?.titlu ?? '') }); json(res, 200, await rescrie(b ?? {}, deps())); deps().semn?.('dictare'); } catch (e) { json(res, 400, { eroare: String(e.message).slice(0, 300) }); } },
+  '/api/atelier/sunet': async (req, res, json) => { try { deps().paza?.({ fel: 'dictare', aplicatie: aplicatieDin(req.headers['x-aplicatie']), titlu: titluDin(req.headers['x-titlu']), produs: titluDin(req.headers['x-produs']) }); const b = await citesteCorp(req); json(res, 200, await dicteaza(b, { aplicatie: req.headers['x-aplicatie'] }, deps())); deps().semn?.('dictare'); } catch (e) { req.resume?.(); json(res, 400, { eroare: String(e.message).slice(0, 300) }); } },
+  '/api/atelier/rescrie': async (b, res, json) => { try { deps().paza?.({ fel: 'rescriere', aplicatie: aplicatieDin(b?.aplicatie), titlu: String(b?.titlu ?? ''), produs: String(b?.produs ?? '').slice(0, 200) }); json(res, 200, await rescrie(b ?? {}, deps())); deps().semn?.('dictare'); } catch (e) { json(res, 400, { eroare: String(e.message).slice(0, 300) }); } },
 });

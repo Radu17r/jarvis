@@ -187,7 +187,7 @@ test('bucla: citirea nu întreabă; primul pas care schimbă ceva întreabă o d
   assert.equal(w.de('inceput').length, 0, 'cât doar se uită, nu pornește modul de lucru');
   const a = await w.pas({ actiune: 'ecran.apasa', i: I('MenuItem „File”') }); assert.equal(a.ok, true); assert.equal(a.cum, 'apasat'); assert.ok(a.ecran.elemente, 'ecranul nou vine în rezultat');
   assert.equal(w.intrebari.length, 1); assert.equal(w.intrebari[0].titlu, 'Îmi dai voie să lucrez pe calculatorul tău?'); assert.match(w.intrebari[0].detalii, /Primul pas: apăs pe „File”/); assert.equal(w.intrebari[0].unealta, 'pc');
-  assert.deepEqual(w.de('inceput'), [{ tasta: 'Ctrl+Alt+Esc', overlay: true, text: 'Jarvis lucrează: pasul 2/50 · Esc oprește' }]); assert.deepEqual(w.de('clic')[0], { hwnd: 100, s: 1, idx: 4, buton: 'stanga', dublu: false, mouse: false });
+  assert.deepEqual(w.de('inceput'), [{ tasta: 'Ctrl+Alt+Esc', overlay: true, text: 'Jarvis lucrează: pasul 2/50 · Esc oprește', blocate: [] }]); assert.deepEqual(w.de('clic')[0], { hwnd: 100, s: 1, idx: 4, buton: 'stanga', dublu: false, mouse: false });
   const b = await w.pas({ actiune: 'ecran.scrie', text: 'o linie', i: I('Document') }); assert.equal(b.ok, true); assert.equal(w.intrebari.length, 1, 'pașii următori nu mai întreabă');
   assert.deepEqual(w.de('scrie')[0], { hwnd: 100, text: 'o linie', inlocuieste: false, s: 2, idx: 2 });
   assert.deepEqual(w.pasi().map((e) => [e.ce, e.pas, e.din, e.lucrare]), [['citesc fereastra', 1, 50, 'L1'], ['apăs pe „File”', 2, 50, 'L1'], ['scriu text', 3, 50, 'L1']]);
@@ -470,6 +470,48 @@ test('pauza doar în fereastra în care lucrează Jarvis: programul adevărat nu
       const p = await e.cere('ar-prelua', { x: -30000, y: -30000 }); assert.equal(p.preia, false); assert.equal(p.tinta, f.hwnd);
     }
   } finally { e.opreste(); await pauza(500); }
+});
+
+test('M11: blocajul după fișierul programului, după pagina din browser și după câmpurile de card, nu doar după titlu și proces', async () => {
+  // Un manager de parole redenumit rămâne recunoscut după produs sau numele original.
+  assert.equal(P.motivBlocajPC({ proc: 'unelte', titlu: 'Baza mea', produs: 'KeePass Password Safe', original: 'KeePass.exe' }), 'secrete');
+  assert.equal(P.motivBlocajPC({ proc: 'x', titlu: 'y', produs: '', original: 'Bitwarden.exe' }), 'secrete');
+  assert.equal(P.motivBlocajPC({ proc: 'app', titlu: 'Portofel', produs: 'Ledger Live', original: '' }), 'financiar');
+  assert.equal(P.motivBlocajPC({ proc: 'Notepad', titlu: 'note', produs: 'Microsoft Windows Operating System Notepad', original: 'NOTEPAD.EXE' }), null);
+  // Lista utilizatorului prinde și produsul, și domeniul paginii.
+  assert.equal(P.motivBlocajPC({ proc: 'abc', titlu: 'Fereastra', produs: 'Aplicatie Secreta Studio', original: '' }, ['Aplicatie Secreta']), 'utilizator');
+  assert.equal(P.motivBlocajPC({ proc: 'chrome', titlu: 'Pagina', adresa: 'https://contabil-exemplu.ro/facturi' }, ['contabil-exemplu.ro']), 'utilizator');
+  // Domeniile: gazda corectă, nu un cuvânt din cale.
+  assert.equal(P.gazdaAdresa('https://user@www.BT.ro:443/conturi?x=1'), 'www.bt.ro'); assert.equal(P.gazdaAdresa('nu e adresa'), null);
+  for (const a of ['https://www.bancatransilvania.ro/', 'revolut.com/app', 'secure.mybank.example', 'accounts.google.com/signin', 'pay.exemplu.ro']) assert.ok(P.domeniuBlocat(a), a);
+  for (const a of ['https://www.youtube.com/watch?v=banking', 'exemplu.ro/blog/paypal', 'docs.exemplu.ro']) assert.ok(!P.domeniuBlocat(a), a);
+  // Bara de adrese se citește doar la browsere; o pagină de bancă cu titlu neutru e blocată după conținut.
+  const bara = [nod(0, 'Window', 'Acasă - Google Chrome'), nod(1, 'Edit', 'Address and search bar', 'kv', { v: 'ib.btrl.ro/conturi' })];
+  assert.equal(P.adresaDinNoduri({ proc: 'chrome' }, bara), 'ib.btrl.ro/conturi'); assert.equal(P.adresaDinNoduri({ proc: 'Notepad' }, bara), null);
+  assert.equal(P.motivContinutPC({ proc: 'chrome', titlu: 'Acasă' }, [nod(0, 'Window', 'Acasă'), nod(1, 'Edit', 'Address and search bar', 'kv', { v: 'https://www.bcr.ro/ro/persoane-fizice' })]), 'financiar');
+  assert.equal(P.motivContinutPC({ proc: 'msedge', titlu: 'Plată' }, [nod(0, 'Window', 'Plată'), nod(1, 'Edit', 'CVV', 'kv')]), 'secrete');
+  assert.equal(P.motivContinutPC({ proc: 'Notepad', titlu: 'x' }, ARBORE_NOTEPAD), null, 'un câmp de parolă singur nu blochează citirea (scrisul în el e refuzat oricum)');
+  // În buclă: Chrome cu titlu neutru, pagina e de bancă → citirea e refuzată, apoi și orice pas, până la o citire fără bancă.
+  const CHROME = { hwnd: 500, titlu: 'Acasă - Google Chrome', proc: 'chrome', gazda: '', clasa: 'Chrome_WidgetWin_1', pid: 50, min: false, r: [0, 0, 900, 900] };
+  const arbori = { 500: [nod(0, 'Window', 'Acasă - Google Chrome'), nod(1, 'Edit', 'Address and search bar', 'kv', { v: 'https://ib.bancatransilvania.ro/' }), nod(1, 'Button', 'Transfer', 'i')] };
+  const w = lume({ ferestre: [JARVIS, CHROME], fata: CHROME.hwnd, nivel: 'autonom', arbori });
+  const r1 = await w.pas({ actiune: 'ecran.citeste' }); assert.equal(r1.ok, false); assert.equal(r1.cod, 'blocat'); assert.match(r1.mesaj, /bani/);
+  const r2 = await w.pas({ actiune: 'ecran.apasa', x: 100, y: 100 }); assert.equal(r2.cod, 'blocat'); assert.equal(w.de('clic').length, 0);
+  const r3 = await w.pas({ actiune: 'ecran.captura' }); assert.equal(r3.cod, 'blocat', 'nicio captură cât pagina de bancă e la vedere');
+  arbori[500] = [nod(0, 'Window', 'Știri - Google Chrome'), nod(1, 'Edit', 'Address and search bar', 'kv', { v: 'stiri.exemplu.ro' }), nod(1, 'Button', 'Mai mult', 'i')];
+  const r4 = await w.pas({ actiune: 'ecran.citeste' }); assert.equal(r4.ok, true, 'altă pagină: se poate citi din nou ' + JSON.stringify(r4)); assert.match(r4.ecran.elemente, /Mai mult/);
+  // Lista din Setări ajunge și la programul care apasă (a doua apărare).
+  const w2 = lume({ setari: { blocate: ['AplicatieX'] }, nivel: 'autonom' }); await w2.pas({ actiune: 'ecran.citeste' }); await w2.pas({ actiune: 'ecran.apasa', i: I('File') });
+  assert.deepEqual(w2.de('inceput')[0].blocate, ['AplicatieX']);
+  const E = await import('../pc-executor.mjs'), sursa = readFileSync(E.SURSA, 'utf8');
+  assert.match(sursa, /FileVersionInfo/); assert.match(sursa, /PazaBlocaj\(/); assert.match(sursa, /blocateUtilizator = l\.ToArray\(\)/);
+});
+
+test('M11: dictarea și rescrierea recunosc și ele managerul de parole redenumit', async () => {
+  const { pazaDictare } = await import('../dictare.mjs');
+  const o = { areAcord: () => true, blocate: () => [] };
+  assert.throws(() => pazaDictare({ fel: 'dictare', aplicatie: 'unelte', titlu: 'Baza', produs: 'KeePass Password Safe | KeePass | KeePass.exe' }, o), /parole/);
+  assert.doesNotThrow(() => pazaDictare({ fel: 'dictare', aplicatie: 'notepad', titlu: 'note', produs: 'Microsoft Windows Operating System | Notepad | NOTEPAD.EXE' }, o));
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

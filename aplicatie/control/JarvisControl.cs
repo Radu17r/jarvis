@@ -126,7 +126,7 @@ static class Nucleu
                 else if (cmd == "armeaza") { anulat = false; armatDe = Environment.TickCount + (int)L(c, "dupa", 0); mt0 = 0; armat = true; Raspunde(id, R(true)); }
                 else if (cmd == "dezarmeaza") { armat = false; Raspunde(id, R(true)); }
                 else if (cmd == "pilula") { peste.Pune(S(c, "text")); Raspunde(id, R(true)); }
-                else if (cmd == "inceput") { anulat = false; cuOverlay = B(c, "overlay"); var r = R(true); r["tasta"] = (bool)peste.Invoke(new Func<bool>(() => Porneste(S(c, "tasta")))); peste.Pune(cuOverlay ? S(c, "text") : null); Raspunde(id, r); }
+                else if (cmd == "inceput") { anulat = false; cuOverlay = B(c, "overlay"); object bl; if (c.TryGetValue("blocate", out bl) && bl is System.Collections.ArrayList) { var l = new List<string>(); foreach (var x in (System.Collections.ArrayList)bl) if (x is string) l.Add((string)x); blocateUtilizator = l.ToArray(); } var r = R(true); r["tasta"] = (bool)peste.Invoke(new Func<bool>(() => Porneste(S(c, "tasta")))); peste.Pune(cuOverlay ? S(c, "text") : null); Raspunde(id, r); }
                 else if (cmd == "sfarsit") { armat = false; peste.Invoke(new Action(Opreste)); peste.Pune(null); peste.Sterge(); Raspunde(id, R(true)); }
                 else coada.Add(c);
             }
@@ -152,6 +152,7 @@ static class Nucleu
     static Dictionary<string, object> Executa(string cmd, Dictionary<string, object> c)
     {
         if (cmd != null && CU_TINTA.Contains(cmd) && Are(c, "hwnd")) { var h = new IntPtr(L(c, "hwnd", 0)); if (W.IsWindow(h)) { var rad = Radacina(h); lock (lacatTinta) { if (rad != tinta) zona = Rectangle.Empty; tinta = rad; } } }
+        if (cmd != null && CU_TINTA.Contains(cmd) && cmd != "focus") PazaBlocaj(Are(c, "hwnd") ? new IntPtr(L(c, "hwnd", 0)) : IntPtr.Zero, cmd != "arbore" || !Are(c, "hwnd"));
         switch (cmd)
         {
             // Pentru probe: ar însemna „omul a pus mâna” un clic la punctul acesta sau o tastă apăsată acum? Nu schimbă nimic.
@@ -209,8 +210,41 @@ static class Nucleu
     static Dictionary<string, object> DespreFereastra(IntPtr h)
     {
         uint pid = Pid(h); string proc = Proces(pid), interior = proc == "ApplicationFrameHost" ? ProcesInterior(h, pid) : null; var r = Cadru(h);
+        string[] id = Identitate(interior != null ? PidInterior(h, pid) : pid);
         return new Dictionary<string, object> { { "hwnd", h.ToInt64() }, { "titlu", Titlu(h) }, { "proc", interior ?? proc }, { "gazda", interior != null ? proc : "" }, { "clasa", Clasa(h) }, { "pid", (long)pid },
-            { "min", W.IsIconic(h) }, { "r", new[] { r.l, r.t, r.r - r.l, r.b - r.t } } };
+            { "produs", id[0] }, { "original", id[1] }, { "min", W.IsIconic(h) }, { "r", new[] { r.l, r.t, r.r - r.l, r.b - r.t } } };
+    }
+    static uint PidInterior(IntPtr h, uint gazda) { uint gasit = gazda; W.EnumChildWindows(h, (k, l) => { uint p = Pid(k); if (p != gazda && p != 0) { gasit = p; return false; } return true; }, IntPtr.Zero); return gasit; }
+    // M11: cine e programul după fișierul lui (produs, descriere, numele original), nu doar după numele procesului, care se schimbă cu o redenumire.
+    static readonly Dictionary<uint, string[]> identitati = new Dictionary<uint, string[]>();
+    static string[] Identitate(uint pid)
+    {
+        lock (identitati)
+        {
+            string[] v; if (identitati.TryGetValue(pid, out v)) return v;
+            v = new[] { "", "" };
+            try { var f = Process.GetProcessById((int)pid).MainModule.FileVersionInfo; v = new[] { Taie(((f.ProductName ?? "") + " " + (f.FileDescription ?? "")).Trim(), 200), Taie(f.OriginalFilename ?? "", 100) }; } catch { }
+            if (identitati.Count > 500) identitati.Clear(); identitati[pid] = v; return v;
+        }
+    }
+    // A doua apărare pentru lista de blocaj: managerii de parole și aplicațiile de bani, după proces, produs sau numele original, plus lista utilizatorului (trimisă la „inceput”).
+    static readonly string[] BLOCATE_FIX = { "keepass", "keepassxc", "bitwarden", "1password", "lastpass", "dashlane", "nordpass", "enpass", "roboform", "authy", "keeper", "proton pass", "protonpass",
+        "revolut", "binance", "ledger live", "exodus", "trezor", "electrum", "metatrader", "trader workstation", "coinbase", "kraken", "bitpanda", "etoro", "atomic wallet" };
+    public static string[] blocateUtilizator = new string[0];
+    static string Simplu(string t) { var sb = new StringBuilder(" "); foreach (char ch in (t ?? "").ToLowerInvariant().Normalize(NormalizationForm.FormD)) { var cat = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch); if (cat == System.Globalization.UnicodeCategory.NonSpacingMark) continue; sb.Append(char.IsLetterOrDigit(ch) ? ch : ' '); } return System.Text.RegularExpressions.Regex.Replace(sb.ToString() + " ", " +", " "); }
+    static bool EBlocata(IntPtr h)
+    {
+        if (h == IntPtr.Zero) return false; h = Radacina(h); uint pid = Pid(h); string proc = Proces(pid);
+        if (proc == "ApplicationFrameHost") pid = PidInterior(h, pid);
+        var id = Identitate(pid); string tot = Simplu(Proces(pid) + " " + id[0] + " " + id[1].Replace(".exe", "").Replace(".EXE", ""));
+        foreach (var b in BLOCATE_FIX) if (tot.Contains(" " + b + " ")) return true;
+        string totT = Simplu(Proces(pid) + " " + id[0] + " " + id[1] + " " + Titlu(h));
+        foreach (var b in blocateUtilizator) { string x = Simplu(b).Trim(); if (x.Length >= 2 && totT.Contains(" " + x + " ")) return true; }
+        return false;
+    }
+    static void PazaBlocaj(IntPtr h, bool siFata)
+    {
+        if (EBlocata(h) || (siFata && EBlocata(W.GetForegroundWindow()))) throw new Refuz("blocat", "Fereastra e blocată (parole, bani sau aleasă de tine). Jarvis nu lucrează în ea.");
     }
     // Calculatorul e blocat? Windows o spune pentru sesiunea de acum (WTSSessionInfoEx: semnul 0 înseamnă blocat). Pe Windows 11 ecranul de blocare e al procesului LockApp și nu apare
     // printre ferestrele obișnuite, deci nu ajunge să-i căutăm clasa. Dacă Windows nu răspunde, rămâne ce se vede: fereastra din față.

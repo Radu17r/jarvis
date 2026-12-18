@@ -251,6 +251,8 @@ static class Pornire
             f.SetApartmentState(ApartmentState.STA); f.Start(); // clipboardul și meniul cer un fir STA
         }
         static string Mci(string c) { var r = new StringBuilder(256); int e = mciSendString(c, r, 256, IntPtr.Zero); if (e != 0) throw new Exception("MCI " + e + ": " + c.Split(' ')[0]); return r.ToString(); }
+        // M11: produsul și numele original din fișierul programului (un manager de parole redenumit rămâne recunoscut).
+        static string Produsul(IntPtr f) { try { uint p; GetWindowThreadProcessId(f, out p); var v = Process.GetProcessById((int)p).MainModule.FileVersionInfo; return ((v.ProductName ?? "") + " | " + (v.FileDescription ?? "") + " | " + (v.OriginalFilename ?? "")).Substring(0, Math.Min(200, ((v.ProductName ?? "") + " | " + (v.FileDescription ?? "") + " | " + (v.OriginalFilename ?? "")).Length)); } catch { return ""; } }
         static string Aplicatia(IntPtr f) { try { uint p; GetWindowThreadProcessId(f, out p); return Process.GetProcessById((int)p).ProcessName; } catch { return ""; } }
         /// Câmpul în care se scrie e unul de parolă? (doar câmpurile Win32 obișnuite spun asta)
         static bool Parola(IntPtr f)
@@ -275,7 +277,7 @@ static class Pornire
         static Dictionary<string, object> Trimite(string cale, byte[] corp, string tip, string aplicatie, string titlu)
         {
             string a = Adresa(); if (a == null) throw new Exception("serverul nu e pornit");
-            var c = (HttpWebRequest)WebRequest.Create(a + cale); c.Method = "POST"; c.ContentType = tip; c.Headers["x-jarvis"] = "1"; string k = Cheie(); if (k != null) c.Headers["x-jarvis-cheie"] = k; c.Headers["x-aplicatie"] = aplicatie; c.Headers["x-titlu"] = Uri.EscapeDataString(titlu ?? ""); c.Timeout = 90000; c.Proxy = null; // cheia serverului local (R1), ca la celelalte cereri ale pictogramei
+            var c = (HttpWebRequest)WebRequest.Create(a + cale); c.Method = "POST"; c.ContentType = tip; c.Headers["x-jarvis"] = "1"; string k = Cheie(); if (k != null) c.Headers["x-jarvis-cheie"] = k; c.Headers["x-aplicatie"] = aplicatie; c.Headers["x-titlu"] = Uri.EscapeDataString(titlu ?? ""); c.Headers["x-produs"] = Uri.EscapeDataString(Produsul(GetForegroundWindow())); c.Timeout = 90000; c.Proxy = null; // cheia serverului local (R1), ca la celelalte cereri ale pictogramei
             using (var s = c.GetRequestStream()) s.Write(corp, 0, corp.Length);
             HttpWebResponse r; try { r = (HttpWebResponse)c.GetResponse(); } catch (WebException e) { r = e.Response as HttpWebResponse; if (r == null) throw; }
             using (r) using (var t = new StreamReader(r.GetResponseStream(), Encoding.UTF8)) return new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(t.ReadToEnd()) ?? new Dictionary<string, object>();
@@ -315,7 +317,7 @@ static class Pornire
             meniu.Closed += delegate { Application.ExitThread(); };
             meniu.Show(Cursor.Position); meniu.Focus(); Application.Run();
             meniu.Dispose(); if (stil == null) return;
-            var j = new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "text", selectat }, { "stil", stil }, { "aplicatie", aplicatie }, { "titlu", titlu } });
+            var j = new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "text", selectat }, { "stil", stil }, { "aplicatie", aplicatie }, { "titlu", titlu }, { "produs", Produsul(f) } });
             var r = Trimite("/api/atelier/rescrie", Encoding.UTF8.GetBytes(j), "application/json", aplicatie, titlu);
             object nou; if (r.TryGetValue("text", out nou) && !string.IsNullOrEmpty(nou as string)) Lipeste(f, (string)nou); else { object e; if (r.TryGetValue("eroare", out e)) Spune(Convert.ToString(e)); }
         }
