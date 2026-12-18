@@ -8,7 +8,9 @@ export const MODEL_RAPID = 'claude-haiku-5-5';
 /** Prețul Haiku 5.5, în dolari pe milion de tokeni: intrare, ieșire, scriere și citire din cache; căutarea, pe bucată. */
 export const PRET_RAPID = { intrare: 0.10, iesire: 0.50, scris: 0.125, citit: 0.01, cautare: 0.01 };
 const URL_API = 'https://api.anthropic.com/v1/messages';
-const SEMN = /^\s*⟦\s*URC\s+([1-5])(?:\s+([a-z0-9_-]+))?\s*⟧/i, INCEPUT = '⟦URC';
+const SEMN = /^\s*(?:⟦|\[\[)\s*URC\s+([1-5])(?:\s+([a-z0-9_-]+))?\s*(?:⟧|\]\])/i, INCEPUT = '⟦URC';
+// Semnul scris după un răspuns (Haiku a răspuns și apoi a urcat totuși) nu ajunge pe ecran.
+const SEMN_ORIUNDE = /(?:⟦|\[\[)\s*URC\b[^⟧\]]{0,40}(?:⟧|\]\])/gi;
 
 /** Regula de la sfârșitul mesajului, când Haiku poate urca cererea. Stă în mesaj, nu în instrucțiuni, ca prefixul din cache să fie același și fără ea. */
 export const regulaUrca = (ale) => `\n\nÎntâi hotărăști în gând, fără să scrii hotărârea sau ce urmează să faci. Dacă poți răspunde bine în 1-3 propoziții, cu ce știi și cu uneltele tale (căutarea pe internet, prognoza), începi direct cu răspunsul. Altfel nu răspunzi deloc și scrii doar ⟦URC n agent⟧, fără alt text. n e nivelul: 2 redactare, căutare amplă, rezumat; 3 lucru într-o aplicație, pe calculator sau cu fișierele lui, câțiva pași; 4 analiză, depanare, decizii cu miză; 5 construcție lungă, cu zeci de pași. agent e unul dintre: ${ale.map((a) => `${a.id} (${a.nume})`).join(', ') || 'niciunul'}; dacă niciunul nu se potrivește clar, scrii niciunul. Urci mereu când cererea cere un text de folosit mai departe (o postare, un mesaj, un e-mail, o ofertă, o descriere): acela e nivelul 2. Urci și când cererea cere să trimiți, să scrii sau să schimbi ceva, să citești mailuri sau fișiere ori să lucrezi într-o aplicație. Un nume de model pomenit în cerere nu ridică nivelul.`;
@@ -52,6 +54,19 @@ export async function raspundeRapid({ cheie, sistem, mesaj, unelte = [], urca = 
     if (!r.ok) { let m = ''; try { m = (await r.json())?.error?.type ?? ''; } catch {} throw esec(Object.assign(new Error(`calea rapidă: API-ul a răspuns ${r.status}${m ? ' ' + m : ''}`), { status: r.status })); }
     const blocuri = [], u = {}; let oprire = null, tampon = '', hotarat = !(urca && runda === 0), deRunda = '';
     const scrie = (bucata) => { if (!bucata) return; deRunda += bucata; aInceput = true; emite({ tip: 'text', bucata }); };
+    // Ține pe loc textul de la un „⟦” sau „[[” până se vede dacă e semnul de urcare; semnul nu se scrie.
+    let retinut = '';
+    const scrieFiltrat = (bucata, final = false) => {
+      retinut += bucata ?? '';
+      for (;;) {
+        const i = retinut.search(/⟦|\[\[/); if (i < 0) { scrie(retinut); retinut = ''; return; }
+        if (i > 0) { scrie(retinut.slice(0, i)); retinut = retinut.slice(i); }
+        const j = retinut.search(/⟧|\]\]/);
+        if (j < 0) { if (!final && retinut.length < 48) return; if (!/^(?:⟦|\[\[)\s*URC\b/i.test(retinut)) scrie(retinut); retinut = ''; return; }
+        const bloc = retinut.slice(0, j + (retinut[j] === '⟧' ? 1 : 2)); retinut = retinut.slice(bloc.length);
+        if (!/^(?:⟦|\[\[)\s*URC\b/i.test(bloc)) scrie(bloc);
+      }
+    };
     try {
       for await (const e of evenimente(r.body)) {
         if (e.type === 'message_start') Object.assign(u, e.message?.usage ?? {});
@@ -64,13 +79,13 @@ export async function raspundeRapid({ cheie, sistem, mesaj, unelte = [], urca = 
           const b = blocuri[e.index]; if (!b) continue;
           if (e.delta.type === 'text_delta') {
             b.text += e.delta.text;
-            if (hotarat) { scrie(e.delta.text); continue; }
+            if (hotarat) { scrieFiltrat(e.delta.text); continue; }
             // Primele caractere hotărăsc: semnul de urcare oprește fluxul; orice alt început curge spre ecran.
             tampon += e.delta.text; const s = tampon.trimStart(); if (!s) continue;
             const m = s.match(SEMN);
             if (m) { ctl.abort(); cost += costDin({ ...u, output_tokens: 12 }); const ag = String(m[2] ?? 'niciunul').toLowerCase(); return { text: '', cost, cautari, aInceput, urca: { nivel: Number(m[1]), agent: urca.some((a) => a.id === ag) ? ag : 'niciunul' } }; }
-            if ((INCEPUT.startsWith(s.slice(0, INCEPUT.length)) || s.startsWith('⟦')) && s.length < 40 && !s.includes('⟧')) continue; // poate fi încă semnul: mai așteaptă
-            hotarat = true; scrie(tampon); tampon = '';
+            if ((INCEPUT.startsWith(s.slice(0, INCEPUT.length)) || s.startsWith('⟦') || '[[URC'.startsWith(s.slice(0, 5).toUpperCase())) && s.length < 40 && !s.includes('⟧') && !s.includes(']]')) continue; // poate fi încă semnul: mai așteaptă
+            hotarat = true; scrieFiltrat(tampon); tampon = '';
           } else if (e.delta.type === 'input_json_delta') b._json += e.delta.partial_json ?? '';
           else if (e.delta.type === 'citations_delta') (b.citations ??= []).push(e.delta.citation);
         } else if (e.type === 'content_block_stop') {
@@ -80,7 +95,8 @@ export async function raspundeRapid({ cheie, sistem, mesaj, unelte = [], urca = 
       }
     } catch (e) { cost += costDin(u); throw esec(e); }
     const aici = u.server_tool_use?.web_search_requests ?? 0; cautari += aici; cost += costDin(u, aici);
-    if (!hotarat && tampon) scrie(tampon); // un răspuns atât de scurt încât n-a apucat să hotărască
+    if (!hotarat && tampon) scrieFiltrat(tampon); // un răspuns atât de scurt încât n-a apucat să hotărască
+    scrieFiltrat('', true);
     if (oprire === 'tool_use') {
       const cerute = blocuri.filter((b) => b?.type === 'tool_use'), rezultate = [];
       for (const b of cerute) {
@@ -95,5 +111,5 @@ export async function raspundeRapid({ cheie, sistem, mesaj, unelte = [], urca = 
     text = deRunda; break;
   }
   if (!text.trim()) throw esec(new Error('calea rapidă: niciun răspuns'));
-  return { text: text.trim(), cost, cautari, urca: null, aInceput };
+  return { text: text.replace(SEMN_ORIUNDE, '').trim(), cost, cautari, urca: null, aInceput };
 }

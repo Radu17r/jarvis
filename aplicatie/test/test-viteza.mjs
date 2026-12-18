@@ -124,6 +124,21 @@ const mesajSse = (blocuri, oprire = 'end_turn', u = { input_tokens: 1000, cache_
 /** Dublul API-ului: joacă răspunsurile pe rând și ține minte cererile. */
 const apiDublu = (...raspunsuri) => { const cereri = []; return { cereri, cere: async (u, o) => { cereri.push({ u, o, corp: JSON.parse(o.body) }); const r = raspunsuri[Math.min(cereri.length, raspunsuri.length) - 1]; return typeof r === 'function' ? r() : r; } }; };
 const R3 = await import('../rapid.mjs');
+test('calea rapidă: semnul de urcare scris după un răspuns, ca ⟦URC⟧ sau [[URC]], nu ajunge pe ecran', async () => {
+  for (const [bucati, astept] of [
+    [['Nu am destul ca să știu ce vrei. ', '⟦URC 2 nici', 'unul⟧'], 'Nu am destul ca să știu ce vrei.'],
+    [['Nu am destul. ', '[[URC 2 niciunul]]'], 'Nu am destul.'],
+    [['Lista: [[a]] și ⟦b⟧ rămân.'], 'Lista: [[a]] și ⟦b⟧ rămân.'],
+  ]) {
+    const api = apiDublu(() => mesajSse(blocText(0, bucati))), ev = [];
+    const r = await R3.raspundeRapid({ cheie: 'k', cere: api.cere, sistem: 'S', mesaj: 'M', urca: [{ id: 'vreme' }], emite: (e) => ev.push(e) });
+    assert.equal(r.text, astept); assert.equal(r.urca, null);
+    assert.doesNotMatch(ev.filter((e) => e.tip === 'text').map((e) => e.bucata).join(''), /URC/);
+  }
+  const api = apiDublu(() => mesajSse(blocText(0, ['[[URC 3 vreme]]'])));
+  const r = await R3.raspundeRapid({ cheie: 'k', cere: api.cere, sistem: 'S', mesaj: 'M', urca: [{ id: 'vreme' }] });
+  assert.deepEqual(r.urca, { nivel: 3, agent: 'vreme' }, 'la început, și forma cu paranteze drepte urcă cererea');
+});
 test('calea rapidă: o cerere sigură de nivel 1 pe credit API merge direct la API, fără procesul Claude Code; gândire oprită, efort mic, instrucțiunile în cache', async () => {
   SDK.apeluri = []; SDK.judecati = []; const api = apiDublu(() => mesajSse(blocText(0, ['Leonardo ', 'da Vinci.'])));
   const r = await cer('Cine a pictat Gioconda?', { plata: 'automat', rapid: { cheie: 'sk-ant-proba', cere: api.cere } });

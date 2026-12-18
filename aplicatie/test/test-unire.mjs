@@ -61,8 +61,8 @@ test('tabla de lucrări primește tura de noapte, rulările Claude Code și expo
   assert.match(citeste('noapte.mjs'), /lucrari\.pune\(\{ id: 'noapte:' \+ t\.id, fel: 'noapte'/); assert.match(citeste('flux-server.mjs'), /d\.lucrari\?\.pune\(\{ id: 'cc:' \+ r\.id, fel: 'claude-code'/); assert.match(citeste('media-server.mjs'), /lucrari\.pune\(\{ id, fel: 'randare'/);
   assert.match(server, /creeazaFlux\(\{ lucrari, /); assert.match(citeste('interfata-server.mjs'), /lucrari\.leaga\(semnaleaza\)/);
 });
-test('versiunea 2.0.3 pe calculator, 1.5.0 pe telefon', () => {
-  assert.equal(JSON.parse(citeste('package.json')).version, '2.0.3');
+test('versiunea 2.0.4 pe calculator, 1.5.0 pe telefon', () => {
+  assert.equal(JSON.parse(citeste('package.json')).version, '2.0.4');
   const gradle = citeste('..', 'android', 'app', 'build.gradle.kts'); assert.match(gradle, /versionName = "1\.5\.0"/); assert.match(gradle, /versionCode = 8\b/);
 });
 

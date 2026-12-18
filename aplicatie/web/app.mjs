@@ -604,6 +604,18 @@ $$('[data-panou]').forEach((b) => b.onclick = () => { inchidePanourile(b); const
 addEventListener('pointerdown', (e) => { if (!e.target.closest('aside, [data-panou]')) inchidePanourile(); });
 // Meniul de panouri: foile secundare (Rețete, Cronologie, Studio, Clienți, Gust, Noaptea, Costuri) stau sub un singur buton, ca antetul să încapă și pe telefon. Fiecare modul își pune singur butonul în listă.
 const bPanouri = $('#b-panouri'), listaPanouri = $('#lista-panouri');
+// Meniul cu trei linii (doar pe telefon): toate butoanele antetului, plus Setările, într-o singură listă.
+{
+  const cap = $('header'), bMeniu = $('#b-hamburger'), lista = $('#butoane'), bSetari = $('#b-setari'), locSetari = bSetari.nextSibling;
+  const meniu = (d) => {
+    cap.classList.toggle('meniu-deschis', d); bMeniu.setAttribute('aria-expanded', d);
+    if (d) lista.append(bSetari); else cap.insertBefore(bSetari, locSetari);
+  };
+  bMeniu.onclick = () => meniu(!cap.classList.contains('meniu-deschis'));
+  lista.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b !== bPanouri && cap.classList.contains('meniu-deschis')) setTimeout(() => meniu(false)); });
+  addEventListener('pointerdown', (e) => { if (cap.classList.contains('meniu-deschis') && !e.target.closest('#butoane, #b-hamburger')) meniu(false); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && cap.classList.contains('meniu-deschis')) { meniu(false); bMeniu.focus(); } });
+}
 const meniuPanouri = (d) => { bPanouri.setAttribute('aria-expanded', d); listaPanouri.hidden = !d; };
 bPanouri.onclick = () => { const d = listaPanouri.hidden; inchidePanourile(); meniuPanouri(d); };
 listaPanouri.addEventListener('click', (e) => { if (e.target.closest('button')) meniuPanouri(false); });

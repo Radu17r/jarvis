@@ -155,7 +155,7 @@ class MainActivity : Activity() {
         conectare?.let { cadru.removeView(it) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(getColor(R.color.fundal)); setPadding(Ui.dp(this@MainActivity, 22), Ui.dp(this@MainActivity, 10), Ui.dp(this@MainActivity, 22), Ui.dp(this@MainActivity, 22)); isClickable = true }
         col.addView(Ui.titlu(this, "Conectează telefonul"))
-        col.addView(Ui.text(this, "Pe calculator, în Jarvis, apasă Configurare, apoi Telefon. Scanează codul de acolo sau lipește linkul aici.", true))
+        col.addView(Ui.text(this, "Pe calculator, în Jarvis: Setări › General › Pașii de configurare › Telefon › Arată codul pentru telefon. Scanează codul sau lipește linkul aici.", true))
         val camp = EditText(this).apply {
             hint = "Linkul de pe calculator"; textSize = 15f; setTextColor(getColor(R.color.text)); setHintTextColor(getColor(R.color.text_stins))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI; maxLines = 3

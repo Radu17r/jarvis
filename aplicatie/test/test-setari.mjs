@@ -165,8 +165,8 @@ test('tema luminoasă păstrează portocaliul și nu lasă culori închise scris
 });
 
 /* ---------- Pachetul ---------- */
-test('versiunea 2.0.3 și fișierele noi sunt în lista de construire și în cea a paginii de telefon', () => {
-  const p = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')); assert.equal(p.version, '2.0.3'); assert.match(p.homepage, /^https:\/\/github\.com\//);
+test('versiunea 2.0.4 și fișierele noi sunt în lista de construire și în cea a paginii de telefon', () => {
+  const p = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')); assert.equal(p.version, '2.0.4'); assert.match(p.homepage, /^https:\/\/github\.com\//);
   const sw = sursa('sw.js'); for (const f of ['i18n.mjs', 'setari.mjs']) assert.ok(sw.includes(`'${f}'`), f + ' lipsește din sw.js');
   const server = readFileSync(join(AICI, 'server.mjs'), 'utf8'); for (const f of ['i18n.mjs', 'setari.mjs', 'voce-locala.mjs']) assert.ok(server.includes(`'${f}'`), f + ' nu e servit');
 });
