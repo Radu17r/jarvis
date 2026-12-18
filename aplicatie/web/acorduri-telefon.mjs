@@ -25,7 +25,7 @@ export function creeazaAcorduriTelefon({ leg, A = globalThis.JarvisAndroid, web 
   }
   async function arata(q) {
     if (!q || typeof q.id !== 'string' || aratate.has(q.id) || raspunse.has(q.id) || !pornit()) return;
-    aratate.add(q.id); const o = { id: q.id, titlu: String(q.titlu ? dinServer(q.titlu) : T('acord.notificare')).slice(0, 120), detalii: String(q.detalii ?? '').slice(0, DETALII) };
+    aratate.add(q.id); const o = { id: q.id, titlu: String(q.titlu ? dinServer(q.titlu) : T('acord.notificare')).slice(0, 120), detalii: (String(q.detalii ?? '').length > DETALII ? String(q.detalii).slice(0, DETALII - 1) + '…' : String(q.detalii ?? '')) }; // „…”: restul e pe ecranul calculatorului
     try { if (nativ) await nativ.cere('acord-arata', o); else await web.arata(o); } catch {}
   }
   function inchide(id) {
@@ -67,7 +67,7 @@ export function notificariWeb({ sw = globalThis.navigator?.serviceWorker, N = gl
   const cu = async (f) => { const r = await sw.ready; return f(r); };
   return {
     // Cu pagina în față cardul e deja pe ecran; notificarea e pentru când telefonul arată altceva.
-    arata: (q) => (N.permission === 'granted' && ascuns() ? cu((r) => r.showNotification(q.titlu, { body: q.detalii.slice(0, 300), tag: 'acord-' + q.id, data: { acord: q.id }, requireInteraction: true, actions: [{ action: 'da', title: 'Da' }, { action: 'nu', title: 'Nu' }] })) : Promise.resolve()),
+    arata: (q) => (N.permission === 'granted' && ascuns() ? cu((r) => r.showNotification(q.titlu, { body: q.detalii.slice(0, 300) + (q.detalii.length > 300 ? '…' : ''), tag: 'acord-' + q.id, data: { acord: q.id }, requireInteraction: true, actions: [{ action: 'da', title: 'Da' }, { action: 'nu', title: 'Nu' }] })) : Promise.resolve()),
     inchide: (id) => cu(async (r) => { for (const n of await r.getNotifications({ tag: 'acord-' + id })) n.close(); }),
     inchideTot: () => cu(async (r) => { for (const n of await r.getNotifications()) if (n.tag?.startsWith('acord-')) n.close(); }),
     laRaspuns(f) { ascultatori.add(f); return () => ascultatori.delete(f); },

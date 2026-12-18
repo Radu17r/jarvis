@@ -15,6 +15,7 @@ import { prognoza } from './unelte.mjs';
 import { sursaVreme } from './vreme-met.mjs';
 
 import { parseJson } from './json-sigur.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 const F_JURNAL = join(PRIVAT, 'jurnal-iesiri.json'), F_ANUNTATE = join(PRIVAT, 'vreme-anuntate.json'), ZI = 864e5;
 const PUNCTE = ['N', 'NE', 'E', 'SE', 'S', 'SV', 'V', 'NV'];
 export const directie = (grade) => (Number.isFinite(grade) ? PUNCTE[Math.round(grade / 45) % 8] : '');
@@ -173,8 +174,8 @@ const NUME_FAZA = { noua: 'lună nouă', 'crai-nou': 'crai nou', 'primul-patrar'
 export function textTipare(t, { fel = null, loc = '' } = {}) {
   const ce = `${fel ? { pescuit: 'pescuit', vant: 'vânt', altul: 'ieșiri' }[fel] : 'ieșiri'}${loc ? ` la ${loc}` : ''}`;
   if (!t.cate) return `Nu am nicio ieșire în jurnal (${ce}). Spune-mi după o ieșire: unde, ce a mers, ce ai prins.`;
-  if (!t.gata) return `Am ${t.cate} ieșiri în jurnal (${ce}), dintre care ${t.notate} notate cu „a mers” sau „nu a mers”. Sub ${t.minim} notate nu trag concluzii: ar fi întâmplare.`;
-  const r = [`Pe ${t.notate} ieșiri notate (${ce}), ${t.bune} au mers.`], c = t.comparatie;
+  if (!t.gata) return `Am ${cate(t.cate, '1 ieșire', 'ieșiri')} în jurnal (${ce}), dintre care ${t.notate} notate cu „a mers” sau „nu a mers”. Sub ${t.minim} notate nu trag concluzii: ar fi întâmplare.`;
+  const r = [`Pe ${cate(t.notate, '1 ieșire notată', 'ieșiri notate')} (${ce}), ${t.bune} au mers.`], c = t.comparatie;
   if (c.presiune.bune != null && c.presiune.rele != null) r.push(`Presiunea medie: ${c.presiune.bune} hPa când a mers, ${c.presiune.rele} când nu.`);
   if (c.vant.bune != null && c.vant.rele != null) r.push(`Vântul mediu: ${c.vant.bune} noduri când a mers, ${c.vant.rele} când nu.`);
   const loc0 = t.locuri.find((x) => x.cate >= 3); if (loc0) r.push(`Cel mai bine: ${loc0.loc} (${loc0.bune} din ${loc0.cate}).`);

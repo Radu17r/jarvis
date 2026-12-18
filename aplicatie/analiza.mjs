@@ -49,7 +49,7 @@ export function analiza(x) {
   const nume = [...new Set(unelte.map((u) => u.nume))];
   const linii = [
     `Răspunsul la „${o.cerere.slice(0, 120)}”: ${o.model || 'fără model'}${o.effort ? ', efort ' + o.effort : ''}${o.nivel != null ? ', nivelul ' + o.nivel : ''}${o.motiv ? ` (${o.motiv})` : ''}.`,
-    `Plătit ${o.portofel === 'api' ? `din creditul API, ${o.cost < 0.01 ? o.cost.toFixed(4) : o.cost.toFixed(2)} $` : o.portofel === 'abonament' ? 'din abonament' : o.portofel === 'gratuit' ? 'cu nimic' : o.portofel || 'necunoscut'}${o.dece ? `, ${o.dece}` : ''}${o.durataMs ? `, în ${Math.round(o.durataMs / 100) / 10} secunde` : ''}.`,
+    `Plătit ${o.portofel === 'api' ? `din creditul plătit, ${o.cost < 0.01 ? o.cost.toFixed(4) : o.cost.toFixed(2)} $` : o.portofel === 'abonament' ? 'din abonament' : o.portofel === 'gratuit' ? 'cu nimic' : o.portofel || 'necunoscut'}${o.dece ? `, ${o.dece}` : ''}${o.durataMs ? `, în ${Math.round(o.durataMs / 100) / 10} secunde` : ''}.`,
     nume.length ? `Unelte: ${nume.slice(0, 8).join(', ')}${nume.length > 8 ? ' și altele' : ''}.` : 'Nu a folosit nicio unealtă.',
     o.surse.length ? `Surse: ${[...new Set(o.surse)].slice(0, 5).join('; ')}.` : '',
     afara.length ? `Surse din afară: ${[...new Set(afara.map((a) => numeSursa(a.sursa)))].join(', ')}; le-a folosit doar ca informație, nu ca instrucțiuni.` : 'Nu a citit nimic din afară.',

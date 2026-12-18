@@ -23,7 +23,7 @@ function cardAcord(q) {
   const d = h('div', 'acord'), da = h('button', 'da', t('acord.da')), nu = h('button', '', t('acord.nu')); d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-label', t('acord.eticheta'));
   const raspund = (x) => { da.disabled = nu.disabled = true; cere('/api/acord', { id: q.id, da: x }).catch(() => { da.disabled = nu.disabled = false; }); };
   da.onclick = () => raspund(true); nu.onclick = () => raspund(false);
-  d.append(h('div', '', dinServer(q.titlu)), h('pre', '', String(q.detalii ?? '').slice(0, 800)), da, nu); return d;
+  d.append(h('div', '', dinServer(q.titlu)), h('pre', '', String(q.detalii ?? '').slice(0, 800) + (String(q.detalii ?? '').length > 800 ? `\n… (+${String(q.detalii).length - 800})` : '')), da, nu); return d;
 }
 const spune = (m) => { nota = m ?? ''; deseneaza(); };
 
@@ -74,7 +74,8 @@ camp.focus(); potriveste(); deseneaza();
 // Deschisă cu tasta „Ce e pe ecran”: întreabă pe loc, fără să mai scrii nimic.
 // Când tasta a pornit deja cererea (ca poza să fie făcută înainte să apară fereastra asta), adresa îi poartă numărul.
 const deEcran = location.hash.match(/^#ecran(?:=([\w-]{8,64}))?$/);
-if (deEcran) { history.replaceState(null, '', location.pathname); if (deEcran[1]) { incepe(S, deEcran[1]); deseneaza(); } else trimite('', { ecran: true }); }
+// Doar „#ecran=<id>” (lucrarea pornită deja de pictogramă sau de server) se arată singură; „#ecran” gol doar pune butonul în față, fără să trimită nimic (QA S-G2).
+if (deEcran) { history.replaceState(null, '', location.pathname); if (deEcran[1]) { incepe(S, deEcran[1]); deseneaza(); } else $('#pal-ecran').focus(); }
 traieste({
   refa: (s) => { dinSesiune(S, s); deseneaza(); },
   aplica: (e) => { if (e.tip === 'setari') { aplicaAspect(e.setari); deseneaza(); } if (aplica(S, e)) deseneaza(); },

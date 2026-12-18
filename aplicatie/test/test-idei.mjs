@@ -189,7 +189,7 @@ test('estimarea: doar de la nivelul 3, din prețuri sau din mediana cererilor la
   assert.equal(E.trebuieIntrebat(e, { pragCost: 0.5 }), true);
   assert.equal(E.trebuieIntrebat({ ...e, portofel: 'abonament' }, { pragCost: 0.5 }), false, 'pe abonament nu se întreabă');
   assert.equal(E.trebuieIntrebat(e, { intrebaCost: false, pragCost: 0.5 }), false);
-  assert.match(E.textEstimare(e), /^Estimare: cam .* \$ din creditul API, ~.* tokeni, .*cu Opus 5\.5\.$/);
+  assert.match(E.textEstimare(e), /^Estimare: cam .* \$ din creditul plătit, ~.* tokeni, .*cu Opus 5\.5\.$/);
   const cc = E.estimeazaCC('Opus 5.5', 'abonament'); assert.equal(cc.minute, 15); assert.match(E.textEstimare(cc), /pe abonament/);
 });
 test('peste prag, Jarvis întreabă; „nu” oprește lucrarea; sub prag doar arată estimarea', async () => {
@@ -241,7 +241,7 @@ test('„analiză” se recunoaște; analiza spune modelul, plata, sursele, cara
   const a = AN.analiza({ cerere: 'Cât costă drona?', raspuns: 'Cam 4000 lei.', model: 'Sonnet 5.5', nivel: 2, portofel: 'api', cost: 0.012, motiv: 'căutare pe web',
     meta: { durataMs: 4200, unelte: [{ nume: 'WebSearch', sursa: 'pret drona' }, { nume: 'WebFetch', sursa: 'https://magazin.ro' }], dinAfara: [{ sursa: 'web' }, { sursa: 'cautare' }] } });
   assert.equal(a.incredere.nivel, 'mare'); assert.deepEqual(a.surse, ['pret drona', 'https://magazin.ro']);
-  assert.match(a.text, /Sonnet 5\.5/); assert.match(a.text, /din creditul API, 0\.01 \$/); assert.match(a.text, /Surse din afară: pagini web, căutare web; le-a folosit doar ca informație/); assert.doesNotMatch(a.text, /cautare/, 'cu diacritice, ca pe ecran'); assert.match(a.text, /4\.2 secunde/);
+  assert.match(a.text, /Sonnet 5\.5/); assert.match(a.text, /din creditul plătit, 0\.01 \$/); assert.match(a.text, /Surse din afară: pagini web, căutare web; le-a folosit doar ca informație/); assert.doesNotMatch(a.text, /cautare/, 'cu diacritice, ca pe ecran'); assert.match(a.text, /4\.2 secunde/);
   assert.equal(AN.incredere({ meta: { injectie: ['x'] } }).nivel, 'mica');
   assert.equal(AN.incredere({ raspuns: 'Nu sunt sigur, probabil e așa.' }).nivel, 'mica');
   assert.equal(AN.incredere({ eroare: true }).nivel, 'mica');

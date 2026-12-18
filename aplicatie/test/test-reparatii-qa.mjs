@@ -142,7 +142,7 @@ test('R4 imperativele scurte mută butoanele; valorile în afara 0–100 se refu
 });
 
 /* ---------- #13 consum.json stricat ---------- */
-test('#13 consum.json stricat: copie păstrată, creditul API socotit terminat, fișierul nu e rescris cu 0', () => {
+test('#13 consum.json stricat: copie păstrată, creditul plătit socotit terminat, fișierul nu e rescris cu 0', () => {
   for (const continut of ['{ stricat', 'null']) {
     const d = mkdtempSync(join(D, 'consum-')); writeFileSync(join(d, 'config.json'), JSON.stringify({ nume: 'Ana', motor: 'claude', gata: true, folder: join(d, 'lucru') })); writeFileSync(join(d, 'consum.json'), continut);
     const r = separat(d, `const C = await import(${JSON.stringify(url('creier.mjs'))}); C.noteazaCheltuiala(1); console.log(JSON.stringify({ stricat: C.eConsumStricat() }));`);
@@ -219,6 +219,44 @@ test('A4/A7: textul microfonului are o variantă pentru aplicația Android; indi
   const L = (await import('../web/texte-legal.mjs')).TEXTE_LEGAL ?? (await import('../web/texte-legal.mjs')).default;
   const ro = JSON.stringify(L ?? {}); if (ro.length > 2) assert.match(ro, /l\.ac\.microfon\.text\.telefon/);
   assert.ok(I18.t('mod.conversatie.tel').length <= 22, I18.t('mod.conversatie.tel'));
+});
+
+/* ---------- 2.0.9 → următoarea: reparațiile rămase din RAPORT_QA ---------- */
+const sursa = (f) => readFileSync(join(AICI, f), 'utf8');
+test('C5b: setările care țin de un singur agent stau în pagina lui (Calculator, Vreme, Jarvis, Cum vorbește), nu în Setări; căutarea le găsește', () => {
+  const s = sursa('web/setari.mjs'), parti = s.slice(s.indexOf('const PARTI = {'), s.indexOf('const FOCUSABILE'));
+  for (const x of ['PARTI_INTERFATA.general', 'parteVorbire(', 'PARTI_LEGAL.vreme', 'PARTI_IDEI.jarvis']) assert.ok(!parti.includes(x), 'încă în Setări: ' + x);
+  const de = s.slice(s.indexOf('const DE_AGENT = {'), s.indexOf('function deseneazaAgent'));
+  for (const x of ['calculator:', 'vreme:', 'jarvis:', "'@vorbire':"]) assert.ok(de.includes(x), 'lipsește din pagina agentului: ' + x);
+  const legal = sursa('web/setari-legal.mjs'), conf = legal.slice(legal.indexOf('confidentialitate:'), legal.indexOf('vreme: (s, u)'));
+  assert.ok(!conf.includes("t('l.vreme')"), 'sursa vremii e încă în Confidențialitate');
+  const idei = sursa('web/setari-idei.mjs'), notif = idei.slice(idei.indexOf('notificari:'), idei.indexOf('jarvis:'));
+  for (const k of ["'ia.predare'", "'ia.promisiuni'", "'ia.pregatite'", "'ia.foaie.buton'"]) assert.ok(!notif.includes(k), 'încă în Notificări: ' + k);
+  const app = sursa('web/app.mjs');
+  for (const [tinta, agent] of [['ecranmare', 'calculator'], ['sursavreme', 'vreme'], ['unde', 'jarvis'], ['vorbire', '@vorbire']]) assert.match(app, new RegExp(tinta + ": \\['setari', \\(\\) => laSetareAgent\\('" + agent + "'\\)\\]"), tinta);
+  assert.ok(sursa('web/graf.mjs').includes('setariAgent?.(a.id)'));
+});
+
+test('U14/U26/U17: setările refuză null/true/liste ca procente și cheile moștenite; „stau în pat” nu schimbă localitatea, „stau în Arad” da', async () => {
+  const St = await import('../setari.mjs'), CS = await import('../comenzi-setari.mjs');
+  for (const v of [null, '', true, [50]]) assert.throws(() => St.verificaSetari({ caracter: { umor: v } }), /între 0 și 100/, JSON.stringify(v));
+  for (const o of [{ constructor: 1 }, JSON.parse('{"__proto__":{"x":1}}'), { toString: 'a' }]) assert.throws(() => St.verificaSetari(o), /necunoscută/);
+  for (const t of ['stau în pat', 'sunt la birou', 'sunt în mașină', 'stau la masa']) assert.equal(CS.comandaSetari(t, { s: S0 })?.schimbare?.locatie, undefined, t);
+  assert.equal(CS.comandaSetari('eu stau în Arad', { s: S0 })?.schimbare?.locatie?.oras, 'Arad');
+  assert.equal(CS.comandaSetari('eu stau in cluj', { s: S0 })?.schimbare?.locatie?.oras, 'Cluj'); // dictat, cu literă mică
+});
+test('U23/U24/U25: pe telefon, literele chirilice și spațiile invizibile nu ocolesc cardul; setările de securitate cu alt nume cer card; 2^64 se spune aproximativ', async () => {
+  const T = await import('../telefon-pc.mjs'), L = await import('../raspunsuri-locale.mjs');
+  for (const t of ['Trim\u0456te', 'Tri\u200bmite', '\u0405end']) assert.ok(T.acordPentru({ actiune: 'ecran.apasa', text: t }), JSON.stringify(t));
+  for (const care of ['Securitate și confidențialitate', 'Opțiuni pentru dezvoltatori']) assert.ok(T.acordPentru({ actiune: 'setare.deschide', care }), care);
+  assert.equal(T.motivBlocaj('com.wise.android', ''), 'financiar');
+  assert.match(L.calcul('cât face 2 la puterea 64'), /aproximativ/); assert.match(L.calcul('cât face 17 ori 23'), /391/);
+});
+test('S-E9/S-E10: releul pe http:// e refuzat înainte de orice cerere', async () => {
+  const R = await import('../releu-pc.mjs'), cereri = [];
+  const pc = R.creeazaReleu({ dosar: join(D, 'releu-http'), url: 'http://releu.example', invitatie: 'x', laSchimbare() {}, gestioneaza() {}, fetch: async (u) => { cereri.push(u); return new Response('{}'); } });
+  await assert.rejects(pc.imperechere('T'), /https/); pc.opreste(); assert.deepEqual(cereri, []);
+  assert.match(sursa('releu-pc.mjs'), /typeof q\.tip === 'string'/);
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

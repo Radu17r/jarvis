@@ -111,7 +111,7 @@ test('raportul: cifre, comparație cu săptămâna dinainte, propuneri fără mo
   assert.deepEqual(rap.pc.aplicatii.map((a) => [a.nume, a.min, a.inainteMin]), [['Adobe Premiere Pro', 630, 300], ['Google Chrome', 210, null]]); assert.equal(rap.pc.oraVarf ?? rap.pc.varf?.ora ?? 10, 10);
   assert.equal(rap.telefon, null); assert.ok(rap.lipsa.some((x) => /rețea/.test(x)));
   const o = rap.propuneri.optimizare.map((p) => p.ce).join(' | '), st = rap.propuneri.sters;
-  assert.match(o, /Discul C: e aproape plin/); assert.match(o, /dropbox lucrează mult în fundal/i); assert.match(o, /7 programe pornesc/); assert.match(o, /1 actualizări Windows/); assert.match(o, /are 23 luni/); assert.match(o, /fără pauză: 3 h 20 min/);
+  assert.match(o, /Discul C: e aproape plin/); assert.match(o, /dropbox lucrează mult în fundal/i); assert.match(o, /7 programe pornesc/); assert.match(o, /O actualizare Windows așteaptă/); assert.match(o, /are 23 luni/); assert.match(o, /fără pauză: 3 h 20 min/);
   assert.deepEqual(st.map((p) => [p.ce, !!p.actiune, !!p.doarCitire]), [['Cache Chrome', false, false], ['Instalatoare vechi din Descărcări', true, false], ['Coșul de reciclare', false, false], ['Program Vechi', true, false], ['Par dubluri pe G:', false, true]]);
   assert.deepEqual(st[3].actiune, { fel: 'deschide', tinta: 'aplicatii' }); // dezinstalarea o face omul: Jarvis doar deschide lista
   assert.deepEqual(rap.propuneri.functii, [{ id: 'f1', titlu: 'Agent de export script', dece: 'Ai stat mult în Premiere.', cum: 'Spui „exportă”.' }]); assert.deepEqual(rap.model, { nume: 'Haiku 5.5', cost: 0.0031, portofel: 'api' });

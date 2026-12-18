@@ -12,6 +12,7 @@ import { program } from './previzualizare.mjs';
 import * as IM from './imagine-masuri.mjs';
 
 import { parseJson } from './json-sigur.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 export const DOSAR = join(PRIVAT, 'triere');
 export const FOTO = /\.(jpe?g|png|tiff?|webp|heic|heif|cr2|cr3|nef|nrw|arw|srf|sr2|dng|raf|orf|rw2|pef|srw|3fr|iiq|x3f)$/i;
 /** RAW-uri proprietare: Lightroom citește notele lor din fișierul .xmp de lângă. JPEG, DNG, TIFF și HEIC își țin notele în ele, deci nu primesc .xmp. */
@@ -205,7 +206,7 @@ export function totaluri(s) {
   }
   t.serii = grupuri.size; return t;
 }
-export const rezumat = (s) => { const t = totaluri(s); return `${t.total} poze: ${t.pastrate} păstrate, ${t.respinse} respinse, ${t.deVazut} de văzut (${t.neclare} neclare, ${t.dubluri} dubluri, ${t.serii} serii, ${t.expunere} cu expunere slabă${s.ochi === 'da' ? `, ${t.ochi} cu ochii închiși` : ''})`; };
+export const rezumat = (s) => { const t = totaluri(s); return `${cate(t.total, '1 poză', 'poze')}: ${t.pastrate} păstrate, ${t.respinse} respinse, ${t.deVazut} de văzut (${t.neclare} neclare, ${t.dubluri} dubluri, ${t.serii} serii, ${t.expunere} cu expunere slabă${s.ochi === 'da' ? `, ${t.ochi} cu ochii închiși` : ''})`; };
 
 /** O pagină din sesiune pentru ecran, cu miniaturile ca date (pagina nu are voie la fișiere). Căile doar pe calculator. */
 export function pagina(sid, { filtru = 'toate', de = 0, cate = 48, cuCai = true, cuMiniaturi = true } = {}) {

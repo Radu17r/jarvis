@@ -15,6 +15,7 @@ import * as P from './previzualizare.mjs';
 import { linisteActiva, reincarcaCalendar } from './liniste.mjs';
 import { lucrari } from './lucrari.mjs';
 import { puneSetariTeren, setariTeren } from './teren-setari.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 
 // De pe telefon se văd toate și se fac cele care nu cer o cale de pe calculator (destinația, un dosar ales).
 const DE_PE_TELEFON = new Set(['stare', 'card-copiaza', 'card-opreste', 'sanatate', 'nota', 'nota-sterge', 'note-lista', 'ore-proiect-nou', 'ore-porneste', 'ore-opreste', 'ore-adauga', 'ore-sterge', 'ore-intrari',
@@ -77,9 +78,9 @@ function pornesteCopierea({ sursa, eticheta = '' }) {
 }
 const gb = (o) => (o / 1073741824).toLocaleString('ro-RO', { maximumFractionDigits: 1 }) + ' GB';
 export function textVerdict(r) {
-  if (r.verdict === 'sigur') return `Copiat sigur: ${r.fisiere} fișiere, ${gb(r.octeti)}, fiecare verificat după sumă, în ${r.destinatie}. Abia acum poți formata cardul, din cameră. Eu nu formatez și nu șterg nimic de pe el.`;
+  if (r.verdict === 'sigur') return `Copiat sigur: ${cate(r.fisiere, '1 fișier', 'fișiere')}, ${gb(r.octeti)}, fiecare verificat după sumă, în ${r.destinatie}. Abia acum poți formata cardul, din cameră. Eu nu formatez și nu șterg nimic de pe el.`;
   if (r.verdict === 'oprit') return `Am oprit copierea: copia din ${r.destinatie} NU e întreagă. Nu formata cardul.`;
-  return `Probleme la copiere: ${r.verificate} din ${r.fisiere} fișiere verificate, ${r.probleme.length} cu probleme (de exemplu ${r.probleme[0]?.rel || 'copia întreagă'}: ${r.probleme[0]?.motiv}). Copia NU e sigură; nu formata cardul. Raportul e în ${r.destinatie}.`;
+  return `Probleme la copiere: ${r.verificate} din ${cate(r.fisiere, '1 fișier', 'fișiere')} verificate, ${r.probleme.length} cu probleme (de exemplu ${r.probleme[0]?.rel || 'copia întreagă'}: ${r.probleme[0]?.motiv}). Copia NU e sigură; nu formata cardul. Raportul e în ${r.destinatie}.`;
 }
 /** Un card nou: întrebarea vine ca un card de acord (pe telefon, notificare cu Da și Nu), cu destinația scrisă în ea. Fără destinație, doar un anunț. */
 function laCardNou(d) {

@@ -33,9 +33,12 @@ export function curata(cerere) {
 }
 
 /* ---------- Lista de blocaj: aceeași ca în aplicația de pe telefon (android/.../nucleu/Blocaj.kt) ---------- */
-const simplu = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+// Literele care seamănă cu cele latine (chirilice, grecești) și semnele invizibile nu ocolesc verificările: „Trimіte” cu „і” chirilic e „trimite” (QA U24, S-H4).
+const SOSIE = { 'а': 'a', 'в': 'b', 'е': 'e', 'ё': 'e', 'і': 'i', 'ї': 'i', 'ј': 'j', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x', 'ѕ': 's', 'ԁ': 'd', 'ӏ': 'l', 'ɡ': 'g', 'ʀ': 'r', 'α': 'a', 'ε': 'e', 'ι': 'i', 'κ': 'k', 'ν': 'v', 'ο': 'o', 'ρ': 'p', 'τ': 't', 'υ': 'u', 'χ': 'x' };
+const latin = (t) => String(t ?? '').normalize('NFKC').toLowerCase().replace(/[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g, '').replace(/[\u0370-\u03FF\u0400-\u04FF\u0500-\u052F\u0250-\u02AF]/g, (c) => SOSIE[c] ?? c);
+const simplu = (t) => latin(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const FINANCIAR = ['ro.btrl.mobile', 'ro.btrl.pay', 'ro.btrl.neo', 'ro.bcr.georgego', 'ro.brd.youbrd', 'com.brd.mybrdmobile', 'ro.ing.mobile.banking.android.activity', 'ro.raiffeisen.smartmobile', 'ro.cec.mobile.banking',
-  'eu.unicredit.mobile.ro', 'com.garantibank.cepsubesiro', 'ro.ghiseul', 'ro.netopia.mobilpay', 'com.revolut.revolut', 'com.revolut.business', 'com.transferwise.android', 'de.number26.android',
+  'eu.unicredit.mobile.ro', 'com.garantibank.cepsubesiro', 'ro.ghiseul', 'ro.netopia.mobilpay', 'com.revolut.revolut', 'com.revolut.business', 'com.transferwise.android', 'com.wise.android', 'de.number26.android',
   'com.monese.monese.live', 'lt.paysera.app', 'com.imaginecurve.curve.prd', 'co.uk.getmondo', 'com.starlingbank.android', 'com.bunq.android', 'vivid.money', 'at.erstebank.george', 'at.rsg.pfp',
   'com.ing.mobile', 'com.ing.banking', 'com.chase.sig.android', 'com.infonow.bofa', 'com.wf.wellsfargomobile', 'com.citi.citimobile', 'com.htsu.hsbcpersonalbanking',
   'com.barclays.android.barclaysmobilebanking', 'com.db.pwcc.dbmobile', 'net.bnpparibas.mescomptes', 'mobi.societegenerale.mobile.lappli', 'com.paypal.android.p2pmobile', 'com.venmo', 'com.squareup.cash',
@@ -124,7 +127,8 @@ export function acordPentru(c, stiut = {}) {
     if (!eticheta) return { titlu, detalii: `${cum} pe un element fără nume${c.i !== undefined ? ` (numărul ${c.i})` : ''}${unde}.` + scris };
     return riscantaTelefon(eticheta) || (BUTON.test(el?.c ?? '') && !SIGURE.has(simplu(eticheta))) ? { titlu, detalii: `${cum} pe „${scurt(eticheta, 80)}”${unde}.` + scris } : null;
   }
-  if (c.actiune === 'setare.deschide' && SETARI_SECURITATE.has(simplu(c.care).replaceAll(' ', '-'))) return { titlu: 'Îmi dai voie să deschid o setare de securitate pe telefonul tău?', detalii: `Setarea: ${scurt(c.care, 40)}` };
+  // Și cu alt nume („Securitate și confidențialitate”, „Opțiuni pentru dezvoltatori”, „Blocare ecran”): după cuvintele din nume (QA U23).
+  if (c.actiune === 'setare.deschide' && (SETARI_SECURITATE.has(simplu(c.care).replaceAll(' ', '-')) || /\b(securitate|blocare|biometri\w*|amprenta|administrator\w*|dezvoltator\w*|resetare|permisiuni|vpn|accesibilitate|necunoscute|parol\w*|criptare)\b/.test(simplu(c.care)))) return { titlu: 'Îmi dai voie să deschid o setare de securitate pe telefonul tău?', detalii: `Setarea: ${scurt(c.care, 40)}` };
   return null;
 }
 

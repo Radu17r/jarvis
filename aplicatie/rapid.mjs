@@ -1,4 +1,4 @@
-// Calea rapidă (1.9): cererile mici, plătite din creditul API, merg direct la Messages API, fără procesul Claude Code.
+// Calea rapidă (1.9): cererile mici, plătite din creditul plătit, merg direct la Messages API, fără procesul Claude Code.
 // Primul cuvânt vine în ~0,7–0,9 s în loc de 1,6 s (6,6 s prima dată după pornire). Haiku 5.5, gândire oprită, efort mic, cel mult 300 de tokeni.
 // Unelte: căutarea pe internet a serverului (web_search, cel mult 2) și prognoza lui Jarvis, rulată aici; nimic care scrie, trimite sau atinge calculatorul.
 // Cu `urca`, același apel ține loc și de judecător: Haiku răspunde dacă poate în 1-3 propoziții, altfel scrie doar ⟦URC n agent⟧ și cererea urcă pe nivelul n.

@@ -110,12 +110,12 @@ function pregateste(l) {
 }
 
 /* ---------- Costul spus înainte ---------- */
-/** Înainte de o cerere de nivel 3+: estimarea pe ecran; peste prag (și din creditul API), cardul de acord. Întoarce false dacă omul a spus nu. */
+/** Înainte de o cerere de nivel 3+: estimarea pe ecran; peste prag (și din creditul plătit), cardul de acord. Întoarce false dacă omul a spus nu. */
 export async function acordCost(d, { emite, cereAcord, opreste, text = null }) {
   const e = estimeaza(d, ultimele(600), { text }); if (!e) return true;
   if (meritaArata(e)) emite({ tip: 'estimare', ...e, text: textEstimare(e) });
   if (!trebuieIntrebat(e, ins()) || !cereAcord) return true;
-  const r = await cereAcord('cost', { text: textEstimare(e) + '\n\nPragul tău e de ' + ins().pragCost + ' $ (Setări › Notificări).' }, { signal: opreste.signal, intrebare: `Cererea asta ar costa cam ${e.cost.toFixed(2)} $ din creditul API. Pornesc?` });
+  const r = await cereAcord('cost', { text: textEstimare(e) + '\n\nPragul tău e de ' + ins().pragCost + ' $ (Setări › Notificări).' }, { signal: opreste.signal, intrebare: `Cererea asta ar costa cam ${e.cost.toFixed(2)} $ din creditul plătit. Pornesc?` });
   return r.behavior === 'allow';
 }
 /** La fel, pentru o rulare Claude Code (flux-server.mjs). */
@@ -123,7 +123,7 @@ export async function acordCostCC(model, portofel, { emite, cereAcord, opreste, 
   const e = estimeazaCC(model, portofel, jurnal().filter((j) => j.fel === 'cc' && j.model === model));
   if (meritaArata(e)) emite({ tip: 'estimare', ...e, text: textEstimare(e) });
   if (!trebuieIntrebat(e, ins()) || !cereAcord) return true;
-  const r = await cereAcord('cost', { text: textEstimare(e) }, { signal: opreste.signal, intrebare: `Rularea Claude Code ar costa cam ${e.cost.toFixed(2)} $ din creditul API. Pornesc?` });
+  const r = await cereAcord('cost', { text: textEstimare(e) }, { signal: opreste.signal, intrebare: `Rularea Claude Code ar costa cam ${e.cost.toFixed(2)} $ din creditul plătit. Pornesc?` });
   return r.behavior === 'allow';
 }
 
@@ -145,9 +145,15 @@ function predaSeara(proiect, ramane) {
   try { mkdirSync(join(PRIVAT, 'idei'), { recursive: true }); writeFileSync(F_PREDARE, JSON.stringify({ la: new Date().toISOString(), proiect, ramane, text: n.text })); } catch (e) { console.error(e); }
   return n;
 }
+// Termenul pe înțelesul omului: „mâine”, „poimâine” sau „vineri, 25 decembrie”, nu data scrisă ca în calculator (QA R17).
+function ziPeNume(z) {
+  const d = new Date(z + 'T12:00:00'), azi = new Date(); azi.setHours(12, 0, 0, 0); const n = Math.round((d - azi) / 86_400_000);
+  return n === 0 ? 'azi' : n === 1 ? 'mâine' : n === 2 ? 'poimâine' : d.toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' });
+}
 /** Fraza e o promisiune spusă direct: cardul de memento apare pe loc, fără model. Întoarce promisiunea sau null. Nu face nimic. */
 function promisiuneSpusa(text) {
-  if (ins().promisiuni === false || !D.intreabaSiFa || prindeGataPeAzi(text) || prindePentruMaine(text)) return null;
+  // „mâine: sun la client” e predarea de seară doar când Jarvis a întrebat ce rămâne pentru mâine; altfel e o promisiune cu termen (QA R14).
+  if (ins().promisiuni === false || !D.intreabaSiFa || prindeGataPeAzi(text) || (intrebatMaine() && prindePentruMaine(text))) return null;
   let clienti = []; try { clienti = K.citeste().clienti.map((c) => c.nume); } catch {}
   const p = promisiuneDirecta(text, { clienti }); return p && !propuse.has(p.text + p.termen) ? p : null;
 }
@@ -166,7 +172,7 @@ export async function raspunsIdei(text) {
   const m = intrebatMaine() ? prindePentruMaine(text) : null;
   if (m) { const p = intrebat.proiect; intrebat = null; const n = predaSeara(p, m); return `${n.scurt} Dimineața îți spun de unde reiei.`; }
   const pr = promisiuneSpusa(text);
-  if (pr) { propuse.add(pr.text + pr.termen); propunePromisiune(pr); return `Am reținut: ${pr.text.replace(/[.!]+$/, '')}. Îți pun un memento pentru ${pr.termen}? Alege mai jos.`; }
+  if (pr) { propuse.add(pr.text + pr.termen); propunePromisiune(pr); return `Ai spus „${pr.text.replace(/[.!]+$/, '')}”. Îți pun un memento pentru ${ziPeNume(pr.termen)}? Alege mai jos.`; }
   return null;
 }
 function dateUnde(proiect) {

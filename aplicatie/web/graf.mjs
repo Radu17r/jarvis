@@ -26,12 +26,13 @@ const ingust = () => matchMedia('(max-width: 560px)').matches;
 
 /**
  * `leg`: legătura cu calculatorul (agenti, agent, comutaAgent, echipa). `laPagina(pagina, titlu)` deschide o pagină a unui agent (o foaie, într-o singură filă);
- * `laVorbeste(text)` pune începutul unei cereri în câmpul de scris; `laSetari`, `laClaudeCode` duc în alte locuri.
+ * `laVorbeste(text)` pune începutul unei cereri în câmpul de scris; `laClaudeCode` duce în altă parte; `setariAgent(id)` dă setările care țin doar de acel agent.
  */
-export function creeazaGraf({ leg, laSetari = null, laClaudeCode = null, laPagina = null, laVorbeste = null }) {
+export function creeazaGraf({ leg, laClaudeCode = null, laPagina = null, laVorbeste = null, setariAgent = null }) {
   const sectiune = $('#graf');
   const vii = new Map(), greseli = new Map(), pasi = new Map();
-  let date = null, catalog = null, deschis = false, ales = null, cautare = '', mesaj = null, ceasViu = null, ceas = null, tura = 0;
+  let date = null, catalog = null, deschis = false, ales = null, cautare = '', mesaj = null, ceasViu = null, ceas = null, tura = 0, laReguli = null;
+  const reguliDeschise = new Set(); // „Reguli și setări” rămân deschise la redesenare (la fiecare minut și la fiecare eveniment)
 
   /* ---------- Cine e cine ---------- */
   const nodTelefon = () => (date?.telefon ? [{ id: TEL, nume: T('g.telefon'), val: 1, fel: 'special', descriere: T('ag.telefon.d'), costAzi: 0, cereriAzi: 0 }] : []);
@@ -120,7 +121,7 @@ export function creeazaGraf({ leg, laSetari = null, laClaudeCode = null, laPagin
       if (m.foloseste?.length) parti.push(nota(T('ec.foloseste', m.foloseste.map((c) => T('ec.cap.' + c)).join(', '))));
     }
     if (a.id === TEL) parti.push(...detaliiTelefon());
-    if (a.id === VOR) parti.push(...detaliiVorbire());
+    if (a.id === VOR) { parti.push(...detaliiVorbire()); const st = setariAgent?.(VOR); if (st) parti.push(h('h3', { id: 'ec-reguli', tabIndex: -1, textContent: T('ec.reguli') }), st); }
     if (a.id === CC) parti.push(nota(date.claudeCode.ultima ? `${cand(date.claudeCode.ultima.la)}: ${date.claudeCode.ultima.titlu}` : T('f.g.cc.gol')), h('div', { className: 'butoane' }, buton(T('f.g.cc.vezi'), () => laClaudeCode?.())));
     // Sub-agenții: instanțe reale (conturi, clienți, proiecte), câte un card.
     if (copii.length) parti.push(h('h3', { textContent: T('ec.sub') }), h('div', { className: 'ec-grila' }, copii.map(card)));
@@ -128,7 +129,9 @@ export function creeazaGraf({ leg, laSetari = null, laClaudeCode = null, laPagin
     // Ce a lucrat și ce a ținut minte (doar agenții care lucrează cu modelul au memorie).
     const activ = h('div', {}, nota(T('s.incarca')));
     parti.push(h('h3', { textContent: T('ec.activitate') }), activ);
-    const reguli = h('details', { className: 'ec-reguli' }, h('summary', { textContent: T('ec.reguli') }));
+    const reguli = h('details', { className: 'ec-reguli', id: 'ec-reguli', open: reguliDeschise.has(a.id), ontoggle: (e) => { if (e.currentTarget.open) reguliDeschise.add(a.id); else reguliDeschise.delete(a.id); } }, h('summary', { textContent: T('ec.reguli') }));
+    // Setările care țin doar de acest agent (din Setări au plecat aici): ecranul pe tot monitorul la Calculator, sursa vremii la Vreme…
+    const proprii = setariAgent?.(a.id); if (proprii) reguli.append(proprii);
     if (a.fel !== 'grup' && a.val !== 2 && !a.nucleu) {
       const p = nota(a.oprit ? T('ec.comuta.nu') : T('ec.comuta.da'));
       const c = h('input', { type: 'checkbox', className: 'comutator', checked: !a.oprit, onchange: async (e) => { e.target.disabled = true; try { await leg.comutaAgent(a.id, e.target.checked); await incarca(); } catch (x) { mesaj = x.message; e.target.checked = !e.target.checked; deseneaza(true); } finally { e.target.disabled = false; } } });
@@ -190,7 +193,7 @@ export function creeazaGraf({ leg, laSetari = null, laClaudeCode = null, laPagin
   }
   function detaliiVorbire() {
     const v = date.vorbire, randuri = [[T('g.vorb.mesaje'), String(v.mesaje)], [T('g.vorb.sigure'), String(v.corectii)], [T('g.vorb.cuvinte'), String(v.cuvinte)]];
-    return [h('ul', { className: 'ec-lista' }, randuri.map(([n, x]) => h('li', {}, h('span', { className: 'nota', textContent: n }), h('b', { textContent: x })))), nota(T('g.vorb.nota')), h('div', { className: 'butoane' }, buton(T('g.vorb.vezi'), () => laSetari?.()))];
+    return [h('ul', { className: 'ec-lista' }, randuri.map(([n, x]) => h('li', {}, h('span', { className: 'nota', textContent: n }), h('b', { textContent: x })))), nota(T('g.vorb.nota'))];
   }
 
   /* ---------- Desenul ---------- */
@@ -203,6 +206,8 @@ export function creeazaGraf({ leg, laSetari = null, laClaudeCode = null, laPagin
     corp = h('div', { className: 'ec-corp' }, parti);
     pune(sectiune, corp); corp.scrollTop = sus;
     if (focus) { const i = corp.querySelector('.ec-cauta'); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }
+    // Venit din căutare la o setare: „Reguli și setări” deschise și aduse în vedere.
+    if (laReguli && a?.id === laReguli) { laReguli = null; const r = corp.querySelector('#ec-reguli'); if (r) { if (r.tagName === 'DETAILS') r.open = true; requestAnimationFrame(() => { r.scrollIntoView({ block: 'start' }); r.classList.add('gasit'); setTimeout(() => r.classList.remove('gasit'), 1600); }); } }
   }
   function arata(id, text = null) { if (id !== ales || text) mesaj = text; ales = id; deseneaza(); corp?.querySelector('h2')?.focus({ preventScroll: true }); }
   const aplica = (r) => { if (r?.agenti) date = { ...date, ...r, tip: 'agenti' }; };
@@ -217,6 +222,8 @@ export function creeazaGraf({ leg, laSetari = null, laClaudeCode = null, laPagin
   return {
     get deschis() { return deschis; },
     /** `id`: deschide direct pagina unui agent (din căutare); '@catalog' deschide catalogul. */
+    /** `id` și „Reguli și setări” deschise (din căutare, la o setare a agentului). */
+    laSetari(id) { reguliDeschise.add(id); laReguli = id; },
     deschide(id) { deschis = true; sectiune.hidden = false; document.body.dataset.vedere = 'agenti'; if (id !== undefined) { ales = id; mesaj = null; } incarca(); clearInterval(ceasViu); ceasViu = setInterval(incarca, 60_000); },
     inchide() { deschis = false; clearInterval(ceasViu); sectiune.hidden = true; if (document.body.dataset.vedere === 'agenti') delete document.body.dataset.vedere; },
     /** Toți agenții (pentru căutare). */

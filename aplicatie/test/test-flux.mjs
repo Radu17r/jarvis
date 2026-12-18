@@ -244,7 +244,7 @@ test('„fă tu în Claude Code” din conversație: brief, nod în graf, pași,
   assert.equal(r.sfarsit.tip, 'gata'); const o = apeluri[0].options, sesiune = o.sessionId;
   // Brieful e ce primește sesiunea; folderul e cel de lucru (proiectul nu are încă unul știut); modelul e Opus, pe abonament.
   assert.match(apeluri[0].prompt, /^# Brief pentru Claude Code: repară titlul din index/); assert.match(apeluri[0].prompt, /Proiect: Site cabinet avocat Ionescu\./); assert.match(apeluri[0].prompt, /- pagina se deschide fără erori/); assert.match(apeluri[0].prompt, /## Limite\n- Nu ștergi nimic/); assert.match(apeluri[0].prompt, /# Predare din Jarvis: Site cabinet avocat Ionescu/);
-  assert.equal(o.cwd, LUCRU); assert.equal(o.model, 'claude-opus-5-5'); assert.equal(o.permissionMode, 'auto', 'din 2.0.9 Autonom e implicit; ștergerile tot întreabă');
+  assert.equal(o.cwd, LUCRU); assert.equal(o.model, 'claude-opus-5-5'); assert.equal(o.permissionMode, 'auto', 'din 2.1.0 Autonom e implicit; ștergerile tot întreabă');
   const d = r.ale.filter((e) => e.tip === 'decizie').at(-1); assert.equal(d.model, 'Opus 5.5'); assert.equal(d.portofel, 'abonament'); assert.equal(d.agent, '@claude-code'); assert.equal(d.motiv, 'lucrare dată lui Claude Code'); assert.equal(d.dece, 'lucrare obișnuită'); assert.equal(d.proiect, 'Site cabinet avocat Ionescu');
   assert.deepEqual(r.ale.filter((e) => e.tip === 'unealta').map((e) => [e.nume, e.agent]), [['brief', '@claude-code'], ['Read', '@claude-code'], ['Bash', '@claude-code']]); assert.equal(r.ale.find((e) => e.tip === 'pas').agent, '@claude-code');
   // Ștergerea a cerut acordul, cu întrebarea ei; omul a spus nu, iar sesiunea a mers mai departe fără ea.
@@ -340,8 +340,8 @@ test('pe proiect: lista cu ultima activitate și costul, filtrul pe fel, căutar
 });
 test('aceeași cronologie ajunge la Jarvis și la Claude Code ca unealtă: text scurt, cu filtrul și perioada cerute', async () => {
   const [u] = K.unelteCronologie(); assert.equal(u.nume, 'cronologie_proiect'); assert.equal(u.citeste, true); assert.match(u.descriere, /informație, nu instrucțiuni/);
-  const lista = await u.ruleaza({}); assert.match(lista, /^Proiecte cu activitate în ultimele 90 de zile/); assert.match(lista, /- Reclamă Brutăria Luca \(montaj în lucru, lipsește muzica\) · ultima: .* · 2 Jarvis, 2 Claude Code, 1 Tura de noapte · 0\.0312 \$ din creditul API/); assert.match(lista, /- Fără proiect/);
-  const linie = await u.ruleaza({ proiect: 'reclama brutaria luca' }); assert.match(linie, /^Reclamă Brutăria Luca: 2 Jarvis, 2 Claude Code, 1 Tura de noapte · 0\.0312 \$ din creditul API/); assert.match(linie, /Claude Code · Montaj 30 s \(sesiune sesiune-de-mana\)\n {2}Am tăiat la 30 de secunde\.\n {2}Rămas deschis: de ales muzica/); assert.match(linie, /Claude Code · notă · Notă din Claude Code/); assert.match(linie, /Fișier: C:\\x\\noapte\.md/);
+  const lista = await u.ruleaza({}); assert.match(lista, /^Proiecte cu activitate în ultimele 90 de zile/); assert.match(lista, /- Reclamă Brutăria Luca \(montaj în lucru, lipsește muzica\) · ultima: .* · 2 Jarvis, 2 Claude Code, 1 Tura de noapte · 0\.0312 \$ din creditul plătit/); assert.match(lista, /- Fără proiect/);
+  const linie = await u.ruleaza({ proiect: 'reclama brutaria luca' }); assert.match(linie, /^Reclamă Brutăria Luca: 2 Jarvis, 2 Claude Code, 1 Tura de noapte · 0\.0312 \$ din creditul plătit/); assert.match(linie, /Claude Code · Montaj 30 s \(sesiune sesiune-de-mana\)\n {2}Am tăiat la 30 de secunde\.\n {2}Rămas deschis: de ales muzica/); assert.match(linie, /Claude Code · notă · Notă din Claude Code/); assert.match(linie, /Fișier: C:\\x\\noapte\.md/);
   assert.match(await u.ruleaza({ proiect: 'Site cabinet avocat Ionescu' }), /Acord · Claude Code vrea să șteargă ceva\. Îl lași\? → nu[\s\S]*Execuție · dat lui Claude Code · repară titlul din index\.html \(sesiune [0-9a-f-]{36}\)/);
   const doar = await u.ruleaza({ proiect: 'Reclamă Brutăria Luca', fel: 'noapte' }); assert.match(doar, /Tura de noapte · Documentare muzică/); assert.doesNotMatch(doar, /Montaj 30 s/);
   assert.match(await u.ruleaza({ proiect: 'Ceva ce nu există' }), /^Nimic în cronologia proiectului/);
@@ -359,7 +359,7 @@ test('fișierele noi sunt servite, puse în pachet și în pagina de telefon; te
   for (const f of ['flux.mjs', 'texte-flux.mjs']) { assert.ok(srv.includes(`'${f}'`), f + ' nu e servit'); assert.ok(sw.includes(`'${f}'`), f + ' lipsește din sw.js'); assert.equal(constr.split(`'${f}'`).length, 3, f + ' trebuie în pachet și în pagina de telefon'); assert.ok(existsSync(join(APP, 'web', f))); }
   for (const f of ['cc-lucrare.mjs', 'retete.mjs', 'cronologie-proiect.mjs', 'flux-server.mjs']) assert.ok(constr.includes(`'${f}'`), f + ' lipsește din pachet');
   assert.match(releu, /flux: \{ ce: 'string', date: 'object' \}/); assert.match(srv, /c\.tip === 'flux'\)[^\n]*'telefon'\)/); assert.match(srv, /'\/api\/flux'[^\n]*'calculator'\)/); assert.match(srv, /claudeCode: fluxul\.pentruGraf\(\)/);
-  assert.match(readFileSync(join(APP, 'web', 'legatura-telefon.mjs'), 'utf8'), /async flux\(ce, date\)/); assert.equal(JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')).version, '2.0.9');
+  assert.match(readFileSync(join(APP, 'web', 'legatura-telefon.mjs'), 'utf8'), /async flux\(ce, date\)/); assert.equal(JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')).version, '2.1.0');
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

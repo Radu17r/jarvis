@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import { parseJson } from './json-sigur.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis'), DOSAR = join(PRIVAT, 'conversatii'), STARE = join(DOSAR, 'import-auto.json');
 const DESCARCARI = () => process.env.JARVIS_DESCARCARI || join(homedir(), 'Downloads'); // variabila e pentru teste
 const MAX_ZIP = 4 * 2 ** 30, PROASPAT = 20_000, VECHI = 60 * 86_400_000;
@@ -49,6 +50,6 @@ export async function verificaDescarcari({ importa, acum = Date.now() }) {
 
 /** Verifică la pornire, apoi la fiecare cinci minute. */
 export function porneste({ importa, jurnal = console.error, pornit = () => true }) {
-  const o = () => !pornit() ? null : verificaDescarcari({ importa }).then((l) => { for (const x of l) jurnal(`Export claude.ai adus singur: ${x.conversatii} conversații.`); }, (e) => jurnal(e));
+  const o = () => !pornit() ? null : verificaDescarcari({ importa }).then((l) => { for (const x of l) jurnal(`Export claude.ai adus singur: ${cate(x.conversatii, '1 conversație', 'conversații')}.`); }, (e) => jurnal(e));
   setTimeout(o, 20_000).unref(); setInterval(o, 300_000).unref();
 }

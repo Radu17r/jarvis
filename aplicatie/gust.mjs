@@ -11,6 +11,7 @@ import { simplu, ziua } from './clienti.mjs';
 import { ultimele } from './istoric.mjs';
 
 import { parseJson } from './json-sigur.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 export const FISIER = join(PRIVAT, 'gust.json');
 export const DOMENII = ['video', 'foto', 'general'];
 export const INCREDERI = ['explicit', 'repetat', 'o-data'];
@@ -161,7 +162,7 @@ export function propunere({ d = citeste(), istoric, acum = Date.now() } = {}) {
   const noi = reguli({ d, fisier: f, istoric }).filter((r) => r.sursa === 'jarvis' && r.stare !== 'stearsa' && r.incredere !== 'o-data');
   const cuTabel = f.sectiuni.some((s) => s.tabel), adaugiri = noi.map((r) => {
     const s = f.sectiuni.find((x) => x.domeniu === r.domeniu && (cuTabel ? x.tabel : x.lista)) ?? null;
-    const deUnde = r.stare === 'confirmata' ? `confirmat în Jarvis, ${ziua(acum)}` : r.incredere === 'explicit' ? `spus lui Jarvis, ${r.ultima || ziua(acum)}` : `văzut de ${r.vazuta} ori în Jarvis`;
+    const deUnde = r.stare === 'confirmata' ? `confirmat în Jarvis, ${ziua(acum)}` : r.incredere === 'explicit' ? `spus lui Jarvis, ${r.ultima || ziua(acum)}` : `văzut de ${cate(r.vazuta, 'o dată', 'ori')} în Jarvis`;
     const text = r.text.replace(/\|/g, '/'); let linie;
     if (cuTabel) { const col = s?.tabel.col ?? { nivel: 0, regula: 1, deUnde: 2, cate: 3 }, celule = Array(col.cate).fill(''); if (col.nivel >= 0) celule[col.nivel] = LITERA[r.incredere]; celule[col.regula] = text; if (col.deUnde >= 0) celule[col.deUnde] = deUnde; linie = '| ' + celule.join(' | ') + ' |'; }
     else linie = `- ${r.incredere === 'repetat' ? '[P] ' : ''}${text}`;

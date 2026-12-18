@@ -21,14 +21,14 @@ const ora = (v, nume) => { const t = String(v ?? '').trim(); if (!/^([01]?\d|2[0
 export function verificaMici(k, v, n) {
   if (k === 'sunete') {
     if (!eObiect(v)) throw new Error('Setările sunetelor nu sunt bune.');
-    for (const c of Object.keys(v)) if (!(c in IMPLICITE_MICI.sunete)) throw new Error('Setare necunoscută pentru sunete.');
+    for (const c of Object.keys(v)) if (!Object.hasOwn(IMPLICITE_MICI.sunete, c)) throw new Error('Setare necunoscută pentru sunete.');
     if (v.pornit !== undefined) n.sunete.pornit = bool(v.pornit, 'Sunetele');
-    if (v.volum !== undefined) { const x = Number(v.volum); if (!Number.isFinite(x) || x < 0 || x > 1) throw new Error('Volumul sunetelor trebuie să fie între 0 și 100%.'); n.sunete.volum = Math.round(x * 100) / 100; }
+    if (v.volum !== undefined) { const x = typeof v.volum === 'number' ? v.volum : typeof v.volum === 'string' && v.volum.trim() ? Number(v.volum) : NaN; if (!Number.isFinite(x) || x < 0 || x > 1) throw new Error('Volumul sunetelor trebuie să fie între 0 și 100%.'); n.sunete.volum = Math.round(x * 100) / 100; }
     return true;
   }
   if (k === 'nuDeranja') {
     if (!eObiect(v)) throw new Error('Setările „Nu deranja” nu sunt bune.');
-    for (const c of Object.keys(v)) if (!(c in IMPLICITE_MICI.nuDeranja)) throw new Error('Setare necunoscută pentru „Nu deranja”.');
+    for (const c of Object.keys(v)) if (!Object.hasOwn(IMPLICITE_MICI.nuDeranja, c)) throw new Error('Setare necunoscută pentru „Nu deranja”.');
     for (const c of ['manual', 'program', 'calendar']) if (v[c] !== undefined) n.nuDeranja[c] = bool(v[c], c);
     if (v.de !== undefined) n.nuDeranja.de = ora(v.de, 'De la');
     if (v.pana !== undefined) n.nuDeranja.pana = ora(v.pana, 'Până la');

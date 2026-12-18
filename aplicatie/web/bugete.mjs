@@ -1,4 +1,4 @@
-// Bugetele pe proiect, în panoul de costuri: cât s-a dus din bugetul lunii (credit API plus costurile din afară trecute de mână), cu avertizare la 80%, și totalul pe client.
+// Bugetele pe proiect, în panoul de costuri: cât s-a dus din bugetul lunii (credit plătit plus costurile din afară trecute de mână), cu avertizare la 80%, și totalul pe client.
 // Aceeași secțiune pe calculator și pe telefon; socotelile le face calculatorul (bugete.mjs).
 import { loc, t } from './i18n.mjs';
 import './texte-evidenta.mjs';

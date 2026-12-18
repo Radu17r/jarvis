@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'nod
 import { basename, extname, join, relative, resolve, sep } from 'node:path';
 import { program } from './previzualizare.mjs';
 import * as IM from './imagine-masuri.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 
 export const VIDEO = /\.(mp4|mov|mxf|mkv|avi|webm|m4v|mts|m2ts|mpg|mpeg|3gp|braw|r3d)$/i;
 export const MAX_CLIPURI = 400;
@@ -113,7 +114,7 @@ const durataText = (s) => { s = Math.round(s); return s >= 3600 ? `${Math.floor(
 const FEL = { bun: 'clar și stabil', tremurat: 'tremurat', neclar: 'neclar' };
 /** Raportul în Markdown, pentru om. Timecode-urile pornesc de la timecode-ul clipului, dacă îl are. */
 export function raportMd(r) {
-  const l = [`# Analiza materialului: ${basename(r.dosar)}`, '', `Dosar: ${r.dosar}`, `Analizat: ${new Date(r.la).toLocaleString('ro-RO')}, în ${durataText(r.durataSec)}. ${r.clipuri.length} clipuri, ${durataText(r.clipuri.reduce((a, c) => a + (c.durata || 0), 0))} de material.`,
+  const l = [`# Analiza materialului: ${basename(r.dosar)}`, '', `Dosar: ${r.dosar}`, `Analizat: ${new Date(r.la).toLocaleString('ro-RO')}, în ${durataText(r.durataSec)}. ${cate(r.clipuri.length, '1 clip', 'clipuri')}, ${durataText(r.clipuri.reduce((a, c) => a + (c.durata || 0), 0))} de material.`,
     r.transcriere ? `Puse la transcriere (în coada din Atelier, rezultatele în folderul de lucru, nu lângă clipuri): ${r.transcriere}.` : '',
     '', 'Măsurat pe calculator, fără model: claritatea, tremuratul (mișcare smucită, nu panoramare) și tăieturile, la câteva cadre pe secundă. E o hartă pentru selecție, nu un verdict.', ''];
   for (const c of r.clipuri) {
@@ -157,6 +158,6 @@ export async function analizeaza(dosar, { iesire, semnal, laProgres = () => {}, 
 export function rezumat(r) {
   const bune = r.clipuri.reduce((a, c) => a + (c.bucati ?? []).filter((b) => b.fel === 'bun' && b.pana - b.de >= PRAGURI.minBun).length, 0);
   const trem = r.clipuri.filter((c) => (c.bucati ?? []).some((b) => b.fel === 'tremurat')).length, necl = r.clipuri.filter((c) => (c.bucati ?? []).some((b) => b.fel === 'neclar')).length, rele = r.clipuri.filter((c) => c.eroare).length;
-  return `${r.clipuri.length} clipuri analizate${r.oprit ? ' (oprit înainte de capăt)' : ''}: ${r.clipuri.reduce((a, c) => a + (c.cadre?.length ?? 0), 0)} cadre, ${bune} bucăți bune de folosit; ${trem} clipuri cu părți tremurate, ${necl} cu părți neclare${rele ? `, ${rele} necitite` : ''}${r.transcriere ? `; ${r.transcriere} puse la transcriere` : ''}.`;
+  return `${cate(r.clipuri.length, '1 clip', 'clipuri')} analizate${r.oprit ? ' (oprit înainte de capăt)' : ''}: ${cate(r.clipuri.reduce((a, c) => a + (c.cadre?.length ?? 0), 0), '1 cadru', 'cadre')}, ${cate(bune, '1 bucată', 'bucăți')} bune de folosit; ${cate(trem, '1 clip', 'clipuri')} cu părți tremurate, ${necl} cu părți neclare${rele ? `, ${rele} necitite` : ''}${r.transcriere ? `; ${r.transcriere} puse la transcriere` : ''}.`;
 }
 export const _test = { L, I };

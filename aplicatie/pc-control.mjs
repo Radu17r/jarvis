@@ -2,6 +2,7 @@
 // Același model de siguranță ca la telefon (telefon-pc.mjs): lista de blocaj, apoi acordul omului unde trebuie, apoi pasul, apoi ecranul nou ca verificare.
 // În plus față de telefon: omul stă la același ecran. Dacă mișcă mouse-ul sau scrie, Jarvis pune pauză și așteaptă „continuă”.
 import { etichetaRiscanta } from './telefon-pc.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 
 export const ACTIUNI = ['ecran.citeste', 'ecran.captura', 'ecran.asteapta', 'ferestre.lista', 'cursor', 'fereastra.focus', 'fereastra.inchide', 'aplicatie.deschide', 'ecran.apasa', 'ecran.scrie', 'ecran.taste',
   'ecran.deruleaza', 'ecran.trage', 'clipboard.citeste', 'clipboard.scrie'];
@@ -375,7 +376,7 @@ export function creeazaPC({ publica, executor, setari, deschide, laOprire = () =
     const S = setari(), autonom = typeof l.autonom === 'boolean' ? l.autonom : S.nivel === 'autonom';
     if (S.pornit === false) return rau('oprit-din-setari', PC_OPRIT);
     if (l.semnal?.aborted || l.pc.oprit) return rau('oprit', 'Oprit de utilizator.');
-    if (l.pc.pasi >= limite.pasi) return rau('limita', `Am ajuns la limita de ${limite.pasi} de pași pentru o cerere. Spune-i utilizatorului ce ai făcut și ce a rămas.`);
+    if (l.pc.pasi >= limite.pasi) return rau('limita', `Am ajuns la limita de ${cate(limite.pasi, '1 pas', 'de pași')} pentru o cerere. Spune-i utilizatorului ce ai făcut și ce a rămas.`);
     if (acum() - l.pc.inceput - l.pc.asteptat > limite.timp) return rau('timp', `Au trecut ${Math.round(limite.timp / 60_000)} minute de lucru pe calculator. Spune-i utilizatorului ce ai făcut și ce a rămas.`);
     const citire = CITIRE.has(c.actiune);
     // Pauza cerută de om: pasul așteaptă răspunsul lui. După reluare, ecranul vechi nu mai e de încredere.

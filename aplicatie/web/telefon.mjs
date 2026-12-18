@@ -10,7 +10,7 @@ const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); fo
 /** M6: codul scurt al legăturii, de comparat cu cel de pe calculator, unde se confirmă. */
 function arataCodul(cod) {
   return new Promise((gata) => {
-    const ok = h('button', { className: 'buton plin', textContent: 'OK' }); ok.onclick = () => { arataPanou(false); gata(); };
+    const ok = h('button', { className: 'buton plin', textContent: 'OK', 'data-inchide': '1' }); ok.onclick = () => { arataPanou(false); gata(); };
     $('#panou').replaceChildren(h('div', { className: 'foaie una' }, h('div', { className: 'pas' }, h('h2', { id: 'panou-titlu', textContent: cod }), h('p', { textContent: t('tel.cod.confirma', cod) }), h('div', { className: 'subsol' }, ok))));
     arataPanou(true);
   });
@@ -20,6 +20,8 @@ function arataCodul(cod) {
 // Cât e deschis panoul (legarea, codul, deconectarea), restul paginii e inert și ascuns cititorului de ecran (QA A8).
 function arataPanou(da) {
   const p = $('#panou'); p.hidden = !da;
+  // Focusul intră în panou; Esc închide doar panourile care au un buton de închidere (codul de verificat), nu cererea legăturii.
+  if (da) { requestAnimationFrame(() => p.querySelector('input, button')?.focus()); p.onkeydown = (e) => { if (e.key === 'Escape') p.querySelector('[data-inchide]')?.click(); }; }
   for (const e of document.body.children) if (e !== p && e.tagName !== 'SCRIPT' && e.tagName !== 'DIALOG') { e.inert = da; if (da) e.setAttribute('aria-hidden', 'true'); else e.removeAttribute('aria-hidden'); }
 }
 function cereCodul(motiv) {
@@ -51,7 +53,8 @@ export async function porneste({ laConectare }) {
   addEventListener('hashchange', () => location.reload()); // cod nou scanat cu aplicația deja deschisă
   // Codul din link se folosește o singură dată, apoi dispare din bara de adresă.
   let motiv; const cod = location.hash.slice(1);
-  if (cod) { history.replaceState(null, '', location.pathname); try { const scurt = await imperecheaza(cod); if (scurt) await arataCodul(scurt); } catch (e) { motiv = e.message; } }
+  // Un telefon deja legat nu se re-leagă dintr-un link apăsat fără să fie întrebat omul (QA S-G5).
+  if (cod) { history.replaceState(null, '', location.pathname); if (!esteImperecheat() || confirm(t('tel.releaga'))) try { const scurt = await imperecheaza(cod); if (scurt) await arataCodul(scurt); } catch (e) { motiv = e.message; } }
   if (!esteImperecheat()) await cereCodul(motiv);
   const leg = creeazaLegatura({ laStare: async (s) => {
     $('#legatura').textContent = mesaj(s) ?? '';

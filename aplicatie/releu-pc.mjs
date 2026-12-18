@@ -9,6 +9,16 @@ import { CERERI_TELEFON_MICI } from './setari-mici.mjs';
 import { faraBom } from './json-sigur.mjs';
 const VALABIL = 5 * 60_000, IMPERECHERE = 10 * 60_000, TTL = 10 * 60_000, CLAR_MAX = 180_000, TEXT_MAX = 40_000, PAUZE = [1, 2, 4, 8, 15, 30];
 const marime = (x) => Buffer.byteLength(JSON.stringify(x));
+// Un răspuns cinstit al releului are cel mult ~1,5 MB; peste 4 MB citirea se oprește (un releu stricat nu umple memoria lui Jarvis, QA S-E8).
+const RASPUNS_MAX = 4 * 1024 * 1024;
+async function jsonLimitat(r) {
+  if (!r.body) return null;
+  const cititor = r.body.getReader(), bucati = []; let n = 0;
+  for (;;) { const { done, value } = await cititor.read(); if (done) break; n += value.length; if (n > RASPUNS_MAX) { await cititor.cancel().catch(() => {}); return null; } bucati.push(value); }
+  try { return JSON.parse(Buffer.concat(bucati).toString('utf8')); } catch { return null; }
+}
+// Releul doar pe https (în afară de calculatorul local, la probe): invitația și tokenurile nu pleacă în clar (QA S-E10).
+const adresaSigura = (u) => /^https:\/\/[^\s/]+/i.test(u) || /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i.test(u);
 
 // Celelalte comenzi permise de pe telefon și câmpurile lor. Ce nu e aici nu ajunge mai departe.
 const SCURTE = Object.assign(Object.create(null), { stare: {}, stop: {}, sesiune: {}, urmareste: { epoca: 'string', de: 'number' }, trimite: { id: 'string', text: 'string', autonom: 'boolean', conversatie: 'string', voce: 'string', fisiere: 'object' }, istoric: { inainte: 'number' }, autonom: { v: 'boolean' }, proiecte: {}, conversatii: { cautare: 'string' }, agenti: {}, agent: { id: 'string' }, comutaAgent: { id: 'string', pornit: 'boolean' },
@@ -31,6 +41,9 @@ export const decriptatDisc = (cheie, brut) => { const p = JSON.parse(brut); if (
 export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, fetch: cerereHttp = globalThis.fetch, acum = Date.now, cheieDisc = null }) {
   const baza = String(url).replace(/\/+$/, ''), fisier = join(dosar, 'telefoane.json'), vii = new Map();
   let oprit = false, date = { v: 1, telefoane: [], deSters: [] }, ceasSalvare = null, ceasSters = null, inClar = false;
+  // Cheile criptate pe disc și fără cheia Windows: releul nu pornește. Altfel telefoanele ar dispărea și cheile noi s-ar scrie în clar (QA S-E6).
+  let brutDisc = null; try { brutDisc = faraBom(readFileSync(fisier, 'utf8')); } catch {}
+  if (brutDisc && !cheieDisc) { let v2 = false; try { v2 = JSON.parse(brutDisc)?.v === 2; } catch {} if (v2) throw new Error('Cheile telefoanelor sunt criptate, iar cheia Windows nu a răspuns. Repornește Jarvis; telefoanele legate rămân la locul lor.'); }
   try { const brut = faraBom(readFileSync(fisier, 'utf8')), d = JSON.parse(decriptatDisc(cheieDisc, brut)); inClar = JSON.parse(brut)?.v === 1; if (d?.v === 1 && Array.isArray(d.telefoane)) date = { ...d, deSters: d.deSters ?? [] }; }
   catch (e) { if (e?.message !== 'ENOENT' && e?.code !== 'ENOENT') { try { renameSync(fisier, `${fisier}.necitit-${Date.now()}`); } catch {} } } // nu se poate citi (altă cheie): se păstrează deoparte, nu se suprascrie
 
@@ -41,8 +54,9 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
   const stareLeg = (v, ok) => { if (v.ok !== ok) { v.ok = ok; anunta(); } };
 
   async function cere(corp, antete, ms, semnal) {
+    if (!adresaSigura(baza)) throw new Error('Adresa releului trebuie să înceapă cu https://.');
     const r = await cerereHttp(baza + '/api.php', { method: 'POST', headers: { 'content-type': 'application/json', ...antete }, body: JSON.stringify(corp), redirect: 'error', signal: semnal ? AbortSignal.any([AbortSignal.timeout(ms), semnal]) : AbortSignal.timeout(ms) });
-    let j = null; try { j = await r.json(); } catch {}
+    let j = null; try { j = await jsonLimitat(r); } catch {}
     return { cod: r.status, r: j };
   }
   const dormi = (v, ms, trezibil) => new Promise((gata) => {
@@ -91,7 +105,8 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
   }
 
   async function primeste(v, m) {
-    const t = v.t; if (!(m?.i > t.idPrimit) || typeof m.d !== 'string') return;
+    // Numărul de ordine al releului se crede doar dacă e un întreg mic, după cel de acum: un „2^53” trimis o dată nu mai blochează telefonul (QA S-E7).
+    const t = v.t; if (!Number.isSafeInteger(m?.i) || !(m.i > t.idPrimit) || m.i > t.idPrimit + 1_000_000 || typeof m.d !== 'string') return;
     t.idPrimit = m.i; salveazaCurand();
     if (m.d.startsWith('imp.')) { if (t.stare === 'asteapta') { await leaga(v, m.d.slice(4)); salveaza(); } return; } // doar primul telefon
     if (t.stare !== 'legat' && t.stare !== 'confirma') return;
@@ -100,8 +115,9 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
     if (n <= t.nP || t.respinse.includes(n) || typeof c !== 'string' || c.length > 32) return; // reluat
     if (n > ora + VALABIL) {
       // Ceasul telefonului e înainte. Ținem minte plicul, altfel ar putea fi reluat când îi vine ora.
-      t.respinse.push(n);
-      if (t.respinse.length > 50) { t.respinse.sort((a, b) => a - b); t.nP = Math.max(t.nP, t.respinse.shift()); }
+      // Lista ține plicurile până trece fereastra lor; contorul sare înainte doar la peste 1000 (altfel 51 de cereri cu ceasul înainte ar bloca legătura, QA S-E5).
+      t.respinse = t.respinse.filter((r) => r >= ora - VALABIL); t.respinse.push(n);
+      if (t.respinse.length > 1000) { t.respinse.sort((a, b) => a - b); t.nP = Math.max(t.nP, t.respinse.shift()); }
       salveaza(); return pune(v, { c, refuz: 'viitor', ora });
     }
     // Contorul ajunge pe disc înainte de execuție: același plic, reluat după o repornire, e respins.
@@ -115,7 +131,8 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
     if (n < ora - VALABIL) return pune(v, { c, refuz: 'vechi', ora });
     if (t.stare === 'confirma') { pune(v, { c, e: { tip: 'eroare', mesaj: `Confirmă legătura pe calculator: acolo trebuie să apară codul ${t.cod}, același ca pe telefon.` } }); return pune(v, { c, sf: 1 }); } // a stat în coadă cât PC-ul era oprit, sau ceasul telefonului e în urmă
     if (d.intreb) return pune(v, { c, activ: v.lucru.has(c) ? 1 : 0 });
-    const q = d.cerere, bun = q && typeof q === 'object' && ((q.tip === 'mesaj' && typeof q.text === 'string') || (q.tip === 'acord' && typeof q.id === 'string' && typeof q.da === 'boolean') || SCURTE[q.tip]);
+    // Tipul trebuie să fie text: o listă („["stare"]”) sau un obiect nu trec de lista permisă (QA S-E9).
+    const q = d.cerere, bun = q && typeof q === 'object' && typeof q.tip === 'string' && ((q.tip === 'mesaj' && typeof q.text === 'string') || (q.tip === 'acord' && typeof q.id === 'string' && typeof q.da === 'boolean') || SCURTE[q.tip]);
     if (!bun || v.lucru.has(c) || v.lucru.size >= 20) return pune(v, { c, sf: 1 });
     // Doar câmpurile din contract ajung mai departe, orice ar mai fi pus telefonul în cerere.
     const cerere = q.tip === 'mesaj' ? { tip: 'mesaj', text: q.text, autonom: q.autonom === true } : q.tip === 'acord' ? { tip: 'acord', id: q.id, da: q.da } : { tip: q.tip, ...Object.fromEntries(Object.entries(SCURTE[q.tip]).flatMap(([k, fel]) => (typeof q[k] === fel ? [[k, q[k]]] : []))) };
@@ -151,8 +168,9 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
       if (x.cod === 413) v.zbor = [];
       if (x.cod !== 200 || !x.r?.ok) { stareLeg(v, false); await dormi(v, PAUZE[Math.min(rateu++, 5)] * 1000); continue; }
       rateu = 0; stareLeg(v, true);
-      const trimise = v.zbor.length, primite = x.r.mesaje ?? []; v.zbor = []; if (trimise) v.trimisLa = Date.now();
-      for (const m of primite) await primeste(v, m);
+      // Un răspuns ciudat al releului nu oprește bucla: doar o listă se citește, iar un mesaj care aruncă e sărit (QA S-E4).
+      const trimise = v.zbor.length, primite = Array.isArray(x.r.mesaje) ? x.r.mesaje : []; v.zbor = []; if (trimise) v.trimisLa = Date.now();
+      for (const m of primite) { try { await primeste(v, m); } catch {} }
       if (x.r.pereche > (t.vazut ?? 0)) { t.vazut = x.r.pereche; salveazaCurand(); }
       v.liniste = trimise || primite.length ? 0 : v.liniste + 1;
       if (!trimise && !primite.length && Date.now() - inceput < 150) await dormi(v, 300, true); // releul nu a așteptat: nu îl bombardăm
@@ -161,7 +179,9 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
   function porneste(t) {
     const v = { t, ctl: new AbortController(), iesire: [], zbor: [], lucru: new Set(), urmariri: 0, asteptare: null, kT: null, kP: null, ok: null, liniste: 0, trimisLa: 0, textLa: 0, trezeste: null };
     vii.set(t.id, v);
-    (async () => { if (t.stare === 'legat' || t.stare === 'confirma') { v.kT = await C.cheie(t.kPT); v.kP = await C.cheie(t.kTP); } await bucla(v); })().catch(() => {});
+    // Dacă bucla se oprește dintr-o eroare neașteptată, starea devine „fără internet” și bucla pornește din nou după o pauză (QA S-E4).
+    (async () => { if (t.stare === 'legat' || t.stare === 'confirma') { v.kT = await C.cheie(t.kPT); v.kP = await C.cheie(t.kTP); }
+      for (;;) { try { await bucla(v); return; } catch { if (v.ctl.signal.aborted) return; stareLeg(v, false); await dormi(v, 5000); if (v.ctl.signal.aborted) return; } } })().catch(() => {});
   }
   // Scos de aici = oprit pe loc: bucla moare, cheile dispar de pe disc, cererile în lucru primesc semnalul de oprire.
   function scoate(v, peReleu) {
@@ -183,6 +203,7 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
 
   async function imperechere(nume) {
     if (oprit) throw new Error('Legătura cu telefonul este oprită.');
+    if (!adresaSigura(baza)) throw new Error('Adresa releului trebuie să înceapă cu https://. Nu trimit invitația pe o legătură necriptată.');
     const canalO = C.aleator(8), secret = C.aleator(16), canal = C.b64(canalO), tok = await C.token(C.aleator(32), 'token-pc');
     const ki = await C.cheiImperechere(canal, secret), ec = await C.perecheEcdh(), nPc = C.aleator(32);
     let x;

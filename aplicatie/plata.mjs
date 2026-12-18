@@ -10,8 +10,8 @@ const PLAN = join(PRIVAT, 'plan.json'), CONSUM = join(PRIVAT, 'consum.json'), CO
 const citeste = (f) => { try { const o = parseJson(readFileSync(f, 'utf8')); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
 const scrie = (f, o) => { writeFileSync(f + '.nou', JSON.stringify(o)); renameSync(f + '.nou', f); };
 export const VERSIUNE = (() => { try { return parseJson(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version; } catch { return '?'; } })();
-export const NUME_PLATA = { automat: 'Automat', api: 'Credit API', abonament: 'Abonament' };
-export const NUME_PORTOFEL = { api: 'credit API', abonament: 'abonament', gratuit: 'fără cost', chatgpt: 'cont ChatGPT', openai: 'cheie OpenAI' };
+export const NUME_PLATA = { automat: 'Automat', api: 'Credit plătit', abonament: 'Abonament' };
+export const NUME_PORTOFEL = { api: 'credit plătit', abonament: 'abonament', gratuit: 'fără cost', chatgpt: 'cont ChatGPT', openai: 'cheie OpenAI' };
 
 /* ---------- Limita abonamentului ---------- */
 // Textele cu care Claude spune că planul e plin: „You've hit your 5-hour limit · resets 4am (Europe/Bucharest)”, „weekly limit”, „usage limit”, „Opus limit”.
@@ -76,7 +76,7 @@ function ultimulRaspuns() {
     for (const l of b.toString('utf8').split('\n').reverse()) { try { const x = JSON.parse(l); if (x.model && !x.anunt) return x; } catch {} } } catch {} finally { if (f !== undefined) closeSync(f); }
   return null;
 }
-/** „Haiku 5.5 · credit API · $0.0007” */
+/** „Haiku 5.5 · credit plătit · $0.0007” */
 export const eticheta = (x) => (x?.model ? [x.model === 'Local' && x.modelLocal ? 'Local (' + x.modelLocal + ')' : x.model, NUME_PORTOFEL[x.portofel], x.portofel === 'api' && x.cost > 0 ? '$' + bani(x.cost) : ''].filter(Boolean).join(' · ') : '');
 
 /* ---------- Starea vie: serverul o dă direct, procesul de unelte o primește la pornire ---------- */
@@ -89,11 +89,11 @@ const stareVie = () => { try { return viu?.stare?.() ?? JSON.parse(process.env.J
 export function desprePlata(acum = new Date()) {
   const k = contor(acum), p = citeste(PLAN), plin = planPlin(acum.getTime()), temp = plataTemporara(acum.getTime()), v = stareVie(), l = p.limiteLa > acum - 6 * 3600_000 ? p.limite ?? {} : {};
   const linii = [`Plata: ${NUME_PLATA[k.plata] ?? k.plata}${temp && temp !== k.plata ? `; pentru puțin timp, la cererea lui: ${NUME_PLATA[temp]}` : ''}.`,
-    `Credit API, după contorul aplicației: cheltuit luna asta ${bani(k.cheltuit)} $ din plafonul de ${k.plafon} $; rămân cam ${bani(Math.max(0, k.plafon - k.cheltuit))} $.${k.cautari ? ` Căutări pe web plătite din credit luna asta: ${k.cautari}.` : ''} Contorul pornește din nou pe ${k.zi} ale lunii.`,
+    `Credit plătit, după contorul aplicației: cheltuit luna asta ${bani(k.cheltuit)} $ din plafonul de ${k.plafon} $; rămân cam ${bani(Math.max(0, k.plafon - k.cheltuit))} $.${k.cautari ? ` Căutări pe web plătite din credit luna asta: ${k.cautari}.` : ''} Contorul pornește din nou pe ${k.zi} ale lunii.`,
     'Soldul adevărat al cheii API nu se poate citi din aplicație: se vede în Claude Console, la Billing (console.anthropic.com).'];
   if (v.api === false) linii.push('Nu e pusă nicio cheie API.');
   if (v.abonament === false) linii.push('Abonamentul Claude nu e conectat.');
-  else if (plin) linii.push(textPlin(plin, acum) + '. Până atunci, pe Automat, cererile merg pe creditul API.');
+  else if (plin) linii.push(textPlin(plin, acum) + '. Până atunci, pe Automat, cererile merg pe creditul plătit.');
   else { const f = [l.five_hour != null ? `fereastra de 5 ore ${Math.round(l.five_hour)}%` : '', l.seven_day != null ? `săptămâna ${Math.round(l.seven_day)}%` : ''].filter(Boolean); linii.push(f.length ? `Abonament folosit: ${f.join(', ')}.` : 'Cât din abonament e folosit nu știu încă: aflu la prima cerere plătită din el.'); }
   return linii.join('\n');
 }
@@ -110,7 +110,7 @@ export function despreMine(acum = new Date()) {
 /* ---------- Uneltele ---------- */
 /** Aceleași pentru Claude, ChatGPT și modelul local. Schimbarea pentru totdeauna se face doar după cardul de acord, pe care îl arată aplicația. */
 export const unelteProprii = () => [
-  { nume: 'plata', descriere: 'Din ce se plătesc cererile și cât s-a cheltuit. actiune „citeste”: modul de plată, cheltuiala lunii din contorul local, plafonul, cât din abonament e folosit și când se eliberează. actiune „pune”: schimbă plata (automat, api = creditul API, abonament); fără `permanent` ține 30 de minute, cu `permanent: true` rămâne așa și aplicația îi cere întâi acordul. O folosești la „cât mai am”, „cât am cheltuit”, „folosește creditul”, „treci pe abonament”.', citeste: false,
+  { nume: 'plata', descriere: 'Din ce se plătesc cererile și cât s-a cheltuit. actiune „citeste”: modul de plată, cheltuiala lunii din contorul local, plafonul, cât din abonament e folosit și când se eliberează. actiune „pune”: schimbă plata (automat, api = creditul plătit, abonament); fără `permanent` ține 30 de minute, cu `permanent: true` rămâne așa și aplicația îi cere întâi acordul. O folosești la „cât mai am”, „cât am cheltuit”, „folosește creditul”, „treci pe abonament”.', citeste: false,
     schema: { type: 'object', required: ['actiune'], properties: { actiune: { type: 'string', enum: ['citeste', 'pune'] }, plata: { type: 'string', enum: Object.keys(NUME_PLATA) }, permanent: { type: 'boolean' } } },
     acordMereu: (a) => (a?.actiune === 'pune' && a.permanent === true && NUME_PLATA[a.plata] ? intrebarePlata(a.plata) : null),
     ruleaza: (a, ctx) => {
@@ -124,4 +124,4 @@ export const unelteProprii = () => [
     schema: { type: 'object', properties: {} }, ruleaza: () => despreMine() + '\n' + desprePlata() },
 ];
 /** Cardul de acord pentru o schimbare care rămâne. */
-export const intrebarePlata = (plata) => ({ intrebare: `Schimb plata pe ${NUME_PLATA[plata]}?`, text: plata === 'api' ? 'Toate cererile se plătesc din creditul API, până o schimbi tu. La plafon mă opresc și îți spun.' : plata === 'abonament' ? 'Toate cererile merg pe abonamentul Claude, până o schimbi tu. Când e plin, îți spun și nu trec singur pe credit.' : 'Cererile mici merg pe creditul API, lucrările mari pe abonament, iar când abonamentul e plin trec singur pe credit.' });
+export const intrebarePlata = (plata) => ({ intrebare: `Schimb plata pe ${NUME_PLATA[plata]}?`, text: plata === 'api' ? 'Toate cererile se plătesc din creditul plătit, până o schimbi tu. La plafon mă opresc și îți spun.' : plata === 'abonament' ? 'Toate cererile merg pe abonamentul Claude, până o schimbi tu. Când e plin, îți spun și nu trec singur pe credit.' : 'Cererile mici merg pe creditul plătit, lucrările mari pe abonament, iar când abonamentul e plin trec singur pe credit.' });

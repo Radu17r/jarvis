@@ -224,7 +224,7 @@ test('motivele routerului, plata și cardurile de acord apar în engleză; texte
   for (const c of cereri) for (const s of stari) { const d = ruteaza(c, { agenti: agentiActivi(), ...s }); for (const x of [d.motiv, d.dece]) if (x) { vazute.add(x); assert.ok(!DIACRITICE.test(dinServer(x)) && dinServer(x) !== x, `„${x}” nu are traducere`); } }
   assert.ok(vazute.size >= 8, 'doar ' + vazute.size + ' motive diferite');
   assert.equal(dinServer('lucru în aplicație, câțiva pași, mai mulți pași'), 'work in an app, a few steps, several steps'); assert.equal(dinServer('Documente merge doar cu abonamentul'), 'Documents only works with the subscription');
-  assert.equal(dinServer('ai cerut tu creditul API, pentru puțin timp'), 'you asked for the API credit, for a short while'); assert.equal(dinServer('abonamentul e plin, Opus 5.5 în loc de Fable 5'), 'the subscription is full, Opus 5.5 instead of Fable 5');
+  assert.equal(dinServer('ai cerut tu creditul plătit, pentru puțin timp'), 'you asked for the paid credit, for a short while'); assert.equal(dinServer('abonamentul e plin, Opus 5.5 în loc de Fable 5'), 'the subscription is full, Opus 5.5 instead of Fable 5');
   for (const p of Object.keys(NUME_PLATA)) assert.ok(!DIACRITICE.test(dinServer(intrebarePlata(p).intrebare)) && dinServer(intrebarePlata(p).intrebare).startsWith('Switch payment to '), p);
   assert.equal(dinServer('Îmi dai voie să rulez comanda aceasta?'), 'May I run this command?'); assert.equal(dinServer('Îmi dai voie să apăs asta pe telefonul tău?'), 'May I tap this on your phone?');
   assert.equal(dinServer('Am pus pauză, fiindcă ai scris în fereastra în care lucrez. Continui?'), 'I paused because you typed in the window I am working in. Shall I continue?');

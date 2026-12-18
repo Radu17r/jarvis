@@ -23,7 +23,7 @@ function cardAcord(q) {
   const d = h('div', 'acord'), da = h('button', 'da', t('acord.da')), nu = h('button', '', t('acord.nu')); d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-label', t('acord.eticheta'));
   const raspund = (v) => { da.disabled = nu.disabled = true; cere('/api/acord', { id: q.id, da: v }).catch(() => { da.disabled = nu.disabled = false; }); };
   da.onclick = () => raspund(true); nu.onclick = () => raspund(false);
-  d.append(h('div', '', dinServer(q.titlu)), da, nu, h('pre', '', String(q.detalii ?? '').slice(0, 600))); return d;
+  d.append(h('div', '', dinServer(q.titlu)), da, nu, h('pre', '', String(q.detalii ?? '').slice(0, 600) + (String(q.detalii ?? '').length > 600 ? `\n… (+${String(q.detalii).length - 600})` : ''))); return d;
 }
 function graful(g) {
   const cutie = $('#hud-graf'), L = cutie.clientWidth || 300, H = cutie.clientHeight || 200, px = (p) => [p.x / 100 * L, p.y / 70 * H], [mx, my] = px(g.miez), piese = [];

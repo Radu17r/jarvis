@@ -8,6 +8,7 @@ import { basename, join, resolve } from 'node:path';
 import { Worker, isMainThread, parentPort, threadId, workerData } from 'node:worker_threads';
 
 import { parseJson } from './json-sigur.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis');
 const DATE = join(PRIVAT, 'conversatii'), TEXTE = join(DATE, 'c'), INDEX = join(DATE, 'index.json'), LACAT = join(DATE, 'lacat');
 const SURSA = () => process.env.JARVIS_CLAUDE_PROIECTE || join(homedir(), '.claude', 'projects'); // variabila e pentru teste
@@ -406,13 +407,13 @@ const data = (s) => (s ? new Date(s * 1000).toLocaleString('ro-RO', { day: 'nume
 export function citeste({ id, deLa, limita = 12000 } = {}) {
   const k = gaseste(index(), id); if (!k) return `Nu găsesc conversația „${id ?? ''}”. Ia id-ul din lista conversațiilor sau dintr-o căutare.`;
   const { mesaje } = texte(k), n = mesaje.length, cuDeLa = deLa != null && deLa !== '', lung = cuDeLa ? [3000, 2000] : [1200, 600];
-  const cap = `${k.titlu}\n${k.sursa}${k.folder ? ' · ' + k.folder : ''} · de la ${data(k.inceput)} până la ${data(k.ultima)} · ${n} mesaje · id ${k.id}`;
+  const cap = `${k.titlu}\n${k.sursa}${k.folder ? ' · ' + k.folder : ''} · de la ${data(k.inceput)} până la ${data(k.ultima)} · ${cate(n, '1 mesaj', 'mesaje')} · id ${k.id}`;
   const linie = (i) => `[${i}] ${data(mesaje[i][1])} · ${mesaje[i][0] ? 'Claude' : 'Utilizatorul'}: ${peRand(mesaje[i][2], lung[mesaje[i][0]])}`;
   const linii = [cap]; let loc = limita - cap.length;
   if (cuDeLa) {
     let i = Math.min(Math.max(0, Math.floor(Number(deLa)) || 0), n - 1); const prima = i;
     for (; i < n; i++) { const l = linie(i); if (i > prima && l.length + 1 > loc) break; linii.push(l); loc -= l.length + 1; }
-    if (i < n) linii.push(`… mai sunt ${n - i} mesaje. Continuă cu deLa: ${i}.`);
+    if (i < n) linii.push(`… mai sunt ${cate(n - i, '1 mesaj', 'mesaje')}. Continuă cu deLa: ${i}.`);
   } else {
     const prima = linie(0), coada = []; loc -= prima.length + 1; let i = n - 1;
     for (; i > 0; i--) { const l = linie(i); if (coada.length && l.length + 1 > loc) break; coada.unshift(l); loc -= l.length + 1; }

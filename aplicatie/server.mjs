@@ -193,7 +193,10 @@ try { const p = parseJson(readFileSync(join(AICI, 'releu.json'), 'utf8')); if (p
 const fisiereReleu = [join(PRIVAT, 'releu.json'), join(AICI, 'releu.json')], areCamp = (f, k) => { try { return !!parseJson(readFileSync(f, 'utf8'))[k]; } catch { return false; } };
 // Telefoanele deja legate merg și fără invitație (ea trebuie doar la o legare nouă), ca o actualizare cu pachetul obișnuit să nu le rupă.
 const fisierReleu = fisiereReleu.find((f) => areCamp(f, 'invitatie')) ?? (existsSync(join(PRIVAT, 'telefoane.json')) ? fisiereReleu.find((f) => areCamp(f, 'url')) : undefined);
-const releu = fisierReleu ? creeazaReleu({ dosar: PRIVAT, cheieDisc: await cheieDisc('telefoane'), ...parseJson(readFileSync(fisierReleu, 'utf8')), laSchimbare: () => {}, gestioneaza: async (c, emite, semnal) => {
+// Fără cheia Windows pentru telefoane.json criptat, releul nu pornește (nu se scrie nimic în clar, nu se pierde nimic); restul lui Jarvis merge (QA S-E6).
+const releuSauNimic = (f) => { try { return f(); } catch (e) { console.error('Legătura cu telefonul nu a pornit:', e.message); return null; } };
+const cheieTelefoane = fisierReleu ? await cheieDisc('telefoane') : null;
+const releu = fisierReleu ? releuSauNimic(() => creeazaReleu({ dosar: PRIVAT, cheieDisc: cheieTelefoane, ...parseJson(readFileSync(fisierReleu, 'utf8')), laSchimbare: () => {}, gestioneaza: async (c, emite, semnal) => {
   // De pe telefon se poate doar vorbi cu Jarvis. Configurarea, cheile și telefoanele se schimbă numai de pe calculator.
   if (c.tip === 'stare') return emite({ tip: 'stare', ...(await stareCompleta()) });
   if (c.tip === 'sesiune') return emite(sesiune());
@@ -228,15 +231,15 @@ const releu = fisierReleu ? creeazaReleu({ dosar: PRIVAT, cheieDisc: await cheie
   if (await dePeTelefonIdei(c, emite)) return; // însoțitorul (idei-server.mjs)
   if (await dePeTelefonTeren(c, emite)) return; // Teren (teren-server.mjs)
   if (await dePeTelefonAtelier(c, emite)) return; // Atelier (atelier-server.mjs)
-} }) : null;
+} })) : null;
 
 /* ---------- Confidențialitatea: harta, acordurile, exportul, „Șterge tot”, păstrarea (legal-server.mjs) ---------- */
 const legal = creeazaLegal({ releu: () => releu, semnaleaza, ceasuri: !process.env.JARVIS_FARA_CEASURI });
 
 /* ---------- HTTP ---------- */
 const corp = async (req) => { let t = ''; for await (const b of req) { t += b; if (t.length > 200_000) throw new Error('prea lung'); } return JSON.parse(t || '{}'); };
-const json = (res, cod, o) => { res.writeHead(cod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(o)); };
-const flux = (res) => { res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' }); res.flushHeaders(); return (o) => { if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(o) + '\n'); }; };
+const json = (res, cod, o) => { res.writeHead(cod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(JSON.stringify(o)); };
+const flux = (res) => { res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.flushHeaders(); return (o) => { if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(o) + '\n'); }; };
 const configPublica = async () => { const { nume, motor, folder, siteuri, plafonLunar, gata, personal } = config(); return { versiune: VERSIUNE, nume, motor, folder, siteuri, plafonLunar, gata, propriu: !!personal, motoare: await stareMotoare(), telefoane: releu?.dispozitive() ?? null, telefoaneDeConfirmat: releu?.deConfirmat() ?? [], releu: releu?.stare() ?? null }; };
 
 const COMENZI = {
@@ -315,12 +318,12 @@ const server = createServer(async (req, res) => {
     if (cale.startsWith('/api/') && !unealta && !areAcces(req, CHEIE_LOCALA)) return json(res, 401, { mesaj: 'Fără cheia lui Jarvis. Deschide Jarvis din pictograma lui.' });
     if (req.method === 'GET') {
       const f = cale === '/' ? 'index.html' : cale.slice(1);
-      if (WEB.has(f) && f.endsWith('.html') && !areAcces(req, CHEIE_LOCALA)) { res.writeHead(401, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': CSP }); return res.end('<!doctype html><meta charset="utf-8"><title>Jarvis</title><p style="font:16px system-ui;margin:3em">Deschide Jarvis din pictograma lui (bara de jos sau meniul Start). / Open Jarvis from its icon.</p>'); }
+      if (WEB.has(f) && f.endsWith('.html') && !areAcces(req, CHEIE_LOCALA)) { res.writeHead(401, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': CSP }); return res.end('<!doctype html><meta charset="utf-8"><title>Jarvis</title><p>Deschide Jarvis din pictograma lui (bara de jos sau meniul Start). / Open Jarvis from its icon.</p>'); }
       if (WEB.has(f)) {
         // Fișierele paginii se țin minte în browser, dar se verifică la fiecare cerere („no-cache” + ETag din versiune, mărime și data fișierului):
         // neschimbate, vin cu 304, fără conținut (motorul de 11 MB al cuvântului de trezire nu mai e trimis de fiecare dată); schimbate, vin pe loc cele noi.
         const s = await stat(join(AICI, 'web', f)), eticheta = `"${VERSIUNE}-${s.size}-${Math.round(s.mtimeMs)}"`;
-        const cap = { 'content-type': TIPURI[extname(f)] + (['.png', '.wasm', '.onnx'].includes(extname(f)) ? '' : '; charset=utf-8'), 'cache-control': 'no-cache', etag: eticheta, 'content-security-policy': CSP, 'x-content-type-options': 'nosniff' };
+        const cap = { 'content-type': TIPURI[extname(f)] + (['.png', '.wasm', '.onnx'].includes(extname(f)) ? '' : '; charset=utf-8'), 'cache-control': 'no-cache', etag: eticheta, 'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cross-origin-opener-policy': 'same-origin' };
         if (req.headers['if-none-match'] === eticheta) { res.writeHead(304, cap); return res.end(); }
         res.writeHead(200, cap); return res.end(await readFile(join(AICI, 'web', f)));
       }

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { cauta, fise, mesajeleDin, potrivitor } from './conversatii.mjs';
 
 import { parseJson } from './json-sigur.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis'), DOSAR = join(PRIVAT, 'rezumate'), FISIER = join(DOSAR, 'rezumate.json');
 export const PLAFON_NOAPTE = 0.30; // dolari; după el se oprește până în noaptea următoare
 const LOT_CARACTERE = 36_000, LOT_CONVERSATII = 6, MAX_CONVERSATIE = 14_000, ORA = 3, ACTIVA = 20 * 60;
@@ -63,7 +64,7 @@ export function ruleazaRezumate({ intreaba, plafon = PLAFON_NOAPTE, acum = Date.
       const lot = []; let marime = 0;
       while (rand.length && lot.length < LOT_CONVERSATII) { const k = rand[0], x = textul(k, st.conv[k.id]); if (lot.length && marime + x.text.length > LOT_CARACTERE) break; rand.shift(); lot.push({ k, ...x }); marime += x.text.length; }
       const text = lot.map((x, i) => `<conversatie id="c${i + 1}" titlu="${curat(x.k.titlu, 80).replace(/["<>]/g, ' ')}">\n${x.text}\n</conversatie>`).join('\n\n');
-      let r; try { r = await intreaba({ sistem: SISTEM, text: `Fă câte o fișă pentru fiecare dintre cele ${lot.length} conversații de mai jos.\n\n${text}`, schema: SCHEMA, semnal }); } catch (e) { oprit = 'eroare: ' + String(e.message).slice(0, 120); break; }
+      let r; try { r = await intreaba({ sistem: SISTEM, text: `Fă câte o fișă pentru fiecare dintre cele ${cate(lot.length, '1 conversație', 'conversații')} de mai jos.\n\n${text}`, schema: SCHEMA, semnal }); } catch (e) { oprit = 'eroare: ' + String(e.message).slice(0, 120); break; }
       if (!r) { oprit = 'fara-plata'; break; }
       cost += r.cost || 0; st[COST] += r.cost || 0;
       const primite = new Map((Array.isArray(r.r?.fise) ? r.r.fise : []).map((f) => [String(f?.id), f]));

@@ -101,8 +101,8 @@ test('versiunea, cheltuiala, internetul, ultimul model și „repetă” vin din
   const ist = [{ cerere: 'a', raspuns: 'Primul.', model: 'Haiku 5.5', portofel: 'api' }, { cerere: 'b', raspuns: 'Al doilea răspuns.', model: 'Sonnet 5.5', portofel: 'abonament' }, { cerere: 'c', raspuns: 'Eroare.', eroare: true }];
   const o = { versiune: '1.8.0', stare: { api: true, cheltuit: 3.456, plafon: 100, creditApi: 96.544 }, online: true, ultimele: () => ist };
   assert.equal(L.raspunsLocal('Ce versiune ești?', o), 'Rulez versiunea 1.8.0 a aplicației Jarvis.');
-  assert.equal(L.raspunsLocal('cât am cheltuit luna asta', o), 'Luna asta ai cheltuit 3.46 $ din creditul API, din plafonul de 100 $.');
-  assert.equal(L.raspunsLocal('Cât mai am din credit?', o), 'Mai ai cam 96.54 $ din creditul API luna asta, după contorul meu.');
+  assert.equal(L.raspunsLocal('cât am cheltuit luna asta', o), 'Luna asta ai cheltuit 3.46 $ din creditul plătit, din plafonul de 100 $.');
+  assert.equal(L.raspunsLocal('Cât mai am din credit?', o), 'Mai ai cam 96.54 $ din creditul plătit luna asta, după contorul meu.');
   assert.equal(L.raspunsLocal('ești online?', o), 'Da, am internet.'); assert.match(L.raspunsLocal('ești online?', { ...o, online: false }), /^Nu am internet acum/);
   assert.equal(L.raspunsLocal('Cu ce model ai răspuns?', o), 'Ultimul răspuns l-a dat Sonnet 5.5, din abonament.');
   assert.equal(L.raspunsLocal('Repetă, te rog.', o), 'Al doilea răspuns.'); assert.equal(L.raspunsLocal('ce ai zis?', o), 'Al doilea răspuns.');
@@ -139,7 +139,7 @@ test('calea rapidă: semnul de urcare scris după un răspuns, ca ⟦URC⟧ sau 
   const r = await R3.raspundeRapid({ cheie: 'k', cere: api.cere, sistem: 'S', mesaj: 'M', urca: [{ id: 'vreme' }] });
   assert.deepEqual(r.urca, { nivel: 3, agent: 'vreme' }, 'la început, și forma cu paranteze drepte urcă cererea');
 });
-test('calea rapidă: o cerere sigură de nivel 1 pe credit API merge direct la API, fără procesul Claude Code; gândire oprită, efort mic, instrucțiunile în cache', async () => {
+test('calea rapidă: o cerere sigură de nivel 1 pe credit plătit merge direct la API, fără procesul Claude Code; gândire oprită, efort mic, instrucțiunile în cache', async () => {
   SDK.apeluri = []; SDK.judecati = []; const api = apiDublu(() => mesajSse(blocText(0, ['Leonardo ', 'da Vinci.'])));
   const r = await cer('Cine a pictat Gioconda?', { plata: 'automat', rapid: { cheie: 'sk-ant-proba', cere: api.cere } });
   assert.equal(r.gata?.raspuns, 'Leonardo da Vinci.'); assert.equal(r.text, 'Leonardo da Vinci.'); assert.equal(SDK.apeluri.length, 0); assert.equal(SDK.judecati.length, 0);
@@ -258,7 +258,7 @@ test('releul: verifică la 60 ms, primul text al unui răspuns pleacă pe loc, r
 });
 
 /* ---------- 9. Opus rapid pe voce ---------- */
-test('Opus rapid: oprit din fabrică; pornit, doar cererile rostite de nivel 3–4 pe Opus din credit API îl primesc, iar estimarea arată prețul dublu', async () => {
+test('Opus rapid: oprit din fabrică; pornit, doar cererile rostite de nivel 3–4 pe Opus din credit plătit îl primesc, iar estimarea arată prețul dublu', async () => {
   const { setari: citesteSetari } = await import('../setari.mjs'), E = await import('../estimare.mjs');
   assert.equal(citesteSetari().voce.rapid, false); assert.throws(() => puneSetari({ voce: { rapid: 'da' } }));
   const mare = 'analizează planul de filmare și spune-mi riscurile';

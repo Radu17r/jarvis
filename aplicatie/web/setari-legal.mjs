@@ -24,7 +24,7 @@ export const PARTI_LEGAL = {
       ...inainte,
       u.rand(t('l.offline'), t('l.offline.nota'), u.comutator(g.doarVociOffline, (x) => pune({ doarVociOffline: x }), !pc)),
       d.motor === 'claude' ? u.rand(t('l.clienti'), t('l.clienti.nota'), u.comutator(g.clientiDoarApi, (x) => pune({ clientiDoarApi: x }), !pc)) : null,
-      u.rand(t('l.pastrare'), t('l.pastrare.nota'), u.lista(g.pastrare, [0, 30, 90, 365].map((z) => [z, z ? t('l.pastrare.zile', z) : t('l.pastrare.0')]), (x) => pune({ pastrare: Number(x) }), !pc)),
+      u.rand(t('l.pastrare'), t('l.pastrare.nota'), u.lista(g.pastrare, [0, 30, 90, 365].map((z) => [z, z ? ({ 7: t('per.7'), 30: t('per.30'), 90: t('per.90'), 365: t('per.365') })[z] : t('l.pastrare.0')]), (x) => pune({ pastrare: Number(x) }), !pc)),
       u.rand(t('l.capturi'), t('l.capturi.nota'), u.h('div', { className: 'set-sir' },
         u.alegere(g.capturi, [['pastreaza', t('l.capturi.pastreaza'), !pc], ['sterge', t('l.capturi.sterge'), !pc]], (v) => pune({ capturi: v }), t('l.capturi')),
         u.doarPC(u.buton(t('l.capturi.acum'), () => cere('/api/legal/capturi', {}, (r) => u.stare(t('l.capturi.sterse', r.sterse))))))),
@@ -42,9 +42,16 @@ export const PARTI_LEGAL = {
       nota(t('l.drepturi')),
       u.h('h3', { textContent: t('l.t.comercial') }),
       u.rand(t('l.alan'), t('l.alan.nota'), u.comutator(g.faraAlan, (x) => pune({ faraAlan: x }), !pc)),
-      u.rand(t('l.vreme'), t('l.vreme.nota'), u.alegere(g.vreme, [['open-meteo', 'Open-Meteo', !pc], ['met-norway', 'MET Norway', !pc]], (v) => pune({ vreme: v }), t('l.vreme'))),
       nota(t('l.trezire.plan')),
       pc ? null : nota(t('s.doarpc')),
+    ];
+  },
+  /** Sursa vremii: stă în pagina agentului Vreme (Echipa), nu în Setări. Cheia rămâne setari.legal.vreme. */
+  vreme: (s, u) => {
+    const g = { ...IMPLICIT, ...(s.legal ?? {}) }, pc = u.pePC;
+    return [
+      u.rand(t('l.vreme'), t('l.vreme.nota'), u.alegere(g.vreme, [['open-meteo', 'Open-Meteo', !pc], ['met-norway', 'MET Norway', !pc]], (v) => u.pune({ legal: { vreme: v } }), t('l.vreme'))),
+      pc ? null : u.h('p', { className: 'nota', textContent: t('s.doarpc') }),
     ];
   },
   /** Despre: eticheta „asistent AI” și licențele, din licente.json. */

@@ -11,6 +11,7 @@ import { PRIVAT } from './config.mjs';
 import { setariMedia } from './media-setari.mjs';
 
 import { parseJson } from './json-sigur.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 const FISIER = join(PRIVAT, 'randari.json'), PASTREZ = 60;
 // Ce socotim export: clipuri și sunet. Bucățile de lucru ale programelor (m4v + aac la Media Encoder, .tmp, .part, .crdownload) nu intră.
 export const EXTENSII = ['mp4', 'mov', 'mxf', 'mkv', 'avi', 'webm', 'wav', 'mp3', 'flac', 'gif'];
@@ -137,7 +138,7 @@ export const durataText = (s) => { s = Math.round(s); const h = Math.floor(s / 3
 export function textEveniment({ fel, rand: r }) {
   if (fel === 'gata') return `Exportul „${r.nume}” e gata: ${marimeText(r.marime)}${r.durata ? `, durează ${durataText(r.durata)}` : ''}.`;
   if (fel === 'esuat') return `Exportul „${r.nume}” pare eșuat: ${r.motiv === 'gol' ? 'fișierul a rămas gol' : 'fișierul nu e întreg și niciun program de export nu mai rulează'}.`;
-  if (fel === 'blocat') return `Exportul „${r.nume}” stă pe loc de ${r.minute} minute, la ${marimeText(r.marime)}. Uită-te la el.`;
+  if (fel === 'blocat') return `Exportul „${r.nume}” stă pe loc de ${cate(r.minute, '1 minut', 'minute')}, la ${marimeText(r.marime)}. Uită-te la el.`;
   return null;
 }
 

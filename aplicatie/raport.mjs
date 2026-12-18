@@ -8,6 +8,7 @@ import { ps } from './config.mjs';
 import { curata, verifica } from './verificari.mjs';
 
 import { parseJson } from './json-sigur.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 export const PLAFON_RAPORT = 0.20; // dolari pentru partea scrisă de model, pe un raport
 const SAPT = join(DOSAR_RAPORT, 'saptamani'), STARE = join(DOSAR_RAPORT, 'stare.json'), TELEFON = join(DOSAR_RAPORT, 'telefon.json');
 const ZI = 86_400_000, GB = 1073741824, MB = 1048576;
@@ -125,20 +126,20 @@ function propuneri(pc, v) {
   const fundal = pc.procese.filter((p) => (p.cpu >= 2 || p.ramMB >= 1500) && !pc.aplicatii.some((a) => a.id === p.nume.toLowerCase() && a.min >= 20) && !/^(system|idle|memory compression|registry|dwm|csrss|msmpeng|svchost|node|powershell)$/i.test(p.nume)).sort((a, b) => b.cpu * 400 + b.ramMB - (a.cpu * 400 + a.ramMB)).slice(0, 4);
   for (const p of fundal) o({ ce: `${p.nume} lucrează mult în fundal`, dece: `În medie ${p.cpu.toLocaleString('ro-RO', { maximumFractionDigits: 1 })}% din procesor și ${marime(p.ramMB * MB)} de memorie, deși ai folosit-o puțin sau deloc. Închide-o când nu ai nevoie de ea.` });
   const active = v.pornire.filter((p) => p.activ);
-  if (active.length >= 6) o({ ce: `${active.length} programe pornesc odată cu Windows`, dece: 'Fiecare lungește pornirea și ține memorie: ' + active.slice(0, 8).map((p) => p.nume).join(', ') + '. Oprește-le pe cele de care nu ai nevoie mereu.', actiune: { fel: 'deschide', tinta: 'pornire' }, buton: 'Deschide lista din Windows' });
-  if (v.actualizari.windows.length + v.actualizari.drivere.length) o({ ce: `${v.actualizari.windows.length + v.actualizari.drivere.length} actualizări Windows așteaptă`, dece: 'Le instalezi tu din Windows Update. Jarvis nu instalează nimic.', actiune: { fel: 'deschide', tinta: 'actualizari' }, buton: 'Deschide Windows Update' });
-  if (v.actualizari.aplicatii.length) o({ ce: `${v.actualizari.aplicatii.length} aplicații au versiuni noi`, dece: 'Lista e mai sus. Le actualizezi tu, din fiecare aplicație sau cu „winget upgrade --all” într-un terminal.' });
-  for (const g of v.actualizari.video.filter((x) => x.luni >= 9)) o({ ce: `Driverul plăcii ${g.nume} are ${g.luni} luni`, dece: 'Un driver nou repară erori în programele de montaj și de editare foto. Îl iei de la producător.' });
+  if (active.length >= 6) o({ ce: active.length === 1 ? 'Un program pornește odată cu Windows' : `${active.length} programe pornesc odată cu Windows`, dece: 'Fiecare lungește pornirea și ține memorie: ' + active.slice(0, 8).map((p) => p.nume).join(', ') + '. Oprește-le pe cele de care nu ai nevoie mereu.', actiune: { fel: 'deschide', tinta: 'pornire' }, buton: 'Deschide lista din Windows' });
+  if (v.actualizari.windows.length + v.actualizari.drivere.length) { const n = v.actualizari.windows.length + v.actualizari.drivere.length; o({ ce: n === 1 ? 'O actualizare Windows așteaptă' : `${n} actualizări Windows așteaptă`, dece: 'Le instalezi tu din Windows Update. Jarvis nu instalează nimic.', actiune: { fel: 'deschide', tinta: 'actualizari' }, buton: 'Deschide Windows Update' }); }
+  if (v.actualizari.aplicatii.length) o({ ce: v.actualizari.aplicatii.length === 1 ? 'O aplicație are o versiune nouă' : `${v.actualizari.aplicatii.length} aplicații au versiuni noi`, dece: 'Lista e mai sus. Le actualizezi tu, din fiecare aplicație sau cu „winget upgrade --all” într-un terminal.' });
+  for (const g of v.actualizari.video.filter((x) => x.luni >= 9)) o({ ce: `Driverul plăcii ${g.nume} are ${cate(g.luni, '1 lună', 'luni')}`, dece: 'Un driver nou repară erori în programele de montaj și de editare foto. Îl iei de la producător.' });
   if (pc.sirMaxMin >= 180) o({ ce: `Cel mai lung șir fără pauză: ${durata(pc.sirMaxMin)}`, dece: 'O pauză scurtă la o oră și jumătate ține atenția mai bine decât orele legate.' });
 
   for (const c of v.curatabile.filter((c) => c.octeti >= 50 * MB).sort((a, b) => b.octeti - a.octeti)) {
     if (c.curat) s({ ce: c.nume, octeti: c.octeti, dece: c.dece + ' Merg în Coșul de reciclare.', actiune: { fel: 'curata', loc: c.id, ...(c.fisiere ? { fisiere: c.fisiere } : {}) }, buton: 'Trimite în Coș' });
     else s({ ce: c.nume, octeti: c.octeti, dece: c.dece, cum: 'Se face din programul lui, nu din Jarvis.' });
   }
-  if (v.cos >= 100 * MB) s({ ce: 'Coșul de reciclare', octeti: v.cos, dece: 'Ce e în Coș ocupă loc până îl golești. Golirea e definitivă, de aceea o faci tu.', cum: 'Click dreapta pe Coș, Golește Coșul de reciclare.' });
-  for (const a of v.nefolosite.slice(0, 8)) s({ ce: a.nume, octeti: a.octeti, dece: `Nepornită de ${a.zile} de zile. O dezinstalezi tu din Windows; Jarvis doar deschide lista.`, actiune: { fel: 'deschide', tinta: 'aplicatii' }, buton: 'Deschide Aplicații instalate' });
+  if (v.cos >= 100 * MB) s({ ce: 'Coșul de reciclare', octeti: v.cos, dece: 'Ce e în Coș ocupă loc până îl golești. Golirea e definitivă, de aceea o faci tu.', cum: 'Clic dreapta pe Coș, Golește Coșul de reciclare.' });
+  for (const a of v.nefolosite.slice(0, 8)) s({ ce: a.nume, octeti: a.octeti, dece: a.zile === 1 ? 'Nepornită de o zi. O dezinstalezi tu din Windows; Jarvis doar deschide lista.' : `Nepornită de ${a.zile} de zile. O dezinstalezi tu din Windows; Jarvis doar deschide lista.`, actiune: { fel: 'deschide', tinta: 'aplicatii' }, buton: 'Deschide Aplicații instalate' });
   // Celelalte discuri: doar de văzut. Nicio acțiune și niciun buton, orice ar fi pe ele.
-  for (const d of v.alte) for (const x of d.dubluri.slice(0, 4)) s({ ce: 'Par dubluri pe ' + d.litera, octeti: x.octeti, dece: `${x.cai.join('  și  ')}: ${x.motiv}. Verifică tu; Jarvis nu șterge nimic de pe acest disc.`, doarCitire: true });
+  for (const d of v.alte) for (const x of d.dubluri.slice(0, 4)) s({ ce: 'Par dubluri pe ' + d.litera, octeti: x.octeti, dece: `${x.cai.join(' și ')}: ${x.motiv}. Verifică tu; Jarvis nu șterge nimic de pe acest disc.`, doarCitire: true });
   return { optimizare, sters };
 }
 /** Ce ocupă discul sistemului, pentru cerc: liber, dosarele mari din profil, restul. */
@@ -301,8 +302,8 @@ export function utilizare({ aplicatie = '', perioada = 'saptamana', dispozitiv =
     const ale = st.aplicatii.filter(potrivit);
     if (cauta) {
       if (!ale.length) return parti.push(`${nume}: nu găsesc nicio aplicație cu „${aplicatie}” în ${PERIOADE[perioada]}. Cele mai folosite: ${st.aplicatii.slice(0, 6).map((a) => a.nume).join(', ') || 'niciuna'}.`);
-      for (const a of ale.slice(0, 4)) parti.push(`${nume}, ${a.nume}: ${durata(a.min)} în ${PERIOADE[perioada]}, ${a.deschideri} deschideri` + (zile.length > 1 ? `. Pe zile: ${zile.map((z, i) => (a.peZi[i] ? `${ziScurta(z)} ${durata(a.peZi[i])}` : null)).filter(Boolean).join(', ') || 'nimic'}` : '') + '.');
-    } else parti.push(`${nume}: ${durata(st.totalMin)} în ${PERIOADE[perioada]}${zile.length > 1 ? `, în ${st.peZi.filter((z) => z.min).length} zile` : ''}. Cele mai folosite: ${st.aplicatii.slice(0, 8).map((a) => `${a.nume} ${durata(a.min)}`).join(', ') || 'nimic înregistrat'}.`);
+      for (const a of ale.slice(0, 4)) parti.push(`${nume}, ${a.nume}: ${durata(a.min)} în ${PERIOADE[perioada]}, ${cate(a.deschideri, '1 deschidere', 'deschideri')}` + (zile.length > 1 ? `. Pe zile: ${zile.map((z, i) => (a.peZi[i] ? `${ziScurta(z)} ${durata(a.peZi[i])}` : null)).filter(Boolean).join(', ') || 'nimic'}` : '') + '.');
+    } else parti.push(`${nume}: ${durata(st.totalMin)} în ${PERIOADE[perioada]}${zile.length > 1 ? `, în ${cate(st.peZi.filter((z) => z.min).length, '1 zi', 'zile')}` : ''}. Cele mai folosite: ${st.aplicatii.slice(0, 8).map((a) => `${a.nume} ${durata(a.min)}`).join(', ') || 'nimic înregistrat'}.`);
     if (nota) parti.push(nota);
   };
   if (dispozitiv !== 'telefon') { const st = adunaPC(zile, { dosar }); descrie('Calculator', st, st.cuDate < zile.length ? `Colectorul are date pentru ${st.cuDate} din ${zile.length} ${zile.length === 1 ? 'zi' : 'zile'}; restul lipsesc (Jarvis era oprit sau încă nu era instalat).` : ''); }
@@ -316,7 +317,7 @@ export function raportPeScurt(id) {
   const l = [`Raportul ${rap.deLa} – ${rap.panaLa} (id ${rap.id}).`, `Calculator: ${durata(rap.pc.totalMin)}${rap.pc.schimbare != null ? `, ${rap.pc.schimbare >= 0 ? '+' : ''}${rap.pc.schimbare}% față de săptămâna dinainte` : ''}. Sus: ${rap.pc.aplicatii.slice(0, 6).map((a) => `${a.nume} ${durata(a.min)}`).join(', ')}.`];
   if (rap.telefon) l.push(`Telefon: ${durata(rap.telefon.totalMin)}. Sus: ${rap.telefon.aplicatii.slice(0, 6).map((a) => `${a.nume} ${durata(a.min)}`).join(', ')}.`);
   l.push(`Discuri: ${rap.spatiu.discuri.map((d) => `${d.litera} ${marime(d.liber)} liber din ${marime(d.total)}`).join('; ')}. Se pot elibera aproximativ ${marime(rap.spatiu.eliberabil)}.`);
-  l.push(`Actualizări: ${rap.actualizari.aplicatii.length} aplicații, ${rap.actualizari.windows.length} Windows, ${rap.actualizari.drivere.length} drivere. Jarvis nu instalează nimic.`);
+  l.push(`Actualizări: ${cate(rap.actualizari.aplicatii.length, '1 aplicație', 'aplicații')}, ${rap.actualizari.windows.length} Windows, ${rap.actualizari.drivere.length} drivere. Jarvis nu instalează nimic.`);
   const p = (x) => `  [${x.id}] ${x.ce}${x.octeti ? ' · ' + marime(x.octeti) : ''}${x.facut ? ' · făcut' : x.actiune && !x.doarCitire ? ' · se poate face cu aplica_curatare' : ' · doar de văzut'}: ${x.dece}`;
   if (rap.propuneri.optimizare.length) l.push('Optimizare:\n' + rap.propuneri.optimizare.map(p).join('\n'));
   if (rap.propuneri.sters.length) l.push('De dezinstalat sau șters:\n' + rap.propuneri.sters.map(p).join('\n'));

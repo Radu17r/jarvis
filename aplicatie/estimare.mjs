@@ -1,6 +1,7 @@
 // Costul spus înainte de o lucrare mare: tokeni, dolari și timp, înainte de orice cerere de nivel 3 sau mai mare, de o rulare Claude Code sau de o lucrare de noapte.
-// Când estimarea trece de pragul ales în Setări (și se plătește din creditul API), Jarvis întreabă înainte să pornească. Pe abonament spune doar cât ar fi echivalentul.
+// Când estimarea trece de pragul ales în Setări (și se plătește din creditul plătit), Jarvis întreabă înainte să pornească. Pe abonament spune doar cât ar fi echivalentul.
 // Estimarea pornește de la un tabel pe nivel și se ajustează după ce au costat de fapt cererile de același nivel și model din istoric.
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 
 // Dolari pe un milion de tokeni (intrare, ieșire), doar pentru estimare. Aceleași cifre ca în tura de noapte.
 export const PRETURI = { 'Haiku 5.5': [0.10, 0.50], 'Sonnet 5.5': [2, 10], 'Opus 5.5': [4, 20], 'Fable 5.2': [10, 50] };
@@ -46,7 +47,7 @@ export function estimeazaCC(model = 'Opus 5.5', portofel = 'abonament', istoricC
 
 /** Merită arătată sub cerere? Doar la lucrările mari: cel puțin un minut sau cel puțin 10 cenți (echivalentul, pe abonament). */
 export const meritaArata = (e) => !!e && (Number(e.minute) >= 1 || Number(e.cost) >= 0.1);
-/** Trebuie întrebat? Doar când se plătește chiar din creditul API și estimarea trece de prag. */
+/** Trebuie întrebat? Doar când se plătește chiar din creditul plătit și estimarea trece de prag. */
 export const trebuieIntrebat = (e, { intrebaCost = true, pragCost = 0.5 } = {}) => !!e && intrebaCost && e.portofel === 'api' && e.cost > pragCost;
 
 const mii = (n) => (n >= 1e6 ? rot(n / 1e6, 1) + ' milioane' : n >= 1000 ? Math.round(n / 1000) + ' de mii' : String(n));
@@ -54,6 +55,6 @@ const minuteText = (m) => (m < 1 ? 'sub un minut' : m < 60 ? `cam ${Math.round(m
 /** Estimarea într-o frază, pentru cardul de acord și pentru sub răspuns. */
 export function textEstimare(e) {
   if (!e) return '';
-  const bani = e.portofel === 'api' ? `cam ${e.cost < 0.1 ? e.cost.toFixed(3) : e.cost.toFixed(2)} $ din creditul API` : `pe abonament (echivalent cam ${e.cost.toFixed(2)} $)`;
-  return `Estimare: ${bani}, ~${mii(e.tokeni)} tokeni, ${minuteText(e.minute)}, cu ${e.model}${e.rapid ? ' în modul rapid (preț dublu)' : ''}${e.dinIstoric ? `, după ${e.cate} cereri asemănătoare` : ''}.`;
+  const bani = e.portofel === 'api' ? `cam ${e.cost < 0.1 ? e.cost.toFixed(3) : e.cost.toFixed(2)} $ din creditul plătit` : `pe abonament (echivalent cam ${e.cost.toFixed(2)} $)`;
+  return `Estimare: ${bani}, ~${mii(e.tokeni)} tokeni, ${minuteText(e.minute)}, cu ${e.model}${e.rapid ? ' în modul rapid (preț dublu)' : ''}${e.dinIstoric ? `, după ${cate(e.cate, '1 cerere', 'cereri')} asemănătoare` : ''}.`;
 }

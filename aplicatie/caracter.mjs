@@ -13,23 +13,24 @@ export const DIALURI = ['vorbareata', 'umor', 'sinceritate', 'initiativa'];
 
 const eObiect = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const bool = (v, nume) => { if (typeof v !== 'boolean') throw new Error(`„${nume}” poate fi doar pornit sau oprit.`); return v; };
-const procent = (v, nume) => { const n = Number(v); if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error(`${nume} trebuie să fie între 0 și 100%.`); return Math.round(n); };
+const cifra = (v) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v.trim()) : NaN); // null/true/liste nu sunt cifre (QA U14)
+const procent = (v, nume) => { const n = cifra(v); if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error(`${nume} trebuie să fie între 0 și 100%.`); return Math.round(n); };
 const NUME = { vorbareata: 'Cât vorbește', umor: 'Umorul', sinceritate: 'Sinceritatea', initiativa: 'Inițiativa' };
 
 /** Verifică o setare de aici și o scrie în `n`. Întoarce false dacă setarea nu e de aici. */
 export function verificaIdei(k, v, n) {
   if (k === 'caracter') {
     if (!eObiect(v)) throw new Error('Reglajele lui Jarvis nu sunt bune.');
-    for (const c of Object.keys(v)) if (!(c in IMPLICITE_IDEI.caracter)) throw new Error('Reglaj necunoscut.');
+    for (const c of Object.keys(v)) if (!Object.hasOwn(IMPLICITE_IDEI.caracter, c)) throw new Error('Reglaj necunoscut.');
     for (const c of DIALURI) if (v[c] !== undefined) n.caracter[c] = procent(v[c], NUME[c]);
     if (v.mut !== undefined) n.caracter.mut = bool(v.mut, 'Răspunsul mut');
     return true;
   }
   if (k === 'insotitor') {
     if (!eObiect(v)) throw new Error('Setarea nu e bună.');
-    for (const c of Object.keys(v)) if (!(c in IMPLICITE_IDEI.insotitor)) throw new Error('Setare necunoscută.');
+    for (const c of Object.keys(v)) if (!Object.hasOwn(IMPLICITE_IDEI.insotitor, c)) throw new Error('Setare necunoscută.');
     for (const c of ['pauze', 'predare', 'promisiuni', 'pregatite', 'intrebaCost']) if (v[c] !== undefined) n.insotitor[c] = bool(v[c], c);
-    if (v.pragCost !== undefined) { const x = Number(v.pragCost); if (!Number.isFinite(x) || x < 0.05 || x > 50) throw new Error('Pragul de cost trebuie să fie între 0,05 și 50 de dolari.'); n.insotitor.pragCost = Math.round(x * 100) / 100; }
+    if (v.pragCost !== undefined) { const x = cifra(v.pragCost); if (!Number.isFinite(x) || x < 0.05 || x > 50) throw new Error('Pragul de cost trebuie să fie între 0,05 și 50 de dolari.'); n.insotitor.pragCost = Math.round(x * 100) / 100; }
     return true;
   }
   return false;

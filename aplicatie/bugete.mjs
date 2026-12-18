@@ -1,6 +1,6 @@
-// Bugetul pe proiect și pe client pentru cheltuiala cu AI: un buget lunar pe proiect, ce s-a dus din creditul API (din contoarele lui Jarvis, costuri.mjs)
+// Bugetul pe proiect și pe client pentru cheltuiala cu AI: un buget lunar pe proiect, ce s-a dus din creditul plătit (din contoarele lui Jarvis, costuri.mjs)
 // și costurile din afară trecute de mână (credite la un serviciu de generare, o placă video închiriată). Avertizare la 80%, totaluri pe client.
-// Totul în dolari, ca și creditul API. Datele stau în bugete.json, în folderul de date al lui Jarvis; nimic nu pleacă de pe calculator.
+// Totul în dolari, ca și creditul plătit. Datele stau în bugete.json, în folderul de date al lui Jarvis; nimic nu pleacă de pe calculator.
 import { randomUUID } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -66,7 +66,7 @@ export function schimba(ce, date = {}, { acum = Date.now() } = {}) {
 }
 
 /**
- * Adaugă bugetele la datele panoului de costuri (`c` = costuri() din costuri.mjs): pe proiect creditul API, costurile din afară, totalul,
+ * Adaugă bugetele la datele panoului de costuri (`c` = costuri() din costuri.mjs): pe proiect creditul plătit, costurile din afară, totalul,
  * cât la sută din buget și starea („aproape” de la 80%, „depasit” de la 100%); pe client, suma proiectelor lui (procentul doar când toate proiectele lui cu cheltuială au buget). Totul pe ciclul de facturare din `c`.
  */
 export function cuBugete(c, d = citeste()) {
@@ -88,7 +88,7 @@ export function cuBugete(c, d = citeste()) {
 
 /** O propoziție despre bugetul unui proiect. */
 export function textBuget(p) {
-  const parti = `${dolari(p.api)} din creditul API${p.extern ? ` și ${dolari(p.extern)} costuri din afară` : ''}`, cine = p.nume + (p.client ? ` (${p.client})` : '');
+  const parti = `${dolari(p.api)} din creditul plătit${p.extern ? ` și ${dolari(p.extern)} costuri din afară` : ''}`, cine = p.nume + (p.client ? ` (${p.client})` : '');
   if (!p.buget) return `${cine}: ${dolari(p.total)} luna asta (${parti}), fără buget pus.`;
   const cap = p.stare === 'depasit' ? 'a depășit bugetul lunii' : p.stare === 'aproape' ? 'e aproape de bugetul lunii' : 'e în buget';
   return `${cine} ${cap}: ${dolari(p.total)} din ${dolari(p.buget)}, adică ${p.procent}% (${parti}).`;
@@ -109,7 +109,7 @@ export function unelteBugete(costuri) {
   const stare = () => cuBugete(costuri()).bugete;
   const gaseste = (b, nume) => { const q = simplu(nume); return b.proiecte.filter((p) => p.cheie === q).concat(b.proiecte.filter((p) => p.cheie !== q && (p.cheie.includes(q) || simplu(p.client) === q))); };
   return [
-    { nume: 'buget', citeste: true, descriere: 'Bugetul lunar pentru cheltuiala cu AI, pe proiect și pe client: cât s-a dus din creditul API și din costurile din afară trecute de om (credite de generare, placă video închiriată), cât la sută din buget. Fără `proiect` întoarce toate proiectele și totalurile pe client. Doar evidență: nu dai sfaturi fiscale.',
+    { nume: 'buget', citeste: true, descriere: 'Bugetul lunar pentru cheltuiala cu AI, pe proiect și pe client: cât s-a dus din creditul plătit și din costurile din afară trecute de om (credite de generare, placă video închiriată), cât la sută din buget. Fără `proiect` întoarce toate proiectele și totalurile pe client. Doar evidență: nu dai sfaturi fiscale.',
       schema: { type: 'object', properties: { proiect: { type: 'string', description: 'numele proiectului sau al clientului; gol pentru toate' } } },
       ruleaza: (a = {}) => {
         const b = stare(); if (!b.proiecte.length) return 'Nu e niciun buget pus și nicio cheltuială legată de un proiect luna asta.';

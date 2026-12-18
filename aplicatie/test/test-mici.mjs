@@ -71,7 +71,7 @@ test('costuri: proiectul cererii vine din câmp, din #etichetă sau din registru
   assert.deepEqual(proiectulCererii({ cerere: 'x', proiect: 'Site', client: 'Cabinet' }), { nume: 'Site', client: 'Cabinet' });
   assert.equal(proiectulCererii({ cerere: 'Cât e ora? # nimic' }), null); assert.equal(proiectulCererii({ cerere: 'Ce faci?' }, [{ titlu: 'abc', client: '' }]), null, 'titlurile foarte scurte nu se potrivesc din greșeală');
 });
-test('costuri: pe zi, pe agent, pe model, pe portofel și pe proiect; doar creditul API are preț; estimarea lunii', () => {
+test('costuri: pe zi, pe agent, pe model, pe portofel și pe proiect; doar creditul plătit are preț; estimarea lunii', () => {
   const acum = new Date(2026, 11, 17, 15), zi = (n, ora = 10) => new Date(2026, 11, n, ora).toISOString();
   const istoric = [
     { la: zi(16), cerere: 'Ofertă #nunta', model: 'Sonnet 5.5', portofel: 'api', agent: 'documente', cost: 0.5 },

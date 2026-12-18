@@ -46,9 +46,9 @@ const BUGET_CERERE = 5; // plafon pe o singură cerere plătită cu cheia Claude
 const personal = () => config().personal ?? {};
 const ziCiclu = () => personal().ziCredit ?? 1;
 function ciclu(d = new Date()) { return new Date(d.getFullYear(), d.getMonth() - (d.getDate() < ziCiclu() ? 1 : 0), ziCiclu()).toLocaleDateString('sv-SE'); }
-// QA D-consum: o socoteală stricată nu mai înseamnă „0 cheltuit luna asta”. Se păstrează o copie, plata din creditul API se oprește
+// QA D-consum: o socoteală stricată nu mai înseamnă „0 cheltuit luna asta”. Se păstrează o copie, plata din creditul plătit se oprește
 // (creditul rămas e 0, deci merge pe abonament) până când fișierul e refăcut sau șters de om; anunțul apare în stare.
-export const MESAJ_CONSUM_STRICAT = 'Socoteala cheltuielilor (consum.json) s-a stricat. Am păstrat o copie în consum.stricat.json și nu mai plătesc din creditul API până nu o refaci sau o ștergi.';
+export const MESAJ_CONSUM_STRICAT = 'Socoteala cheltuielilor (consum.json) s-a stricat. Am păstrat o copie în consum.stricat.json și nu mai plătesc din creditul plătit până nu o refaci sau o ștergi.';
 let consumStricat = false;
 export const eConsumStricat = () => consumStricat;
 function citesteConsum() {
@@ -61,18 +61,18 @@ function citesteConsum() {
 }
 function cheltuit(plus = 0, cautari = 0) {
   let c = citesteConsum();
-  if (c === null) return Infinity; // stricat: nicio plată din creditul API; ce s-a cheltuit acum nu suprascrie fișierul păstrat
+  if (c === null) return Infinity; // stricat: nicio plată din creditul plătit; ce s-a cheltuit acum nu suprascrie fișierul păstrat
   if (c.ciclu !== ciclu()) c = { ciclu: ciclu(), dolari: 0 };
   if (plus || cautari) {
     c.dolari += plus; if (cautari) c.cautari = (c.cautari ?? 0) + cautari;
     // O singură dată pe lună, când cheltuiala trece de 80% din plafon.
     const plafon = personal().creditLunar ?? config().plafonLunar, S = setari();
-    if (S.avertizare80 && S.notificari.plafon && plafon > 0 && c.dolari >= plafon * 0.8 && c.avertizat !== c.ciclu) { c.avertizat = c.ciclu; try { spune?.(`Ai folosit ${Math.round(c.dolari / plafon * 100)}% din plafonul lunar de ${plafon} dolari pentru creditul API.`); } catch (e) { console.error(e); } }
+    if (S.avertizare80 && S.notificari.plafon && plafon > 0 && c.dolari >= plafon * 0.8 && c.avertizat !== c.ciclu) { c.avertizat = c.ciclu; try { spune?.(`Ai folosit ${Math.round(c.dolari / plafon * 100)}% din plafonul lunar de ${plafon} dolari pentru creditul plătit.`); } catch (e) { console.error(e); } }
     writeFileSync(CONSUM + '.tmp', JSON.stringify(c)); renameSync(CONSUM + '.tmp', CONSUM); // scriere întreagă sau deloc
   }
   return c.dolari;
 }
-/** Cheltuiala din creditul API făcută în afara cererilor obișnuite (tura de noapte) intră în aceeași socoteală lunară. */
+/** Cheltuiala din creditul plătit făcută în afara cererilor obișnuite (tura de noapte) intră în aceeași socoteală lunară. */
 export const noteazaCheltuiala = (dolari) => { if (dolari > 0) cheltuit(dolari); };
 // Serverul leagă aici funcția cu care Jarvis spune ceva din proprie inițiativă, pe toate ecranele.
 let spune = null;
@@ -174,7 +174,7 @@ const VERSIUNE = (() => { try { return parseJson(readFileSync(join(AICI, 'packag
 function cumFunctionez() {
   const c = config(), comun = `Rulezi acum versiunea ${VERSIUNE} a aplicației Jarvis, pe calculatorul lui; dacă te întreabă de versiune, o spui pe aceasta. ` + 'Cum funcționezi, dacă te întreabă: conversația și memoria stau pe calculatorul lui și sunt aceleași pe PC, pe telefon și în browser; telefonul vorbește criptat cu calculatorul, care trebuie să fie pornit. Accesul îl alege el: „Mă întreabă” sau „Autonom”.';
   if (c.motor !== 'claude') return comun;
-  return comun + (personal().creditLunar ? ` Plata: cererile mici și dese merg pe creditul API de ${personal().creditLunar} $ pe lună, care se reînnoiește pe ${ziCiclu()}; lucrările în aplicații și analizele merg pe abonamentul Claude. Când limita abonamentului e aproape plină sau creditul stă să expire, trec și ele pe credit. Modelul îl alege aplicația, cel mai ieftin care răspunde la fel de bine; el poate cere altul spunându-i numele.` : '') + DESPRE_TINE;
+  return comun + (personal().creditLunar ? ` Plata: cererile mici și dese merg pe creditul plătit de ${personal().creditLunar} $ pe lună, care se reînnoiește pe ${ziCiclu()}; lucrările în aplicații și analizele merg pe abonamentul Claude. Când limita abonamentului e aproape plină sau creditul stă să expire, trec și ele pe credit. Modelul îl alege aplicația, cel mai ieftin care răspunde la fel de bine; el poate cere altul spunându-i numele.` : '') + DESPRE_TINE;
 }
 // Secțiunea „Despre tine”: scurtă, ca Jarvis să nu spună „nu am o unealtă” la lucruri pe care le știe.
 // Regula stă în partea stabilă a instrucțiunilor. Cifrele (ultimul răspuns, cât s-a cheltuit) se schimbă la fiecare cerere, deci vin separat, în `despreAcum()`:
@@ -235,7 +235,7 @@ export const acordPlata = (cereAcord, emite, opreste) => async (i) => {
   try { punePlata(a.plata, emite); } catch (e) { return spune('deny', String(e.message).slice(0, 200)); }
   return spune('allow', 'Utilizatorul a aprobat, iar aplicația a schimbat setarea.');
 };
-// Conversația principală poate căuta pe internet. Din creditul API, fiecare căutare se plătește și intră în contor.
+// Conversația principală poate căuta pe internet. Din creditul plătit, fiecare căutare se plătește și intră în contor.
 const CAUTARE = ' Ai căutare pe internet (WebSearch). Pentru fapte recente sau pe care nu le știi sigur (versiuni, prețuri, știri, date despre modele și produse) cauți întâi și spui pe scurt de unde știi; când știi sigur, nu cauți.';
 const UNELTE_NIVEL_2 = ['Read', 'Glob', 'Grep', 'Write', 'Edit', 'WebSearch', 'WebFetch', 'PowerShell'];
 
@@ -255,7 +255,7 @@ export function optiuniClaude(d, { autonom = false, env, cereAcord, opreste, por
   if (d.telefon) o.disallowedTools = ['Bash', 'PowerShell', 'mcp__jarvis__pc'];
   // Treapta 1 (Haiku 5.5, efort mic): fără gândire, primul cuvânt vine mai repede. Haiku 5.5 o acceptă oprită doar până la efortul „high”; Opus 5.5 și Sonnet 5.5 o refuză, deci doar aici.
   if (d.model === 'Haiku 5.5' && d.effort === 'low') o.thinking = { type: 'disabled' };
-  // Opus rapid (Setări › Voce, oprit din fabrică): doar pe voce, din credit API, la preț dublu. Setarea pleacă la Claude Code pe canalul de pornire, nu în linia de comandă.
+  // Opus rapid (Setări › Voce, oprit din fabrică): doar pe voce, din credit plătit, la preț dublu. Setarea pleacă la Claude Code pe canalul de pornire, nu în linia de comandă.
   if (d.rapid) Object.assign(o, { settings: { fastMode: true }, settingsDelivery: 'initialize' });
   if (a?.prompt) Object.assign(o, { agent: 'jarvis-' + a.id, agents: { ['jarvis-' + a.id]: { description: a.descriere, prompt: despre() + '\n\n' + promptAgent(sub?.executant && sub.executant !== sub.id ? sub : a), tools: [...a.unelte, 'mcp__jarvis__tine_minte', 'mcp__jarvis__plata', 'mcp__jarvis__despre_mine'] } } });
   else if (a) { Object.assign(o, { agent: 'jarvis-' + a.id, settingSources: ['user'] }); if (a.conectori) Object.assign(o.mcpServers, parseJson(readFileSync(a.conectori, 'utf8'))); }
@@ -666,7 +666,7 @@ async function ruleazaCuMasca(text, { autonom, emite, cereAcord, opreste, testMe
   }
 
   if (!testMediu && !instalat('claude')) return greseala('Claude nu e instalat încă. Deschide Setări, apoi pașii de configurare.');
-  // Calea rapidă (rapid.mjs): cererile mici din creditul API merg direct la API. Când regulile nu sunt sigure, același apel ține loc de judecător: Haiku răspunde sau urcă cererea.
+  // Calea rapidă (rapid.mjs): cererile mici din creditul plătit merg direct la API. Când regulile nu sunt sigure, același apel ține loc de judecător: Haiku răspunde sau urcă cererea.
   const rap = fortat?.rapid ?? (testMediu ? null : {});
   const pr = rap && eligibilRapid(text, d, { conversatie, lucrare }) ? aplicaPlata({ ...d, ...TREPTE[1], nivel: 1, agent: d.agent }, s, S.plata, agent(d.agent)?.nume) : null;
   if (pr && !pr.eroare && pr.d.portofel === 'api' && s.api && s.creditApi > 0) {
@@ -683,26 +683,26 @@ async function ruleazaCuMasca(text, { autonom, emite, cereAcord, opreste, testMe
     // Și judecata se plătește după setarea de plată; dacă portofelul ales lipsește, rămâne decizia regulilor.
     // Cu „Date de clienți doar pe API”, nici judecata unei cereri despre clienți nu trece pe abonament.
     const p = S.legal?.clientiDoarApi && atingeDateClienti(text, { agent: d.agent }) ? (s.api && s.creditApi > 0 ? 'api' : null) : S.plata === 'abonament' ? (s.abonament ? 'abonament' : null) : s.api && s.creditApi > 0 ? 'api' : S.plata === 'api' ? null : 'abonament';
-    // Din creditul API, judecata e un apel direct, scurt; pe abonament (și la teste) trece prin SDK.
+    // Din creditul plătit, judecata e un apel direct, scurt; pe abonament (și la teste) trece prin SDK.
     if (p) try { const j = p === 'api' && !testMediu ? await judecaDirect(text, d, { cheie: await cheia('claude') }).catch((e) => { if (e.cost) cheltuit(e.cost); throw e; }) : await judeca(query, text, d, await env(p)); if (p === 'api' && j.cost && !testMediu) cheltuit(j.cost); d = { ...j, ...ruteaza(text, { ...pentruRouter, nivelFix: j.nivel, agentFix: j.agent }), motiv: j.motiv }; } catch (e) { const l = p === 'abonament' && eLimita(e); if (l) marcheazaPlin(l); /* rămâne decizia regulilor */ }
   }
   const platit = aplicaPlata(d, s, S.plata, agent(d.agent)?.nume); if (platit.eroare) return greseala(platit.eroare); d = platit.d;
   // Setări › Confidențialitate: cererile cu date de clienți merg pe cheia API (termeni comerciali, DPA), nu pe abonament.
   const clienti = S.legal?.clientiDoarApi ? aplicaDateClienti(d, s, { pornit: true, motiv: atingeDateClienti(text, { agent: d.agent }), numeAgent: agent(d.agent)?.nume, text }) : { d }; if (clienti.eroare) return greseala(clienti.eroare); d = clienti.d;
-  if (String(d.dece).startsWith('date de clienți')) { /* motivul rămâne cel de confidențialitate */ } else if (cp && S.plata === cp.plata && setari().plata !== cp.plata) d = { ...d, dece: cp.plata === 'api' ? 'ai cerut tu creditul API' : 'ai cerut tu abonamentul' };
-  else if (temporar && S.plata === temporar) d = { ...d, dece: `ai cerut tu ${temporar === 'api' ? 'creditul API' : temporar === 'abonament' ? 'abonamentul' : 'plata automată'}, pentru puțin timp` };
-  // Abonamentul e știut plin: cererea merge direct pe creditul API, fără o încercare ratată. Pe „doar abonament” încearcă oricum, poate s-a eliberat.
+  if (String(d.dece).startsWith('date de clienți')) { /* motivul rămâne cel de confidențialitate */ } else if (cp && S.plata === cp.plata && setari().plata !== cp.plata) d = { ...d, dece: cp.plata === 'api' ? 'ai cerut tu creditul plătit' : 'ai cerut tu abonamentul' };
+  else if (temporar && S.plata === temporar) d = { ...d, dece: `ai cerut tu ${temporar === 'api' ? 'creditul plătit' : temporar === 'abonament' ? 'abonamentul' : 'plata automată'}, pentru puțin timp` };
+  // Abonamentul e știut plin: cererea merge direct pe creditul plătit, fără o încercare ratată. Pe „doar abonament” încearcă oricum, poate s-a eliberat.
   const plin = d.portofel === 'abonament' && S.plata !== 'abonament' ? planPlin() : null;
   if (plin) { const x = laPlanPlin(d, s, S.plata, textPlin(plin), agent(d.agent)?.nume); if (x.eroare) return greseala(x.eroare); d = x.d; }
   d = treaptaDinCredit(d); // nivel 3 din credit: Sonnet, dacă nu a cerut el alt model
-  // Opus rapid pe voce (Setări › Voce): cererea rostită, nivel 3–4, pe Opus, din creditul API. Altfel nimic nu se schimbă.
+  // Opus rapid pe voce (Setări › Voce): cererea rostită, nivel 3–4, pe Opus, din creditul plătit. Altfel nimic nu se schimbă.
   if (vorbit && S.voce?.rapid === true && d.portofel === 'api' && d.model === 'Opus 5.5' && (d.nivel === 3 || d.nivel === 4)) d = { ...d, rapid: true };
   { const g = agent(d.agent); if (g?.val === 2 && !d.agentLateral) return greseala(`Agentul ${g.nume} nu e conectat încă.`); if (g?.val === 2) { faraAgent = `${g.nume} nu e conectat încă, așa că am lucrat fără el`; d = { ...d, agent: null, doarAbonament: false, pasi: [] }; } }
   if (faraAgent) d = { ...d, dece: [d.dece, faraAgent].filter(Boolean).join('; ') };
   const a = agent(d.agent);
   await confirmat();
   decizie();
-  // De la nivelul 3: estimarea pe ecran înainte să pornească; peste pragul din Setări, pe credit API, întreabă.
+  // De la nivelul 3: estimarea pe ecran înainte să pornească; peste pragul din Setări, pe credit plătit, întreabă.
   if ((!testMediu || fortat?.estimare) && !(await acordCost(d, { emite, cereAcord, opreste, text }))) { if (opreste.signal.aborted) throw new Error('oprit'); return incheie('Bine, nu am pornit-o. Poți să o ceri mai simplu sau să schimbi pragul din Setări › Notificări.'); }
 
   return laRand(d.agent ?? 'main', async () => {
@@ -710,7 +710,7 @@ async function ruleazaCuMasca(text, { autonom, emite, cereAcord, opreste, testMe
     emite({ tip: 'pas', agent: d.agent });
     const incearca = async (p) => { try { return await cuClaude(query, text, d, p, await env(p), { autonom, emite, cereAcord, opreste, testMediu, conversatie, lucrare, toateUneltele: nesigur }); } catch (e) { if (opreste.signal.aborted || testMediu) throw e; console.error(e); return { final: '', cost: 0, eroare: String(e.message).slice(0, 200) }; } };
     let r = await incearca(d.portofel);
-    // Limita abonamentului e plină: pe Automat, cererea trece pe creditul API, dacă mai e (ce era pe Fable coboară la Opus, dacă nu l-a cerut el). Pe „doar abonament” o spune și oferă schimbarea.
+    // Limita abonamentului e plină: pe Automat, cererea trece pe creditul plătit, dacă mai e (ce era pe Fable coboară la Opus, dacă nu l-a cerut el). Pe „doar abonament” o spune și oferă schimbarea.
     if (r.eroare === 'rate_limit' && d.portofel === 'abonament') {
       const p = marcheazaPlin(r.limita ?? {}), x = laPlanPlin(d, s, S.plata, textPlin(p), a?.nume);
       if (x.eroare) return emite({ tip: 'eroare', mesaj: x.eroare });
@@ -725,7 +725,7 @@ async function ruleazaCuMasca(text, { autonom, emite, cereAcord, opreste, testMe
 }
 
 /* ---------- Întrebări mărunte, fără unelte (rezumatele de noapte) ---------- */
-/** Un singur apel la cel mai ieftin model Claude, cu răspuns după schemă. Plătește din creditul API cât mai e, altfel din abonament; fără niciunul întoarce null. Doar Claude: ce se trimite aici nu ajunge la alt furnizor. */
+/** Un singur apel la cel mai ieftin model Claude, cu răspuns după schemă. Plătește din creditul plătit cât mai e, altfel din abonament; fără niciunul întoarce null. Doar Claude: ce se trimite aici nu ajunge la alt furnizor. */
 export async function intreabaIeftin({ sistem, text, schema, semnal, buget }) {
   const c = config(); if (c.motor !== 'claude' || !instalat('claude')) return null;
   // Rezumatele și raportul pot conține nume de clienți: cu „Date de clienți doar pe API” nu trec pe abonament.

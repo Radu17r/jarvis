@@ -98,7 +98,7 @@ function turaNoua(id, { text, original, la, deLa, anunt }, inainteDe = null) {
   const t = { id, el, lucreaza: false, netrimisa: false, curent: '', viu: null }; turele.set(id, t); $('#ture').insertBefore(el, inainteDe); return t;
 }
 function incepe(t) { t.lucreaza = true; t.el.classList.add('lucreaza'); t.el.querySelectorAll('.alarma').forEach((x) => x.remove()); }
-// Sub fiecare răspuns: cine a răspuns și din ce s-a plătit, de exemplu „Haiku 5.5 · credit API · $0.0007”.
+// Sub fiecare răspuns: cine a răspuns și din ce s-a plătit, de exemplu „Haiku 5.5 · credit plătit · $0.0007”.
 function sursa(m) {
   if (!m?.model || !['gratuit', 'api', 'abonament', 'chatgpt', 'openai'].includes(m.portofel)) return '';
   const model = m.model === 'Local' ? T('model.local') + (m.modelLocal ? ' (' + m.modelLocal + ')' : '') : m.model === 'Fără model' ? T('model.faramodel') : m.model;
@@ -170,7 +170,7 @@ let leg = {
 // Pagina Agenți vorbește cu calculatorul prin legătura de acum (pe telefon ea se schimbă după pornire).
 // Echipa: agenții pe carduri. „Vorbește cu …” pune începutul cererii în câmp, pe Acasă; paginile unui agent deschid foaia lui, doar pe partea lui.
 const graf = creeazaGraf({ leg: { agenti: () => leg.agenti(), agent: (id) => leg.agent(id), comutaAgent: (id, p) => leg.comutaAgent(id, p), echipa: (ce, d) => leg.echipa(ce, d) },
-  laSetari: () => arataVederea('setari'), laClaudeCode: () => deschideFluxul('cc'), laPagina: (p, titlu) => deschidePagina(p, titlu), laVorbeste: (t) => { arataVederea(null); puneText(t); camp.focus(); } });
+  setariAgent: (id) => setari.pentruAgent(id), laClaudeCode: () => deschideFluxul('cc'), laPagina: (p, titlu) => deschidePagina(p, titlu), laVorbeste: (t) => { arataVederea(null); puneText(t); camp.focus(); } });
 /** O pagină a unui agent: aceeași foaie ca peste tot, fără celelalte file, cu titlul paginii. */
 async function deschidePagina(p, titlu) {
   inchidePanourile();
@@ -243,7 +243,7 @@ function cardAcord(t, q) {
   d.id = 'acord-' + q.id; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-label', T('acord.eticheta'));
   const butoane = [da, nu, stop].filter(Boolean), raspund = (v) => { for (const b of butoane) b.disabled = true; gresit.textContent = ''; leg.acord(q.id, v).catch((x) => { for (const b of butoane) b.disabled = false; gresit.textContent = PC ? OPRIT() : x.message; }); };
   da.onclick = () => raspund(true); nu.onclick = () => raspund(false); if (stop) stop.onclick = () => raspund('opreste');
-  d.append(r ? h('p', 'nota', T('lc.acord.reteta', r.nume, r.pas)) : '', h('div', '', dinServer(q.titlu)), h('pre', '', q.detalii.slice(0, 3000)), ...butoane, gresit); t.el.append(d); jos(true);
+  d.append(r ? h('p', 'nota', T('lc.acord.reteta', r.nume, r.pas)) : '', h('div', '', dinServer(q.titlu)), h('pre', '', String(q.detalii ?? '').slice(0, 3000) + (String(q.detalii ?? '').length > 3000 ? `\n… (+${String(q.detalii).length - 3000})` : '')), ...butoane, gresit); t.el.append(d); jos(true);
 }
 
 /* ---------- Ce vine de la calculator ---------- */
@@ -706,6 +706,7 @@ aplicaAspectul(); puneLimba(S.limba); aplicaLimba(); pune(st); puneLiber(false);
 // Ținte fixe: ce caută de obicei un om nou („schimb vocea”, „pun un memento”…), cu cuvintele lor în tabelul de texte (cauta.s.<id>).
 const are = async (id) => (await graf.agenti()).some((a) => a.id === id);
 const laAgent = async (id) => arataVederea('agenti', (await are(id)) ? id : '@catalog');
+const laSetareAgent = async (id) => { if (!(await are(id))) return arataVederea('agenti', null); graf.laSetari(id); arataVederea('agenti', id); };
 const TINTE = {
   voce: ['setari', () => { arataVederea('setari'); setari.la('voce'); }], limba: ['setari', () => { arataVederea('setari'); setari.la('general'); }], aspect: ['setari', () => { arataVederea('setari'); setari.la('general'); }],
   telefon: ['setari', () => { arataVederea('setari'); setari.la('dispozitive'); }], conturi: ['functii', () => laAgent('mail')], buget: ['setari', () => mici.costuri()],
@@ -713,7 +714,10 @@ const TINTE = {
   memento: ['functii', () => deschidePagina(MODULE.find((m) => m.id === 'calendar').pagini[0], T('ag.calendar.p.programari'))], cronometru: ['functii', () => laAgent('mod-ore')],
   opreste: ['functii', () => arataVederea('activitate')], activitate: ['locuri', () => arataVederea('activitate')], noaptea: ['functii', () => deschideNoaptea()],
   angajeaza: ['agenti', () => arataVederea('agenti', '@catalog')], conversatii: ['locuri', () => $('#b-conversatii').click()], raport: ['locuri', () => arataVederea('raport')],
-  vreme: ['functii', () => laAgent('vreme')], tur: ['locuri', () => pornesteTurul(true)],
+  vreme: ['functii', () => laAgent('vreme')],
+  // Setările unui singur agent: căutarea duce în pagina lui, cu „Reguli și setări” deschise.
+  ecranmare: ['setari', () => laSetareAgent('calculator')], sursavreme: ['setari', () => laSetareAgent('vreme')], unde: ['setari', () => laSetareAgent('jarvis')], vorbire: ['setari', () => laSetareAgent('@vorbire')],
+  tur: ['locuri', () => pornesteTurul(true)],
 };
 const cautare = creeazaCautare({
   intreaba: (q) => { arataVederea(null); trimite(q); },

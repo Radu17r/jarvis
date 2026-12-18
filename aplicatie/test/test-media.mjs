@@ -318,7 +318,7 @@ test('pagina: butonul Studio, filele, playerul și textele în ambele limbi; fi�
   assert.deepEqual([...folosite].filter((k) => !chei.includes(k)), [], 'chei folosite în pagină, dar lipsă din tabel'); assert.deepEqual(chei.filter((k) => !folosite.has(k)), [], 'chei din tabel pe care pagina nu le folosește'); assert.ok(chei.length > 130);
   assert.equal(TEXTE.en['md.pl.aprob'], 'Approve'); assert.equal(TEXTE.ro['md.pl.aprob'], 'Aprob'); assert.equal(TEXTE.ro['md.fila.randari'], 'Randări');
   puneLimba('en'); assert.equal(dinServer('Fac o previzualizare pentru telefon?'), 'Shall I make a preview for the phone?'); assert.equal(dinServer('export terminat'), 'export finished'); assert.equal(t('md.d.ore', '7.1', 100), 'Enough for ~7.1 hours of 4K footage at 100 Mbps.'); puneLimba('ro');
-  assert.equal(t('md.d.ore', '7,1', 100), 'Ajunge pentru ~7,1 ore de filmare 4K la 100 Mbps.');
+  assert.equal(t('md.d.ore', '7,1', 100), 'Ajunge pentru filmare 4K la 100 Mbps: cam 7,1 h.');
   const { marime, durata } = await import('../web/media.mjs'); assert.equal(marime(1.2 * GB), '1,2 GB'); assert.equal(marime(3600 * GB), '3,5 TB'); assert.equal(marime(340 * MB), '340 MB'); assert.equal(durata(204.5), '3:25'); assert.equal(durata(3725), '1:02:05');
   // Legăturile: câte un rând în fiecare loc comun.
   const app = sursa('web', 'app.mjs'); for (const r of ["import * as media from './media.mjs';", 'media.porneste({ pePC: PC, leg: () => leg, local });', 'media.eveniment(e);', 'media.laLimba();', 'media.laAnunt(e, t.el);']) assert.ok(app.includes(r), r);

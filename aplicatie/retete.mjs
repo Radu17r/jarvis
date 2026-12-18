@@ -7,6 +7,7 @@ import { PRIVAT } from './config.mjs';
 import { norm } from './punte.mjs';
 
 import { parseJson } from './json-sigur.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 const FISIER = join(PRIVAT, 'flux', 'retete.json');
 /** Felurile de pași. `risc`: scrie pe disc, deci întreabă mereu. */
 export const FELURI = {
@@ -209,7 +210,7 @@ export async function ruleazaReteta(r, dati, ctx) {
     bucati.push(`${semn} ${titlu}${p.tip === 'scrie' && rez.stare === 'sarit' ? ' (fără model: de completat)' : ''}${spus ? (/\n/.test(spus) || ['lista', 'ciorna', 'scrie', 'cere', 'verifica'].includes(p.tip) ? '\n' + spus : ': ' + spus) : ''}`);
   }
   const facuti = pasi.filter((x) => x.stare === 'facut').length, rele = pasi.filter((x) => x.stare === 'eroare' || x.stare === 'refuzat').length;
-  const cap = `Rețeta „${r.nume}”: ${facuti} din ${r.pasi.length} pași făcuți${rele ? `, ${rele} ${rele === 1 ? 'nefăcut' : 'nefăcuți'}` : ''}${ctx.semnal?.aborted ? ', apoi m-am oprit' : ''}.`;
+  const cap = `Rețeta „${r.nume}”: ${facuti} din ${cate(r.pasi.length, '1 pas', 'pași')} făcuți${rele ? `, ${rele} ${rele === 1 ? 'nefăcut' : 'nefăcuți'}` : ''}${ctx.semnal?.aborted ? ', apoi m-am oprit' : ''}.`;
   return { text: cap + '\n\n' + bucati.join('\n\n'), pasi, scrise, cost: Math.round(cost * 1e4) / 1e4 };
 }
 

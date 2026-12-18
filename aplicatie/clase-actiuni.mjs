@@ -37,7 +37,7 @@ export function atingeSecret(comanda, cwd = process.cwd()) {
   }
   return DOSARE_SECRETE().some((d) => resolve(dosar).toLowerCase() === d) && /\b(type|cat|gc|get-content|more|select-string|sls|findstr|grep|rg|copy|cp|copy-item)\b[^|;]*\*/i.test(String(comanda));
 }
-// Variabilele de mediu cu chei (pe creditul API cheia stă în mediul lui Claude Code) și listarea întregului mediu.
+// Variabilele de mediu cu chei (pe creditul plătit cheia stă în mediul lui Claude Code) și listarea întregului mediu.
 const ENV_SECRET = /\$env:\w*(key|token|secret|pass|pwd|auth|cred|cookie)\w*|\$\{?\w*(api_?key|token|secret|password)\w*|%\w*(key|token|secret|pass|auth|cred)\w*%|(^|[\s;|&(])(gci|get-childitem|dir|ls|get-item|gi|gp|get-itemproperty|get-content|gc|type|cat)\s+["']?env:|\benv:\w*(key|token|secret|pass|auth|cred)|\bprintenv\b|\[environment\]::getenvironmentvariables?|(^|[\s;|&(])(cmd(\.exe)?\s+\/[ck]\s+)?["']?set["']?\s*($|[|>;&])|(^|[\s;|&(])env\s*($|[|;&])/i;
 
 /* ---------- Comenzi care doar citesc (M9, R2) ---------- */

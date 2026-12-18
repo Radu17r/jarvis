@@ -59,7 +59,7 @@ export function creeazaFlux(d) {
     const lipsa = await disponibil();
     if (!lipsa.ok) return emite({ tip: 'eroare', mesaj: lipsa.motiv === 'fara-abonament' ? 'Lucrul în Claude Code merge pe abonamentul Claude, iar el nu e conectat pe acest calculator.' : 'Claude nu e instalat pe acest calculator. Îl pui din Setări, la pașii de configurare.' });
     if (inLucru().length >= 2) return emite({ tip: 'eroare', mesaj: 'Lucrează deja două sesiuni Claude Code. Așteaptă una sau oprește-o.' });
-    if (!(await acordCostCC(ales.model, d.portofel ?? 'abonament', { emite, cereAcord, opreste, jurnal: K.jurnal }))) return emite({ tip: 'gata', raspuns: 'Bine, nu am pornit Claude Code.' }); // estimarea înainte; peste prag, pe credit API, întreabă
+    if (!(await acordCostCC(ales.model, d.portofel ?? 'abonament', { emite, cereAcord, opreste, jurnal: K.jurnal }))) return emite({ tip: 'gata', raspuns: 'Bine, nu am pornit Claude Code.' }); // estimarea înainte; peste prag, pe credit plătit, întreabă
     rulari.set(id, r); semn('cc', id); peTabla(r, 'ruleaza', 'scriu brieful'); let ultimaTabla = 0;
     let p; try { emite({ tip: 'unealta', nume: 'brief', agent: C.AGENT_CC }); p = await pregateste(cerut); } catch (e) { rulari.delete(id); semn('cc', id); peTabla(r, 'eroare', peRand(e.message, 150)); return emite({ tip: 'eroare', mesaj: peRand(e.message, 300) }); }
     if (inLucru().some((x) => x !== r && x.folder && x.folder.toLowerCase() === p.folder.toLowerCase())) { rulari.delete(id); semn('cc', id); peTabla(r, 'eroare', 'folderul e ocupat de altă sesiune'); return emite({ tip: 'eroare', mesaj: 'În folderul acesta lucrează deja o sesiune Claude Code. Așteapt-o sau oprește-o.' }); }

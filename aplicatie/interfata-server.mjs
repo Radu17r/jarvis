@@ -1,5 +1,6 @@
 // Leagă HUD-ul, paleta și „Ce e pe ecran” (interfata.mjs) de server: fișierele paginilor, citirile, comenzile și tabla de lucrări.
 // server.mjs le adaugă cu câte o linie; regulile rămân în interfata.mjs.
+import { randomUUID } from 'node:crypto';
 import { ruleaza } from './creier.mjs';
 import { leagaFisiere, primesteCale } from './fisiere.mjs';
 import { creeazaInterfata, lucruEcran, INTREBARE_ECRAN } from './interfata.mjs';
@@ -42,7 +43,8 @@ export const CITIRI_INTERFATA = {
 export const COMENZI_INTERFATA = {
   '/api/interfata/hud': async (b, res, json) => json(res, 200, await I.deschideHud(typeof b.monitor === 'string' ? { monitor: b.monitor } : {})),
   '/api/interfata/hud/loc': async (b, res, json) => json(res, 200, await I.locHud(b)),
-  '/api/interfata/paleta': async (b, res, json) => json(res, 200, await I.deschidePaleta({ ecran: b.ecran === true })),
+  // „Ce e pe ecran” fără pictogramă: serverul pornește el lucrarea (ca pictograma), iar paleta doar o arată, după id. Adresa paletei nu mai pornește nimic singură (QA S-G2).
+  '/api/interfata/paleta': async (b, res, json) => { let ecran = false; if (b.ecran === true) { ecran = 'e' + randomUUID().replace(/-/g, '').slice(0, 20); intreabaEcranul({ id: ecran }, 'calculator'); } json(res, 200, await I.deschidePaleta({ ecran })); },
   '/api/interfata/monitoare': async (b, res, json) => json(res, 200, { monitoare: await I.monitoare(), ales: setari().interfata.hud.monitor }),
   '/api/ecran': async (b, res, json) => json(res, 200, intreabaEcranul(b, 'calculator')),
   // Tabla de lucrări: citire, sau o lucrare pusă de o altă parte a aplicației de pe același calculator.

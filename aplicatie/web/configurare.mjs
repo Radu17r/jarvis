@@ -24,6 +24,8 @@ function foaie(titlu, continut, { inainte, textInainte = T('c.continua'), faraIn
   const corp = h('section', { className: 'pas' }, h('h2', { id: 'panou-titlu', textContent: titlu }), ...continut, gresit,
     h('div', { className: 'subsol' }, c.gata ? buton(T('s.inchide'), inchide) : pas ? buton(T('c.inapoi'), () => arata(pas - 1)) : null, urm));
   $('#panou').replaceChildren(h('div', { className: 'foaie' }, nav, corp)); $('#panou').hidden = false;
+  // Esc închide doar după prima configurare (înainte, pașii trebuie parcurși).
+  $('#panou').onkeydown = (e) => { if (e.key === 'Escape' && c?.gata) { e.preventDefault(); inchide(); } };
   (corp.querySelector('input') ?? urm)?.focus(); return { gresit, urm };
 }
 
@@ -119,7 +121,7 @@ const ECRANE = [
 
 function arata(i) { clearInterval(ceas); pas = i; ECRANE[i](); }
 async function termina() { if (!c.gata) c = await trimite('/api/config', { gata: true }); inchide(); }
-function inchide() { clearInterval(ceas); ales = null; $('#panou').hidden = true; $('#panou').replaceChildren(); laInchidere(); }
+function inchide() { clearInterval(ceas); ales = null; $('#panou').onkeydown = null; $('#panou').hidden = true; $('#panou').replaceChildren(); laInchidere(); }
 
 export async function deschide(o) {
   ({ cere, vorbeste, laInchidere } = o); c = await (await fetch('/api/config')).json(); arata(c.gata && Number.isInteger(o.pas) && ECRANE[o.pas] ? o.pas : 0);

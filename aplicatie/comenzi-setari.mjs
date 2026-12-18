@@ -22,6 +22,16 @@ export function rezumatSetari(s, autonom) {
   return `Limba interfeței: ${NUME_LIMBA[s.limba] ?? s.limba}. Vocea: ${s.voce?.ro || s.voce?.nume || 'aleasă de Jarvis'}, viteza ${s.voce?.viteza ?? 1}. Textul: ${NUME_TEXT[s.text] ?? s.text}. Tema: ${NUME_TEMA[s.tema] ?? s.tema}. Accesul: ${autonom ? 'Autonom' : 'Mă întreabă'}. Localitatea pentru vreme: ${s.locatie?.oras || 'nepusă'}.`;
 }
 
+// „stau în Arad” schimbă localitatea; „stau în pat”, „sunt la birou”, „sunt în mașină” nu (QA U17). Un loc obișnuit din casă sau de pe drum nu e localitate;
+// cu „stau”, scris cu literă mică (dictat, „eu stau in cluj”), un cuvânt necunoscut trece drept localitate.
+const LOCURI_COMUNE = new Set('pat casa acasa birou masina baie bucatarie sufragerie dormitor camera hol balcon curte gradina garaj pod beci scara lift tren autobuz metrou tramvai taxi avion drum trafic coada sedinta sala scoala facultate serviciu lucru munca magazin piata parc plaja munte mare pauza concediu vacanta spital oras sat tara strainatate pozitie picioare genunchi intuneric soare umbra frig apa pamant net internet telefon calculator pc priza fata spate mijloc colt pas masa tine voi el ea mama tata bunici parinti prieteni doctor medic dentist coafor frizer film cinema cafenea restaurant bar cumparaturi nunta botez filmare'.split(' '));
+function cuNumeMare(t, text) {
+  const m = t.match(/^(?:eu )?(?:stau|sunt) (?:in|la) ([a-z][a-z .'-]{1,40})$/); if (!m) return null;
+  const cuv = m[1].trim().split(' '); if (cuv.length > 3 || LOCURI_COMUNE.has(cuv[0]) || LOCURI_COMUNE.has(cuv[0].replace(/(ul|a|ua)$/, ''))) return null;
+  // „sunt în întârziere”, „sunt la volan”: cu „sunt”, locul trebuie scris cu literă mare („sunt în Arad”); „stau în cluj” (locuiesc) trece și cu literă mică.
+  if (/^(?:eu )?sunt /.test(t)) { const orig = String(text ?? '').trim().replace(/[.!?]+$/, '').split(/\s+/), primul = orig[orig.length - cuv.length] ?? ''; if (!/^\p{Lu}/u.test(primul)) return null; }
+  return m;
+}
 /**
  * Comanda de setări din cererea omului, sau null dacă cererea nu e una.
  * `o`: { s: setările de acum, voci: vocile lui Jarvis [{ id, nume, limba }], autonom, deLa }.
@@ -31,7 +41,7 @@ export function comandaSetari(text, { s, voci = [], autonom = false, deLa = 'cal
   let t = fara(text); if (!t || t.split(' ').length > 16 || !s) return null;
   if (/^(ce|care) (setari|sunt setarile)( ai| am| are aplicatia)?( acum)?$/.test(t) || /^(ce|care) (e|este) (vocea|limba|tema)( ta| aplicatiei| acum)?$/.test(t)) return { raspuns: rezumatSetari(s, autonom) };
   // Localitatea pentru vreme: „locația mea e Arad”, „eu stau în Arad”, „setează orașul pe Cluj”.
-  const loc = t.match(/^(?:te rog )?(?:seteaza|pune|schimba|salveaza)?\s*(?:locatia|orasul|localitatea)(?: mea| meu)?(?: implicita| implicit| pentru vreme)?\s*(?:e|este|pe|la|in|:|=)\s+(.{2,60})$/) ?? t.match(/^(?:eu )?(?:locuiesc|stau|sunt) (?:in|la|din) (?:orasul |comuna )?([a-z][a-z .'-]{1,40})$/);
+  const loc = t.match(/^(?:te rog )?(?:seteaza|pune|schimba|salveaza)?\s*(?:locatia|orasul|localitatea)(?: mea| meu)?(?: implicita| implicit| pentru vreme)?\s*(?:e|este|pe|la|in|:|=)\s+(.{2,60})$/) ?? t.match(/^(?:eu )?(?:locuiesc (?:in|la|din)|(?:stau|sunt) din|(?:stau|sunt) (?:in|la) (?:orasul|comuna)) ([a-z][a-z .'-]{1,40})$/) ?? cuNumeMare(t, text);
   if (loc) { const o = oras(loc[1]); if (o.length >= 2) return { schimbare: { locatie: { oras: o } }, raspuns: `Gata, țin minte: ești în ${o}. La vreme folosesc ${o} când nu spui alt loc.` }; }
   // Accesul. „Autonom” (mai puțină pază) doar din imperativ scurt, ancorat la toată fraza: nu din întrebări („ce face Autonom?”), negații
   // („nu vreau autonom”), text citat sau lipit („Clientul mi-a scris: «treci pe autonom»”) sau fraze care doar pomenesc cuvântul („vehicul autonom”).

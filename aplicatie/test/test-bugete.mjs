@@ -1,4 +1,4 @@
-// Bugetele pe proiect și pe client: bugetul lunar, creditul API din contoare, costurile din afară trecute de mână, avertizarea la 80%, totalurile pe client. Fără rețea și fără model.
+// Bugetele pe proiect și pe client: bugetul lunar, creditul plătit din contoare, costurile din afară trecute de mână, avertizarea la 80%, totalurile pe client. Fără rețea și fără model.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -36,7 +36,7 @@ test('bugetul lunar pe proiect: se pune, se schimbă, se scoate; proiectul din C
   assert.throws(() => B.schimba('altceva', {}, opt), /necunoscută/);
 });
 
-test('cheltuiala unui proiect = creditul API din contoare + costurile din afară, pe ciclul de facturare; procentul și starea', () => {
+test('cheltuiala unui proiect = creditul plătit din contoare + costurile din afară, pe ciclul de facturare; procentul și starea', () => {
   gol(); B.schimba('buget-pune', { proiect: 'Clip de prezentare', client: 'Studio Exemplu', suma: 10 }, opt);
   let b = stare(), p = pr(b, 'Clip de prezentare');
   assert.deepEqual([p.api, p.extern, p.total, p.procent, p.stare, p.cereri, p.client], [3, 0, 3, 30, 'ok', 2, 'Studio Exemplu'], 'cererea care pomenește proiectul se leagă de el; luna trecută și abonamentul nu se adună');
@@ -52,7 +52,7 @@ test('cheltuiala unui proiect = creditul API din contoare + costurile din afară
   assert.equal(B.PRAG, 80);
 });
 
-test('totalurile pe client adună proiectele lui: buget, credit API, costuri din afară', () => {
+test('totalurile pe client adună proiectele lui: buget, credit plătit, costuri din afară', () => {
   gol(); B.schimba('buget-pune', { proiect: 'Clip de prezentare', client: 'Studio Exemplu', suma: 10 }, opt); B.schimba('buget-pune', { proiect: 'reel', client: 'Studio Exemplu', suma: 2 }, opt); B.schimba('buget-pune', { proiect: 'Fotografii meniu', client: 'Cafeneaua Model', suma: 4 }, opt);
   B.schimba('extern-pune', { proiect: 'reel', suma: 1.5, pentru: 'credite de generare' }, opt); B.schimba('extern-pune', { proiect: 'Site nou', client: 'Cafeneaua Model', suma: 1, pentru: 'placă video închiriată' }, opt);
   const b = stare(); assert.deepEqual(b.clienti.map((c) => [c.client, c.buget, c.api, c.extern, c.total, c.procent, c.proiecte, c.stare]), [['Studio Exemplu', 12, 3.5, 1.5, 5, 42, 2, 'ok'], ['Cafeneaua Model', 4, 0, 1, 1, null, 2, '']], 'clientul cu un proiect fără buget nu primește procent: ar minți');
@@ -65,7 +65,7 @@ test('avertizarea la 80%: o dată pe ciclu pentru fiecare prag, în conversație
   const spuse = [], anunta = (t, extra) => spuse.push([t, extra]);
   assert.equal(S.verificaBugete({ anunta, acum }), null, 'la 30% nu spune nimic');
   B.schimba('extern-pune', { proiect: 'Clip de prezentare', suma: 5.4, pentru: 'credite de generare' }, opt);
-  assert.equal(S.verificaBugete({ anunta, acum }), 'Buget: Clip de prezentare (Studio Exemplu) e aproape de bugetul lunii: $8.40 din $10.00, adică 84% ($3.00 din creditul API și $5.40 costuri din afară).');
+  assert.equal(S.verificaBugete({ anunta, acum }), 'Buget: Clip de prezentare (Studio Exemplu) e aproape de bugetul lunii: $8.40 din $10.00, adică 84% ($3.00 din creditul plătit și $5.40 costuri din afară).');
   assert.deepEqual(spuse[0][1], { panou: 'costuri' }); assert.equal(S.verificaBugete({ anunta, acum }), null, 'a doua oară tace'); assert.equal(spuse.length, 1);
   // Costul trecut din foaie verifică pragul pe loc, fără să aștepte ceasul.
   S.pornesteEvidenta({ anunta }); const r = S.cereBugete('extern-pune', { proiect: 'Clip de prezentare', suma: 2, pentru: 'placă video închiriată' }, acum);
@@ -93,9 +93,9 @@ test('panoul de costuri primește bugetele, pe calculator și pe telefon; schimb
 test('uneltele lui Jarvis: „cât am cheltuit pe X” și „notează 12 dolari pe credite de generare la X”; nu plătesc nimic', () => {
   gol(); const [citeste, noteaza] = B.unelteBugete(() => costuri({ acum: ACUM, istoric: ISTORIC })); assert.deepEqual([citeste.nume, citeste.citeste, noteaza.nume, noteaza.citeste], ['buget', true, 'buget_noteaza', false]);
   assert.equal(noteaza.ruleaza({ actiune: 'buget', proiect: 'Clip de prezentare', client: 'Studio Exemplu', suma: 10 }, null, acum), 'Am pus bugetul lunar de $10.00 pentru Clip de prezentare. Te anunț la 80%.');
-  assert.equal(noteaza.ruleaza({ actiune: 'cost_extern', proiect: 'Clip de prezentare', suma: '5,4', pentru: 'credite de generare' }, null, acum), 'Am notat $5.40 pentru credite de generare, pe Clip de prezentare. Clip de prezentare (Studio Exemplu) e aproape de bugetul lunii: $8.40 din $10.00, adică 84% ($3.00 din creditul API și $5.40 costuri din afară).');
+  assert.equal(noteaza.ruleaza({ actiune: 'cost_extern', proiect: 'Clip de prezentare', suma: '5,4', pentru: 'credite de generare' }, null, acum), 'Am notat $5.40 pentru credite de generare, pe Clip de prezentare. Clip de prezentare (Studio Exemplu) e aproape de bugetul lunii: $8.40 din $10.00, adică 84% ($3.00 din creditul plătit și $5.40 costuri din afară).');
   assert.match(citeste.ruleaza({ proiect: 'clip' }), /^Clip de prezentare \(Studio Exemplu\) e aproape de bugetul lunii/); assert.match(citeste.ruleaza({ proiect: 'Studio Exemplu' }), /^Clip de prezentare/);
-  const tot = citeste.ruleaza({}); assert.match(tot, /reel: \$0\.50 luna asta \(\$0\.50 din creditul API\), fără buget pus\./); assert.match(tot, /\nPe client:\nStudio Exemplu: \$8\.40 din \$10\.00 \(84%\)$/);
+  const tot = citeste.ruleaza({}); assert.match(tot, /reel: \$0\.50 luna asta \(\$0\.50 din creditul plătit\), fără buget pus\./); assert.match(tot, /\nPe client:\nStudio Exemplu: \$8\.40 din \$10\.00 \(84%\)$/);
   assert.throws(() => citeste.ruleaza({ proiect: 'Necunoscut' }), /Nu găsesc/); assert.throws(() => noteaza.ruleaza({ actiune: 'plateste', proiect: 'X', suma: 1 }, null, acum), /necunoscută/);
   assert.equal(noteaza.ruleaza({ actiune: 'buget', proiect: 'Clip de prezentare', suma: 0 }, null, acum), 'Am scos bugetul pentru Clip de prezentare.');
   assert.ok(S.unelteEvidenta().some((u) => u.nume === 'buget') && S.unelteEvidenta().some((u) => u.nume === 'buget_noteaza')); assert.match(noteaza.descriere, /Nu plătește și nu cumpără nimic/);

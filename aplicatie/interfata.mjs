@@ -101,7 +101,7 @@ export function argumenteHud({ port, monitor, profil, intrare }) {
 /** Argumentele pentru paleta deschisă fără pictogramă (din sursă): o fereastră mică, sus, la mijlocul monitorului principal. Pictograma o ține și deasupra celorlalte. */
 export function argumentePaleta({ port, monitor, ecran = false, intrare }) {
   const l = 720, h = 380, m = monitor ?? { x: 0, y: 0, l: 1280, h: 720 };
-  return [`--app=${intrare ? intrare('/paleta.html') : `http://127.0.0.1:${port}/paleta.html`}${ecran ? '#ecran' : ''}`, `--window-size=${l},${h}`, `--window-position=${Math.round(m.x + (m.l - l) / 2)},${Math.round(m.y + m.h * 0.16)}`];
+  return [`--app=${intrare ? intrare('/paleta.html') : `http://127.0.0.1:${port}/paleta.html`}${typeof ecran === 'string' ? '#ecran=' + ecran : ecran ? '#ecran' : ''}`, `--window-size=${l},${h}`, `--window-position=${Math.round(m.x + (m.l - l) / 2)},${Math.round(m.y + m.h * 0.16)}`];
 }
 
 /* ---------- Vremea, într-un rând ---------- */

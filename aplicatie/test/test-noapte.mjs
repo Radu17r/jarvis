@@ -31,11 +31,11 @@ test('rulează doar pornită, în fereastră, la priză, fără export în curs 
   assert.equal(d({ masurat: { ...LINISTE, peBaterie: true } }).cod, 'baterie'); assert.match(d({ masurat: { ...LINISTE, exportGreu: 'Adobe Media Encoder' } }).motiv, /Media Encoder/);
   assert.equal(d({ masurat: { ...LINISTE, inactivSec: 120 } }).cod, 'activ'); assert.equal(d({ masurat: { ...LINISTE, inactivSec: 600 } }).cod, 'da');
   assert.equal(d({ cont: { claude: false } }).cod, 'fara-claude');
-  // Fără abonament: nimic din creditul API dacă omul nu a pus un plafon de noapte.
+  // Fără abonament: nimic din creditul plătit dacă omul nu a pus un plafon de noapte.
   assert.equal(d({ cont: { claude: true, abonament: false, api: true } }).cod, 'fara-abonament');
   assert.equal(d({ cont: { claude: true, abonament: false, api: true }, s: { ...S, plafonApi: 2 } }).portofel, 'api');
   assert.equal(d({ cont: { claude: true, abonament: false, api: true }, s: { ...S, plafonApi: 2 }, cheltuitApi: 2 }).cod, 'fara-abonament');
-  // Limita planului atinsă: așteaptă până se reface; cu plafon de noapte poate continua din creditul API.
+  // Limita planului atinsă: așteaptă până se reface; cu plafon de noapte poate continua din creditul plătit.
   const pauza = noapte + 3_600_000; assert.equal(d({ pauzaPana: pauza }).cod, 'limita'); assert.match(d({ pauzaPana: pauza }).motiv, /03:00/);
   assert.equal(d({ pauzaPana: noapte - 1 }).portofel, 'abonament'); assert.equal(d({ pauzaPana: pauza, cont: { ...CONT, api: true }, s: { ...S, plafonApi: 1 } }).portofel, 'api');
 });
@@ -177,7 +177,7 @@ test('vremea pe scurt și creditul: doar prima zi, orele bune de filmat; nimic i
   assert.equal(B.vremePeScurt(TABEL.replace('09:00 | 1 | 10 | 30', '09:00 | 1 | 10 | 95')).filmare, 'Pentru filmat afară, cea mai bună oră: în jur de 12:00.');
   assert.equal(B.vremePeScurt(TABEL.replace('răsărit 08:05, apus 16:38', 'fără ore de soare')).filmare, 'Pentru filmat afară, cele mai bune ore: 06:00–12:00.');
   assert.match(B.vremePeScurt(TABEL.replace('15:00 | 3 | 45', '15:00 | 3 | 80')).filmare, /Zi cu ploaie/); assert.equal(B.vremePeScurt('Nu am găsit locul „Xyz”.'), null); assert.equal(B.vremePeScurt(null), null);
-  assert.deepEqual(B.creditPeScurt({ motor: 'claude', abonament: true, ore5: 41.6, api: true, creditApi: 87.456, plafon: 100, cheltuit: 12.544, zileRamase: 9 }), ['Abonamentul Claude e conectat; fereastra de 5 ore e la 42%.', 'Credit API: 87.46 $ rămași din 100 $ (cheltuit 12.54 $), se reface în 9 zile.']);
+  assert.deepEqual(B.creditPeScurt({ motor: 'claude', abonament: true, ore5: 41.6, api: true, creditApi: 87.456, plafon: 100, cheltuit: 12.544, zileRamase: 9 }), ['Abonamentul Claude e conectat; fereastra de 5 ore e la 42%.', 'Credit plătit: 87.46 $ rămași din 100 $ (cheltuit 12.54 $), se reface în 9 zile.']);
   assert.deepEqual(B.creditPeScurt({ motor: 'claude', abonament: false, api: false }), ['Abonamentul Claude nu e conectat.']); assert.deepEqual(B.creditPeScurt({}), []);
 });
 
@@ -242,7 +242,7 @@ test('analiza materialului: lucrare fără model, rulează și fără Claude, da
   activ = false; const r = await N.ruleazaTura(deps, { acum: () => NOAPTE });
   assert.equal(r.rulate, 1); assert.equal(apeluri.length, 1); assert.equal(apeluri[0].dosar, MAT); assert.deepEqual(puse, ['a.mov']);
   const x = N.coada(NOAPTE).taskuri.find((y) => y.id === t.id); assert.equal(x.stare, 'gata'); assert.equal(x.portofel, 'local'); assert.equal(x.costReal, 0); assert.match(x.rezumat, /3 cadre/);
-  assert.ok(x.fisier.startsWith(join(LUCRU, 'Noaptea', zi)), 'raportul stă în dosarul turei'); assert.deepEqual(x.dimineata, ['Verifică transcrierile din Atelier (1 clipuri)']);
+  assert.ok(x.fisier.startsWith(join(LUCRU, 'Noaptea', zi)), 'raportul stă în dosarul turei'); assert.deepEqual(x.dimineata, ['Verifică transcrierile din Atelier (1 clip)']);
   // O analiză care cade nu oprește tura.
   const t2 = N.adaugaTask({ dosar: MAT }, { acum: NOAPTE }); await N.ruleazaTura({ ...deps, analiza: { ...analiza, analizeaza: async () => { throw new Error('ffmpeg lipsește'); } } }, { acum: () => NOAPTE });
   assert.match(N.coada(NOAPTE).taskuri.find((y) => y.id === t2.id).eroare, /ffmpeg lipsește/);

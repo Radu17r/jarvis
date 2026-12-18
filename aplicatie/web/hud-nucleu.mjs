@@ -82,7 +82,7 @@ export function randuriPlan(c = {}) {
   if (c.api) r.push(c.areCredit ? t('i.hud.plan.api', bani(c.ramas), c.plafon) + (c.zile != null ? ' · ' + tn(c.zile, 'i.hud.plan.zile') : '') : t('i.hud.plan.cheltuit', bani(c.cheltuit)));
   return r.length ? r : [t('i.hud.plan.nimic')];
 }
-/** Cât din creditul API e folosit, între 0 și 1, pentru linia de sub rând. Null când nu e un credit cu plafon. */
+/** Cât din creditul plătit e folosit, între 0 și 1, pentru linia de sub rând. Null când nu e un credit cu plafon. */
 export const partePlan = (c = {}) => (c.api && c.areCredit && c.plafon > 0 ? Math.min(1, Math.max(0, 1 - c.ramas / c.plafon)) : c.ore5 != null ? Math.min(1, c.ore5 / 100) : null);
 /** Rândul de vreme, sau îndemnul de a pune locul. */
 export const randVreme = (v) => (v ? t('i.hud.vreme', v.loc, v.acum, v.min, v.max, v.ploaie ?? 0, v.vant ?? 0, v.din ?? '').trim() : t('i.hud.vreme.lipsa'));

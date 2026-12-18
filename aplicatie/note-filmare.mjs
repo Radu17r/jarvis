@@ -9,6 +9,7 @@ import { PRIVAT, config } from './config.mjs';
 import { listeaza } from './card.mjs';
 
 import { parseJson } from './json-sigur.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 const FISIER = join(PRIVAT, 'note-filmare.json'), MAX = 3000;
 export const CLIPURI = /\.(mp4|mov|mxf|mts|m2ts|avi|mkv|braw|r3d|crm|insv|360|lrf|wav)$/i;
 
@@ -72,7 +73,7 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const csv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 /** Lista în markdown și în CSV (cu „;”, cum o deschide Excel în română). */
 export function texte(rez, { dosar, decalajSec }) {
-  const cu = rez.clipuri.filter((x) => x.note.length), md = [`# Note de filmare: ${basename(dosar)}`, '', `Clipurile din ${dosar}. Ceasul camerei: ${decalajSec ? `${decalajSec > 0 ? '+' : ''}${decalajSec} s față de ora reală` : 'socotit corect'}. ${rez.clipuri.length} clipuri, ${cu.length} cu note.`, ''];
+  const cu = rez.clipuri.filter((x) => x.note.length), md = [`# Note de filmare: ${basename(dosar)}`, '', `Clipurile din ${dosar}. Ceasul camerei: ${decalajSec ? `${decalajSec > 0 ? '+' : ''}${decalajSec} s față de ora reală` : 'socotit corect'}. ${cate(rez.clipuri.length, '1 clip', 'clipuri')}, ${cu.length} cu note.`, ''];
   for (const c of cu) { md.push(`## ${c.nume}`, `${ora(c.deReal)}–${ora(c.panaReal)}${c.sursa === 'fisier' ? ' (ora fișierului)' : ''}`, ''); for (const n of c.note) md.push(`- ${n.fel === 'in' ? `la ${mmss(n.laSec)} în clip` : 'între duble, după clip'} (${ora(Date.parse(n.la))}): ${n.text}`); md.push(''); }
   if (rez.fara.length) { md.push('## Fără clip', ''); for (const n of rez.fara) md.push(`- ${ora(Date.parse(n.la))}: ${n.text}`); md.push(''); }
   const rand = ['clip;inceput;sfarsit;unde;ora notei;nota'];

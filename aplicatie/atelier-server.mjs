@@ -27,6 +27,7 @@ import { recunoaste } from './local.mjs';
 import { vorbire } from './vorbire.mjs';
 import { inveleste } from './carantina.mjs';
 import * as TF from './triere-foto.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 
 // Telefonul trimite cererea `atelier` cu `ce` și `date` prin releu. De pe telefon se văd listele și se fac lucrurile care nu cer o cale de pe calculator.
 const DE_PE_TELEFON = new Set(['stare', 'markere-fa', 'markere-premiere', 'tr-porneste', 'tr-scoate', 'tr-goleste', 'gen-scaneaza', 'gen-pune', 'gen-buget', 'gen-ascunde', 'pr-comuta', 'pr-sterge']);
@@ -54,7 +55,7 @@ function ruleazaTranscrieri() {
   return T.ruleazaCoada({ stt: () => setari().local.stt, eNoapte, intreaba: d.intreaba, laSchimbare: () => semn('transcriere'),
     laSfarsit: (x) => {
       if (x.cand === 'noaptea') scrieJurnal({ ce: 'transcriere', text: x.nume, ...(x.stare === 'gata' ? { fisier: x.srt } : { eroare: x.eroare }) });
-      d.anunta(x.stare === 'gata' ? `Am transcris „${x.nume}”: ${x.replici} replici, în ${x.srt}${x.faraTraducere ? '. Traducerea nu a mers: nu am găsit niciun model.' : ''}` : `Nu am reușit transcrierea pentru „${x.nume}”: ${x.eroare}`, { panou: 'atelier-transcriere' });
+      d.anunta(x.stare === 'gata' ? `Am transcris „${x.nume}”: ${cate(x.replici, '1 replică', 'replici')}, în ${x.srt}${x.faraTraducere ? '. Traducerea nu a mers: nu am găsit niciun model.' : ''}` : `Nu am reușit transcrierea pentru „${x.nume}”: ${x.eroare}`, { panou: 'atelier-transcriere' });
     } }).catch((e) => console.error(e));
 }
 

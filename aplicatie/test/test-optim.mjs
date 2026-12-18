@@ -47,7 +47,7 @@ test('promptul de sistem: partea stabilă e aceeași, literă cu literă, când 
   assert.ok(Array.isArray(unu) && unu.length === 3 && unu[1] === '__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__', 'nivelul 1: [stabil, graniță, schimbător]');
   assert.equal(unu[0], doi[0], 'partea stabilă nu s-a schimbat'); assert.notEqual(unu[2], doi[2]);
   assert.doesNotMatch(unu[0], /Ultimul răspuns dat|cheltuit luna asta|Cererea de acum/); assert.match(unu[0], /Despre tine, acum\.[^\n]*nu spui că nu ai o unealtă/); assert.match(unu[0], /Ai căutare pe internet \(WebSearch\)/);
-  assert.match(unu[2], /^Despre tine, acum:\nJarvis \d+\.\d+\.\d+\. Motor: Claude/); assert.match(unu[2], /Ultimul răspuns dat: Haiku 5\.5 · credit API · \$0\.0007\./); assert.match(unu[2], /cheltuit luna asta 1\.25 \$/); assert.match(doi[2], /cheltuit luna asta 7\.50 \$/); assert.match(doi[2], /Ultimul răspuns dat: Opus 5\.5 · abonament\./);
+  assert.match(unu[2], /^Despre tine, acum:\nJarvis \d+\.\d+\.\d+\. Motor: Claude/); assert.match(unu[2], /Ultimul răspuns dat: Haiku 5\.5 · credit plătit · \$0\.0007\./); assert.match(unu[2], /cheltuit luna asta 1\.25 \$/); assert.match(doi[2], /cheltuit luna asta 7\.50 \$/); assert.match(doi[2], /Ultimul răspuns dat: Opus 5\.5 · abonament\./);
   // De la nivelul 3 în sus (presetul Claude Code): doar partea stabilă în `append`; partea schimbătoare pleacă în mesaj.
   assert.equal(mareUnu.append, mareDoi.append); assert.doesNotMatch(mareUnu.append, /Ultimul răspuns dat|cheltuit luna asta/);
   SDK.joaca = () => bine(); await cer('analizează planul de filmare și spune-mi riscurile');

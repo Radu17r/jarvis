@@ -315,9 +315,9 @@ test('mesaj modificat pe drum și mesaj reluat: PC-ul le respinge', async () => 
 test('comandă veche respinsă; ora greșită a telefonului e spusă limpede', async () => {
   const w = await pereche(); w.gest = async (c, emite) => emite({ tip: c.tip === 'stare' ? 'stare' : 'gata', raspuns: 'x' });
   w.telefon({ acum: () => Date.now() - 6 * 60_000 });
-  let ev = await aduna(w.leg.mesaj({ text: 'vechi' })); assert.equal(ev.length, 1); assert.match(ev[0].mesaj, /Ora telefonului diferă cu 6 minute.*în urmă/);
+  let ev = await aduna(w.leg.mesaj({ text: 'vechi' })); assert.equal(ev.length, 1); assert.match(ev[0].mesaj, /Ora telefonului diferă de ora calculatorului cu 6 min.*în urmă/);
   w.telefon({ acum: () => Date.now() + 6 * 60_000 });
-  ev = await aduna(w.leg.mesaj({ text: 'din viitor' })); assert.equal(ev.length, 1); assert.match(ev[0].mesaj, /Ora telefonului diferă cu 6 minute.*înainte/);
+  ev = await aduna(w.leg.mesaj({ text: 'din viitor' })); assert.equal(ev.length, 1); assert.match(ev[0].mesaj, /Ora telefonului diferă de ora calculatorului cu 6 min.*înainte/);
   const viitor = plicuriTel(w).at(-1); assert.equal(w.apeluri.length, 0, 'nimic executat');
   w.telefon(); ev = await aduna(w.leg.mesaj({ text: 'acum' })); assert.deepEqual(ev, [{ tip: 'gata', raspuns: 'x' }], 'cu ora potrivită merge din nou');
   // plicul „din viitor" nu poate fi păstrat și reluat când îi vine ora

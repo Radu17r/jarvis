@@ -44,7 +44,9 @@ const uneste = (a, b) => { const r = { ...a }; for (const [k, v] of Object.entri
 export const setari = () => uneste(IMPLICITE, config().setari ?? {});
 
 const bool = (v, nume) => { if (typeof v !== 'boolean') throw new Error(`„${nume}” poate fi doar pornit sau oprit.`); return v; };
-const numar = (v, min, max, nume) => { const n = Number(v); if (!Number.isFinite(n) || n < min || n > max) throw new Error(`${nume} trebuie să fie între ${min} și ${max}.`); return Math.round(n * 100) / 100; };
+// Doar numere sau cifre scrise: null, gol, true/false și listele nu devin 0, 1 sau 50 în tăcere (QA U14).
+export const cifra = (v) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v.trim().replace(',', '.')) : NaN);
+const numar = (v, min, max, nume) => { const n = cifra(v); if (!Number.isFinite(n) || n < min || n > max) throw new Error(`${nume} trebuie să fie între ${min} și ${max}.`); return Math.round(n * 100) / 100; };
 // Serverele locale pot fi doar pe acest calculator sau în rețeaua de acasă: vocea și cererile nu au ce căuta la o adresă din internet.
 const LOCALA = /^(127\.\d+\.\d+\.\d+|localhost|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[a-z0-9-]+\.local)$/i;
 function adresa(v, nume) {
@@ -67,7 +69,7 @@ export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {})
   if (!eObiect(o)) throw new Error('Nu am primit nicio setare.');
   const n = structuredClone(acum), permis = (cheie) => { if (dePe !== 'calculator' && !DE_PE_TELEFON.has(cheie)) throw new Error('Setarea aceasta se schimbă doar de pe calculator.'); };
   for (const [k, v] of Object.entries(o)) {
-    if (!(k in IMPLICITE)) throw new Error(`Setare necunoscută: ${String(k).slice(0, 40)}.`);
+    if (!Object.hasOwn(IMPLICITE, k)) throw new Error(`Setare necunoscută: ${String(k).slice(0, 40)}.`);
     if (k !== 'local') permis(k);
     if (ALEGERI[k]) { if (!ALEGERI[k].includes(v)) throw new Error(`„${String(v).slice(0, 30)}” nu e o alegere pentru ${k}.`); n[k] = v; }
     else if (k === 'avertizare80') n[k] = bool(v, 'Avertizarea la 80%');
@@ -93,7 +95,7 @@ export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {})
       if (v.corectura !== undefined) n.voce.corectura = bool(v.corectura, 'Corectura cu Claude');
     } else if (k === 'local') {
       if (!eObiect(v)) throw new Error('Setările pentru modul local nu sunt bune.');
-      for (const c of Object.keys(v)) { if (!(c in IMPLICITE.local)) throw new Error('Setare necunoscută pentru modul local.'); permis('local.' + c); }
+      for (const c of Object.keys(v)) { if (!Object.hasOwn(IMPLICITE.local, c)) throw new Error('Setare necunoscută pentru modul local.'); permis('local.' + c); }
       if (v.ollama !== undefined) n.local.ollama = adresa(v.ollama, 'Adresa Ollama');
       if (v.stt !== undefined) n.local.stt = adresa(v.stt, 'Adresa pentru recunoașterea vocii');
       if (v.tts !== undefined) n.local.tts = adresa(v.tts, 'Adresa pentru vocea locală');
@@ -108,7 +110,7 @@ export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {})
       }
     } else if (k === 'pc') {
       if (!eObiect(v)) throw new Error('Setările pentru controlul calculatorului nu sunt bune.');
-      for (const c of Object.keys(v)) if (!(c in IMPLICITE.pc)) throw new Error('Setare necunoscută pentru controlul calculatorului.');
+      for (const c of Object.keys(v)) if (!Object.hasOwn(IMPLICITE.pc, c)) throw new Error('Setare necunoscută pentru controlul calculatorului.');
       if (v.pornit !== undefined) n.pc.pornit = bool(v.pornit, 'Controlul calculatorului');
       if (v.overlay !== undefined) n.pc.overlay = bool(v.overlay, 'Semnele de pe ecran');
       if (v.nivel !== undefined) { if (!['intreaba', 'autonom'].includes(v.nivel)) throw new Error('Nivelul poate fi „Mă întreabă” sau „Autonom”.'); n.pc.nivel = v.nivel; }
@@ -128,7 +130,7 @@ export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {})
       for (const [c, x] of Object.entries(v)) { if (!MODUL[c]) throw new Error('Funcție necunoscută.'); n.module[c] = bool(x, MODUL[c].nume); }
     } else if (k === 'memorie' || k === 'notificari') {
       if (!eObiect(v)) throw new Error('Setarea nu e bună.');
-      for (const [c, x] of Object.entries(v)) { if (!(c in IMPLICITE[k])) throw new Error('Setare necunoscută.'); n[k][c] = bool(x, c); }
+      for (const [c, x] of Object.entries(v)) { if (!Object.hasOwn(IMPLICITE[k], c)) throw new Error('Setare necunoscută.'); n[k][c] = bool(x, c); }
     }
   }
   return n;

@@ -38,6 +38,7 @@ export function cheamaJarvis(text) {
 // Recunoașterea scrie uneori „Charles”, „Charlie”, „Jervis”, „Jar vis” în loc de „Jarvis”. Se corectează doar ca nume: la început (și după „hei”, „ok”),
 // după cuvintele cu care omul i se adresează („mersi Charles”, „setările lui Charles”) sau când forma e aproape de „Jarvis” (eNumele).
 const AUZIT_GRESIT = new Set(['charles', 'charlie', 'sharles', 'jarvi', 'jarvas', 'giarvis', 'djarvis', 'ciarvis', 'jervis', 'jarviz', 'jarvys', 'jarwis', 'garvis', 'jarvisu', 'jarvice', 'jarviss']);
+const DUPA_PERSOANA = new Set(['cu', 'lui', 'pe', 'la', 'de', 'si', 'pentru', 'despre', 'ca', 'face', 'zice', 'spune', 'e', 'este', 'sunt', 'era', 'fost', 'vrea', 'stie', 'are', 'unde', 'cine']);
 const INAINTE_DE_NUME = new Set(['hei', 'hey', 'ok', 'okay', 'salut', 'mersi', 'multumesc', 'lui', 'setarile', 'pa', 'buna', 'alo', 'da', 'nu', 'bine', 'auzi', 'asculta']);
 /** Textul cu „Jarvis” scris corect acolo unde recunoașterea l-a stâlcit ca nume. Restul rămâne neatins. */
 export function corecteazaNumele(text) {
@@ -52,7 +53,9 @@ export function corecteazaNumele(text) {
     const aproape = w !== 'jarvis' && eNumele(w) && w.length >= 5;
     // „Charles”, „Charlie” sunt și nume adevărate: doar la început, după „hei”, „mersi”, „lui”, „setările” sau urmate de virgulă. Formele stâlcite („Jervis”), oriunde.
     const nume = ['charles', 'charlie', 'sharles'].includes(w);
-    if ((AUZIT_GRESIT.has(w) || aproape) && (!nume || laInceput || INAINTE_DE_NUME.has(prev) || /,\s*$/.test(b[i]))) pastreaza(i, 'Jarvis');
+    // La coada unei întrebări („cât am cheltuit charles”): tot numele lui Jarvis, dacă nu vine după o prepoziție sau un verb („vorbesc cu Charles”, „ce face Charles”).
+    const laCoada = k === cuv.length - 1 && k >= 2 && INTREBARE.test(curata(b.slice(0, i).join(''))) && !DUPA_PERSOANA.has(prev);
+    if ((AUZIT_GRESIT.has(w) || aproape) && (!nume || laInceput || laCoada || INAINTE_DE_NUME.has(prev) || /,\s*$/.test(b[i]))) pastreaza(i, 'Jarvis');
   }
   return b.join('').replace(/\s+/g, ' ').trim();
 }
@@ -139,6 +142,9 @@ const REGULI = [
  * Doi copii la fel de potriviți: rămâne la părinte. Un grup (Mail, Calculator) nu lucrează singur: merge la singurul copil activ sau la cel implicit;
  * altfel întoarce `intreaba` (copiii între care trebuie ales, cu o întrebare de un rând). Agenții „după conectare” (val 2) nu primesc cereri singuri.
  */
+const MONTAJ_ZIS = /\b(taie (?:pauzele|tacerile|linistile|bucatile)|scoate (?:pauzele|tacerile)|muzica pe fundal|pune muzica (?:pe|sub)|lipeste (?:cadrele|clipurile))\b/;
+const GENERARE_AI = /^(?:(?:hei |ok )?jarvis,? )?(?:te rog,? )?(?:genereaza|generati|genereaza-mi|fa-mi cu ai|creeaza cu ai)\s+(?:un |o |niste )?(?:clip|clipuri|video|videoclip|imagine|imagini|poza|poze|cadru)\b/;
+const TEXT_PENTRU = /^(.*\b(?:caption|captionuri|hashtag|hashtaguri|titlu|titluri|text|descriere|descrierea)\b.*?)\s+pentru\s+\S/;
 export function alegeInEchipa(t, lista) {
   // Grupurile (Mail, Video și foto…) se potrivesc doar pe cuvânt întreg: „videografi” sau „Filmarea a început” nu cer alegerea unui agent video (QA R22).
   const intreg = (c) => new RegExp('(^|[^a-z0-9])' + c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(ul|ului|uri|urile|urilor|le|lor|ri|rile|a|e|i)?($|[^a-z0-9])').test(t); // „mailurile” da, „videografi” nu
@@ -199,7 +205,14 @@ export function ruteaza(text, stare = {}) {
   }
 
   // 2. Agentul potrivit: cheia cea mai lungă câștigă, apoi se coboară în echipă până la cel mai adânc sub-agent sigur (alegeInEchipa).
-  const ales = alegeInEchipa(t, AGENTI);
+  let ales = alegeInEchipa(t, AGENTI);
+  // Montajul spus cu vorbe de zi cu zi („taie pauzele din interviu”, „pune muzică pe fundal”): agentul de montaj, dacă există unul (QA grele-15).
+  if (!ales.agent && MONTAJ_ZIS.test(t)) { const m = alegeInEchipa(t + ' montaj', AGENTI); if (m.agent) ales = m; }
+  // Un clip generat cu AI („generează un clip cu …”) nu e lucru în programul de montaj (QA aplicatii-31).
+  if (GENERARE_AI.test(t)) ales = { agent: null, intreaba: null };
+  // Un text de scris („dă-mi un caption pentru reel”): agentul pomenit doar după „pentru” nu ia cererea, dacă restul frazei nu îl cere (QA aplicatii-32).
+  const capText = t.match(TEXT_PENTRU);
+  if (capText && ales.agent) { const r = alegeInEchipa(capText[1] + ' pentru', AGENTI); if (!r.agent) ales = { agent: null, intreaba: null }; }
   let agent = ales.agent, intreabaPe = ales.intreaba; const agentLateral = !!ales.lateral;
 
   // „Pentru <agent>: …” (butonul „Vorbește cu …” din Echipa): cererea merge la agentul numit, ca și cum l-ai fi ales.
@@ -284,7 +297,7 @@ export function ruteaza(text, stare = {}) {
   let portofel = 'abonament', dece = '';
   if (nivel === 0) { portofel = 'gratuit'; }
   else if (doarAbonament) { dece = `${agent.nume} merge doar cu abonamentul`; }
-  else if (stare.creditApi === 0) { dece = stare.api ? 'creditul API s-a terminat' : ''; }
+  else if (stare.creditApi === 0) { dece = stare.api ? 'creditul plătit s-a terminat' : ''; }
   else if (nivel <= 2) { portofel = 'api'; dece = 'cereri mici și dese'; }
   else if (nivel <= 4 && stare.ore5 >= 80) { portofel = 'api'; dece = 'limita de 5 ore e aproape plină'; }
   else if (nivel <= 4 && stare.zileRamase <= 7 && stare.creditApi >= 30) { portofel = 'api'; dece = 'creditul ar expira nefolosit'; }

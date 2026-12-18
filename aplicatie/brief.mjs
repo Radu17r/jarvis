@@ -32,7 +32,7 @@ export function vremePeScurt(tabel) {
 export function creditPeScurt(st = {}) {
   const r = [];
   if (st.abonament) r.push('Abonamentul Claude e conectat' + (st.ore5 != null ? `; fereastra de 5 ore e la ${Math.round(st.ore5)}%` : '') + '.'); else if (st.motor === 'claude') r.push('Abonamentul Claude nu e conectat.');
-  if (st.api) r.push(`Credit API: ${(Math.round((st.creditApi ?? 0) * 100) / 100).toFixed(2)} $ rămași din ${st.plafon} $ (cheltuit ${(Math.round((st.cheltuit ?? 0) * 100) / 100).toFixed(2)} $)${st.zileRamase != null ? `, se reface în ${cate(st.zileRamase, 'o zi', 'zile')}` : ''}.`);
+  if (st.api) r.push(`Credit plătit: ${(Math.round((st.creditApi ?? 0) * 100) / 100).toFixed(2)} $ rămași din ${st.plafon} $ (cheltuit ${(Math.round((st.cheltuit ?? 0) * 100) / 100).toFixed(2)} $)${st.zileRamase != null ? `, se reface în ${cate(st.zileRamase, 'o zi', 'zile')}` : ''}.`);
   return r;
 }
 

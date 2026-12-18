@@ -31,7 +31,8 @@ export function creeazaCautare({ tinte, intreaba }) {
     inapoi = document.activeElement;
     const camp = h('input', { type: 'search', className: 'cauta-camp', placeholder: T('cauta.ph'), 'aria-label': T('cauta.eticheta'), autocomplete: 'off', spellcheck: false });
     const lista = h('div', { className: 'cauta-rez', role: 'listbox', 'aria-label': T('cauta.eticheta') });
-    fereastra = h('dialog', { className: 'cauta', 'aria-label': T('cauta.eticheta') }, h('div', { className: 'cauta-sus' }, camp, h('button', { type: 'button', className: 'buton', textContent: T('s.inchide'), 'aria-label': T('cauta.inchide'), onclick: () => inchide() })), lista);
+    // Clic pe fundal închide; din tastatură închide Esc (și butonul „Închide”).
+    fereastra = h('dialog', { className: 'cauta', 'aria-label': T('cauta.eticheta'), role: 'dialog', tabIndex: -1, onkeydown: (e) => { if (e.key === 'Escape') { e.preventDefault(); inchide(); } } }, h('div', { className: 'cauta-sus' }, camp, h('button', { type: 'button', className: 'buton', textContent: T('s.inchide'), 'aria-label': T('cauta.inchide'), onclick: () => inchide() })), lista);
     document.body.append(fereastra);
     let rezultate = [], ales = 0;
     const aplica = (r) => { inchide(); r.fa(); };

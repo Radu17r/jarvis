@@ -8,6 +8,7 @@ import { unelteProprii } from './plata.mjs';
 import { ATRIBUIRE, locatiaSalvata, met, sursaVreme } from './vreme-met.mjs';
 
 import { parseJson } from './json-sigur.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis');
 export const MEMORIE = join(PRIVAT, 'memorie.md');
 
@@ -72,7 +73,7 @@ export function prognozaPentru(loc, zile = 2, { implicita = () => process.env.JA
 /* ---------- Site-urile proprii ---------- */
 const cere = (u, o = {}) => fetch(u, { ...o, signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'Mozilla/5.0 (verificare site propriu)' } });
 const certificat = (gazda) => new Promise((gata) => {
-  const s = connect({ host: gazda, port: 443, servername: gazda, timeout: 10000 }, () => { const c = s.getPeerCertificate(); s.end(); gata(`valabil până la ${new Date(c.valid_to).toLocaleDateString('ro-RO')} (${Math.round((new Date(c.valid_to) - Date.now()) / 864e5)} zile)`); });
+  const s = connect({ host: gazda, port: 443, servername: gazda, timeout: 10000 }, () => { const c = s.getPeerCertificate(); s.end(); gata(`valabil până la ${new Date(c.valid_to).toLocaleDateString('ro-RO')} (${cate(Math.round((new Date(c.valid_to) - Date.now()) / 864e5), '1 zi', 'zile')})`); });
   s.on('error', (e) => gata('PROBLEMĂ: ' + e.message)); s.on('timeout', () => { s.destroy(); gata('nu răspunde'); });
 });
 export async function verificaSite(gazda, permise) {

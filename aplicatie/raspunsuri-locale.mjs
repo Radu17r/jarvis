@@ -2,7 +2,7 @@
 // Răspund pe loc (20–25 ms în loc de 1,6–4 s) și nu costă nimic. Se potrivesc doar pe toată cererea, nu pe o bucată din ea: orice nesiguranță rămâne la model.
 import { curata } from './web/router.mjs';
 
-const fara = (t) => curata(String(t ?? '')).replace(/^(hei |hey |ok |salut )?jarvis[ ,.!?]*/, '').replace(/^(te rog|spune-mi|zi-mi|spune mi|zi mi)[ ,]+/, '').replace(/[?!.\s]+$/, '').replace(/[ ,]+te rog$/, '').trim();
+const fara = (t) => curata(String(t ?? '')).replace(/^(hei |hey |ok |salut )?jarvis[ ,.!?]*/, '').replace(/^(te rog|spune-mi|zi-mi|spune mi|zi mi)[ ,]+/, '').replace(/[?!.\s]+$/, '').replace(/(?:[ ,]+(?:te rog|jarvis))+$/, '').trim(); // și „…, Jarvis” sau „…, te rog” la coadă (QA R12)
 const numar = (x) => (Number.isInteger(x) ? x : Math.round(x * 1e6) / 1e6).toLocaleString('ro-RO', { maximumFractionDigits: 6 });
 
 /* ---------- Calcule: un parser mic, fără eval ---------- */
@@ -29,6 +29,8 @@ export function calcul(text) {
   let x = e; for (const [re, cu] of OPERATORI) x = x.replace(re, cu);
   if (!/^[\d\s.,+\-*/^()]+$/.test(x) || !/\d\s*[-+*/^]\s*[\d(-]|\)\s*[-+*/^]/.test(x)) return null; // doar cifre și semne, cu cel puțin o operație
   const v = evalueaza(x); if (v == null) return null;
+  // Peste 2^53 cifrele de la coadă nu mai sunt exacte: rezultatul se spune aproximativ, nu cu cifre greșite (QA U25).
+  if (Math.abs(v) > Number.MAX_SAFE_INTEGER) { const [m, p] = v.toExponential(3).split('e'); return `${e.replace(/\s+/g, ' ')} fac aproximativ ${m.replace('.', ',')} × 10 la puterea ${Number(p)}.`; }
   return `${e.replace(/\s+/g, ' ')} fac ${numar(v)}.`;
 }
 
@@ -48,7 +50,7 @@ export function raspunsDeAzi(text, b) {
 }
 
 /* ---------- Despre Jarvis ---------- */
-const PORTOFEL = { api: 'din creditul API', abonament: 'din abonament', gratuit: 'fără cost', chatgpt: 'din abonamentul ChatGPT', openai: 'din cheia OpenAI' };
+const PORTOFEL = { api: 'din creditul plătit', abonament: 'din abonament', gratuit: 'fără cost', chatgpt: 'din abonamentul ChatGPT', openai: 'din cheia OpenAI' };
 /**
  * Răspunsul fără model, dacă cererea e întreagă una dintre întrebările de mai jos; altfel null.
  * `o`: { versiune, stare (din creier.stare), online, ultimele: (n) => intrările din istoric, vreme: (text) => răspunsul din prognoza ținută minte sau null,
@@ -74,11 +76,11 @@ export function raspunsLocal(text, { versiune = '?', stare = {}, online = true, 
   if (eVersiune(t)) return textVersiune(versiune, { deLa, telefon, t });
   if (/^(cat|cati bani) (am cheltuit|am consumat|s-a cheltuit)( (luna (asta|aceasta)|pana acum|din credit(ul)?( api)?|pe api))?$/.test(t)) {
     if (!stare.api || typeof stare.cheltuit !== 'number') return null;
-    return `Luna asta ai cheltuit ${stare.cheltuit.toFixed(2)} $ din creditul API${stare.plafon ? `, din plafonul de ${stare.plafon} $` : ''}.`;
+    return `Luna asta ai cheltuit ${stare.cheltuit.toFixed(2)} $ din creditul plătit${stare.plafon ? `, din plafonul de ${stare.plafon} $` : ''}.`;
   }
   if (/^cat (mai am|mi-a ramas|a ramas|mai e)( din credit(ul)?( api)?| din plafon| din bani| pe api)$/.test(t)) {
     if (!stare.api || typeof stare.creditApi !== 'number') return null;
-    return `Mai ai cam ${Math.max(0, stare.creditApi).toFixed(2)} $ din creditul API luna asta, după contorul meu.`;
+    return `Mai ai cam ${Math.max(0, stare.creditApi).toFixed(2)} $ din creditul plătit luna asta, după contorul meu.`;
   }
   if (/^(esti online|ai internet|esti conectat la internet|merge internetul)$/.test(t)) return online ? 'Da, am internet.' : 'Nu am internet acum. Răspund cu modelul de pe calculator, dacă e pornit, iar restul îl păstrez pentru când revine.';
   const ultim = () => ultimele(6).filter((x) => !x.eroare && x.raspuns).at(-1);

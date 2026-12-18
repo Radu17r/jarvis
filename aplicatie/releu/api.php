@@ -19,9 +19,9 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 
-const B64 = '/^[A-Za-z0-9_-]+$/';
-const CANAL = '/^[A-Za-z0-9_-]{11}$/';
-const TOKEN = '/^[A-Za-z0-9_-]{43}$/';
+const B64 = '/^[A-Za-z0-9_-]+$/D';
+const CANAL = '/^[A-Za-z0-9_-]{11}$/D';
+const TOKEN = '/^[A-Za-z0-9_-]{43}$/D';
 
 function raspunde(int $cod, array $o): void
 {
@@ -279,6 +279,8 @@ function curata(string $date, array $L): void
 
 /* ---------- Cererea ---------- */
 
+// Doar cereri JSON: un formular sau un fetch „no-cors” (text/plain) de pe alt site nu ajunge mai departe (QA S-E2).
+if (stripos((string) ($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json') !== 0) raspunde(415, ['ok' => false, 'eroare' => 'cerere']);
 if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $L['corp']) raspunde(413, ['ok' => false, 'eroare' => 'prea-mare']);
 $brut = file_get_contents('php://input', false, null, 0, $L['corp'] + 1);
 if (!is_string($brut) || strlen($brut) > $L['corp']) raspunde(413, ['ok' => false, 'eroare' => 'prea-mare']);
@@ -288,9 +290,11 @@ if (!is_array($c)) raspunde(400, ['ok' => false, 'eroare' => 'cerere']);
 
 $date = dosarDate($cfg);
 $ip = fisierIp($date, $cfg);
-if (blocat($ip, $L)) raspunde(429, ['ok' => false, 'eroare' => 'asteapta']);
+// Blocarea pe IP lovește doar cererile respinse: PC-ul și telefonul cu token bun trec, chiar dacă altcineva de pe același IP a greșit (QA S-E2).
+// Se numără doar încercările cu un token sau o invitație; o cerere fără nimic primește 403 fără să numere.
 $refuza = static function () use ($ip, $L): void {
-    greseala($ip, $L);
+    if (blocat($ip, $L)) { raspunde(429, ['ok' => false, 'eroare' => 'asteapta']); }
+    if (tokenCerere() !== '' || (string) ($_SERVER['HTTP_X_JARVIS_INVITATIE'] ?? '') !== '') greseala($ip, $L);
     raspunde(403, ['ok' => false, 'eroare' => 'refuzat']); // același răspuns pentru canal inexistent, token greșit și invitație greșită
 };
 
@@ -301,6 +305,7 @@ $dir = $date . '/canale/' . $canal;
 if (random_int(1, 200) === 1) curata($date, $L);
 
 if ($a === 'creeaza') {
+    if (blocat($ip, $L)) { raspunde(429, ['ok' => false, 'eroare' => 'asteapta']); } // ghicitul invitației rămâne frânat
     if (!invitatieBuna($cfg)) $refuza();
     $tokPc = $c['tokPc'] ?? '';
     $tokImp = $c['tokImp'] ?? '';

@@ -25,38 +25,38 @@ export function alegeMotor({ mod = 'automat', online, local, nivel, sigur = true
  */
 export function aplicaPlata(d, s, plata = 'automat', numeAgent = 'Agentul') {
   if (plata === 'api') {
-    if (!s.api) return { eroare: 'Ai ales plata doar din creditul API, dar nu e pusă nicio cheie API. Pune una din Setări, la pașii de configurare, sau schimbă plata.' };
+    if (!s.api) return { eroare: 'Ai ales plata doar din creditul plătit, dar nu e pusă nicio cheie API. Pune una din Setări, la pașii de configurare, sau schimbă plata.' };
     if (s.creditApi <= 0) return { eroare: 'Creditul API s-a terminat. Dacă vrei să continui, schimbă plata pe Abonament sau pe Automat, din Setări.' };
-    if (d.doarAbonament) return { eroare: `${numeAgent} merge doar cu abonamentul Claude, iar plata e pusă doar pe creditul API. O poți schimba din Setări.` };
-    return { d: { ...d, portofel: 'api', dece: 'ai ales doar creditul API' } };
+    if (d.doarAbonament) return { eroare: `${numeAgent} merge doar cu abonamentul Claude, iar plata e pusă doar pe creditul plătit. O poți schimba din Setări.` };
+    return { d: { ...d, portofel: 'api', dece: 'ai ales doar creditul plătit' } };
   }
   if (plata === 'abonament') {
     if (!s.abonament) return { eroare: 'Ai ales plata doar din abonament, dar contul Claude nu e conectat. Schimbă plata din Setări.' };
     return { d: { ...d, portofel: 'abonament', dece: 'ai ales doar abonamentul' } };
   }
   if (d.portofel === 'abonament' && !s.abonament) { if (d.doarAbonament) return { eroare: `Pentru ${numeAgent} am nevoie de contul Claude conectat, nu de cheia API.` }; d = { ...d, portofel: 'api', dece: '' }; }
-  if (d.portofel === 'api' && (!s.api || s.creditApi <= 0)) d = { ...d, portofel: 'abonament', dece: s.api ? 'creditul API s-a terminat' : '' };
+  if (d.portofel === 'api' && (!s.api || s.creditApi <= 0)) d = { ...d, portofel: 'abonament', dece: s.api ? 'creditul plătit s-a terminat' : '' };
   return { d };
 }
 
 /**
  * Abonamentul e plin: ce se întâmplă cu o cerere care ar fi mers pe el. `plin` e textul „Abonamentul e plin până la 4:00”, făcut de plata.mjs.
- * Pe Automat trece pe creditul API, dacă mai e; ce era pe Fable coboară la Opus 5.5 high, în afară de cazul în care Fable a fost cerut cu numele.
+ * Pe Automat trece pe creditul plătit, dacă mai e; ce era pe Fable coboară la Opus 5.5 high, în afară de cazul în care Fable a fost cerut cu numele.
  * Întoarce { d, linie } sau { eroare }.
  */
 export function laPlanPlin(d, s, plata = 'automat', plin = 'Abonamentul e plin acum', numeAgent = 'Agentul') {
   if (plata === 'abonament') return { eroare: `${plin}, iar plata e pusă doar pe abonament. Dacă vrei să continui acum, spune „folosește creditul” sau schimbă plata din Setări.` };
   if (d.doarAbonament) return { eroare: `${plin}, iar ${numeAgent} merge doar cu abonamentul. Încearcă după aceea.` };
   if (!s.api) return { eroare: `${plin} și nu e pusă nicio cheie API. Încearcă după aceea sau pune o cheie din Setări.` };
-  if (!(s.creditApi > 1)) return { eroare: `${plin}, iar creditul API e la plafon. Încearcă după aceea sau ridică plafonul din Setări.` };
+  if (!(s.creditApi > 1)) return { eroare: `${plin}, iar creditul plătit e la plafon. Încearcă după aceea sau ridică plafonul din Setări.` };
   const cerut = d.motiv === CERUT_MODELUL, coboara = d.nivel >= 5 && !cerut;
   return { d: { ...d, portofel: 'api', dece: 'abonamentul e plin' + (coboara ? `, Opus 5.5 în loc de ${d.model}` : ''), ...(coboara ? { model: 'Opus 5.5', effort: 'high', treapta: 3 } : {}) },
-    linie: `${plin}; răspund din creditul API${coboara ? `, cu Opus 5.5 în loc de ${d.model}` : ''}.` };
+    linie: `${plin}; răspund din creditul plătit${coboara ? `, cu Opus 5.5 în loc de ${d.model}` : ''}.` };
 }
 export const CERUT_MODELUL = 'ai cerut tu modelul';
 
 /**
- * Modelul pe trepte: o lucrare de nivel 3 plătită din creditul API merge pe Sonnet 5.5 cu efort mare, la jumătate din prețul lui Opus.
+ * Modelul pe trepte: o lucrare de nivel 3 plătită din creditul plătit merge pe Sonnet 5.5 cu efort mare, la jumătate din prețul lui Opus.
  * Rămâne pe Opus când modelul a fost cerut pe nume, când lucrează un agent (aplicațiile cer modelul mare) și la lucrul pas cu pas pe ecran sau pe telefon.
  * Pe abonament nu se schimbă nimic. Motivul apare sub răspuns, în `dece`.
  */

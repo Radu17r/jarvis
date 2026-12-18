@@ -12,6 +12,7 @@ import { pipeline } from 'node:stream/promises';
 import { PRIVAT } from './config.mjs';
 
 import { parseJson } from './json-sigur.mjs';
+const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 const ISTORIC = join(PRIVAT, 'card-copieri.json'), F_SANATATE = join(PRIVAT, 'disc-sanatate.json'), GB = 1073741824, TB = 1e12;
 // Dosarele de la rădăcina unui card după care îl recunoaștem: DCIM (foto, GoPro, DJI, telefoane), PRIVATE/M4ROOT (Sony), CLIP/XDROOT (Sony XDCAM), CONTENTS (Canon Cinema), AVCHD, MP_ROOT.
 export const SEMNE_CARD = ['DCIM', 'PRIVATE', 'AVCHD', 'M4ROOT', 'CLIP', 'XDROOT', 'MP_ROOT', 'CONTENTS', 'BPAV'];
@@ -120,7 +121,7 @@ export async function copiaza({ sursa, baza, eticheta = '', laProgres = () => {}
   const octetiCopie = inCopie.reduce((s, f) => s + f.marime, 0);
   r.sfarsit = new Date(acum()).toISOString(); r.inCopie = { fisiere: inCopie.length, octeti: octetiCopie };
   r.verdict = semnal?.aborted ? 'oprit' : r.probleme.length === 0 && r.verificate === r.fisiere && inCopie.length === r.fisiere && octetiCopie === octeti ? 'sigur' : 'probleme';
-  if (r.verdict === 'probleme' && !r.probleme.length) r.probleme.push({ rel: '', motiv: `în copie sunt ${inCopie.length} fișiere și ${octetiCopie} octeți, pe card ${r.fisiere} și ${octeti}` });
+  if (r.verdict === 'probleme' && !r.probleme.length) r.probleme.push({ rel: '', motiv: `în copie sunt ${cate(inCopie.length, '1 fișier', 'fișiere')} și ${octetiCopie} octeți, pe card ${r.fisiere} și ${octeti}` });
   try { writeFileSync(join(destinatie, SUME), sume.join('\n') + (sume.length ? '\n' : ''), { flag: 'wx' }); writeFileSync(join(destinatie, RAPORT), textRaport(r), { flag: 'wx' }); r.raport = join(destinatie, RAPORT); } catch {}
   noteaza(r); return r;
 }
@@ -129,7 +130,7 @@ const marimeText = (o) => (o >= TB ? (o / TB).toFixed(2) + ' TB' : o >= GB ? (o 
 export function textRaport(r) {
   const v = r.verdict === 'sigur' ? 'COPIAT SIGUR: fiecare fișier are aceeași sumă SHA-256 pe card și în copie.' : r.verdict === 'oprit' ? 'OPRIT înainte de sfârșit: copia NU e întreagă.' : 'PROBLEME: copia NU e sigură. Nu formata cardul.';
   return [`# Verificarea copiei`, '', `Verdict: **${v}**`, '', `- Sursa: ${r.sursa}`, `- Copia: ${r.destinatie}`, `- Început: ${r.inceput}`, `- Sfârșit: ${r.sfarsit}`,
-    `- Pe card: ${r.fisiere} fișiere, ${marimeText(r.octeti)} (${r.octeti} octeți)`, `- În copie: ${r.inCopie?.fisiere ?? '?'} fișiere, ${r.inCopie?.octeti ?? '?'} octeți`, `- Verificate după sumă: ${r.verificate} din ${r.fisiere}`,
+    `- Pe card: ${cate(r.fisiere, '1 fișier', 'fișiere')}, ${marimeText(r.octeti)} (${r.octeti} octeți)`, `- În copie: ${cate(r.inCopie?.fisiere ?? '?', '1 fișier', 'fișiere')}, ${r.inCopie?.octeti ?? '?'} octeți`, `- Verificate după sumă: ${r.verificate} din ${r.fisiere}`,
     '', r.probleme.length ? '## Probleme\n\n' + r.probleme.slice(0, 500).map((p) => `- ${p.rel || '(copia întreagă)'}: ${p.motiv}`).join('\n') : 'Nicio problemă.', '',
     `Sumele de control sunt în „${SUME}”. Jarvis nu a scris, nu a șters și nu a formatat nimic pe card.`, ''].join('\n');
 }

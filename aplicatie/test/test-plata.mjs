@@ -1,4 +1,4 @@
-// Versiunea 1.5.1: limita abonamentului recunoscută și ocolită prin creditul API, plata cerută cu vorba, uneltele `plata` și `despre_mine`,
+// Versiunea 1.5.1: limita abonamentului recunoscută și ocolită prin creditul plătit, plata cerută cu vorba, uneltele `plata` și `despre_mine`,
 // numele de model doar pomenite, eticheta de sub răspuns și căutarea pe web. SDK-ul Claude e un dublu: nicio cerere nu pleacă în internet și nimic nu costă.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -19,7 +19,7 @@ writeFileSync(join(D, 'motoare', 'claude', 'incarca.mjs'), `export function quer
 const SDK = (globalThis.__sdk = { apeluri: [], judecata: null, joaca: () => [] });
 const bine = (text = 'Gata.', alt = {}) => [{ type: 'result', subtype: 'success', is_error: false, result: text, total_cost_usd: 0.0007, ...alt }];
 const LIMITA_5H = "Claude Code returned an error result: You've hit your 5-hour limit · resets 4am (Europe/Bucharest)";
-/** Abonamentul refuză cu `eroare` (aruncată, ca în SDK), creditul API răspunde. */
+/** Abonamentul refuză cu `eroare` (aruncată, ca în SDK), creditul plătit răspunde. */
 const abonamentPlin = (eroare = new Error(LIMITA_5H)) => (apel) => (apel.portofel === 'abonament' ? [eroare] : bine('Răspuns din credit.'));
 
 const creier = await import('../creier.mjs'), P = await import('../plata.mjs'), A = await import('../alegeri.mjs');
@@ -47,13 +47,13 @@ test('limita e recunoscută în toate formele ei, cu ora la care se eliberează'
   for (const t of ['fetch failed', 'authentication_failed', 'overloaded_error', 'billing_error', '', 'Am atins o limită de timp la filmare']) assert.equal(P.eLimita(t, acum), null, t);
   assert.equal(P.candSeReseteaza('fără oră'), null);
 });
-test('eroarea aruncată de SDK cu „5-hour limit”: trece pe creditul API, ține minte până când și spune o linie curată în română', async () => {
+test('eroarea aruncată de SDK cu „5-hour limit”: trece pe creditul plătit, ține minte până când și spune o linie curată în română', async () => {
   curat(); SDK.joaca = abonamentPlin();
   const r = await cer(MARE);
   assert.deepEqual(SDK.apeluri.map((a) => a.portofel), ['abonament', 'api']); assert.equal(r.eroare, undefined); assert.equal(r.gata.raspuns, 'Răspuns din credit.');
   assert.equal(r.decizii[0].portofel, 'abonament'); assert.equal(r.decizie.portofel, 'api'); assert.match(r.decizie.dece, /abonamentul e plin/); assert.equal(r.decizie.model, 'Opus 5.5');
   const p = P.planPlin(); assert.ok(p?.stiut); assert.equal(new Date(p.pana).getHours(), 4);
-  assert.equal(anunturi.length, 1); assert.match(anunturi[0], /^Abonamentul e plin până (mâine )?la 4:00; răspund din creditul API\.$/);
+  assert.equal(anunturi.length, 1); assert.match(anunturi[0], /^Abonamentul e plin până (mâine )?la 4:00; răspund din creditul plătit\.$/);
   assert.ok(!JSON.stringify(r.ev).includes('hit your'), 'textul în engleză nu ajunge la utilizator');
   // Următoarele cereri merg direct pe credit, fără încercarea ratată și fără alt anunț.
   SDK.apeluri = []; const r2 = await cer(MARE); assert.deepEqual(SDK.apeluri.map((a) => a.portofel), ['api']); assert.equal(r2.decizii.length, 1); assert.match(r2.decizie.dece, /abonamentul e plin/); assert.equal(anunturi.length, 1);
@@ -65,14 +65,14 @@ test('limita venită ca rezultat cu is_error sau ca eveniment de limită e tot l
   for (const [text, fel] of [["You've hit your weekly limit · resets Dec 22 at 9am", 'seven_day'], ["You've hit your usage limit", ''], ["You've hit your Opus limit · resets 4am", 'model']]) {
     curat(); SDK.joaca = (apel) => (apel.portofel === 'abonament' ? [{ type: 'result', subtype: 'success', is_error: true, result: text, total_cost_usd: 0 }] : bine('Din credit.'));
     const r = await cer(MARE); assert.equal(r.gata?.raspuns, 'Din credit.', text); assert.deepEqual(SDK.apeluri.map((a) => a.portofel), ['abonament', 'api']); assert.equal(P.planPlin().fel, fel, text);
-    assert.equal(anunturi.length, 1); assert.match(anunturi[0], /^Abonamentul e plin (acum|până [\wăâîșț]* ?la \d{1,2}:\d{2}); răspund din creditul API\.$/);
+    assert.equal(anunturi.length, 1); assert.match(anunturi[0], /^Abonamentul e plin (acum|până [\wăâîșț]* ?la \d{1,2}:\d{2}); răspund din creditul plătit\.$/);
   }
   curat(); const peste = Math.floor(Date.now() / 1000) + 7200;
   SDK.joaca = (apel) => (apel.portofel === 'abonament' ? [{ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour', utilization: 1, resetsAt: peste } }, { type: 'result', subtype: 'error_during_execution', is_error: true, errors: [], total_cost_usd: 0 }] : bine('Din credit.'));
   const r = await cer(MARE); assert.equal(r.gata.raspuns, 'Din credit.'); assert.equal(P.planPlin().pana, peste * 1000); assert.equal(JSON.parse(readFileSync(PLAN, 'utf8')).limite.five_hour, 100);
   // Fără oră în mesaj: nu inventează una și încearcă din nou abonamentul peste o jumătate de oră.
   curat(); SDK.joaca = abonamentPlin(new Error("Claude Code returned an error result: You've hit your usage limit")); await cer(MARE);
-  assert.equal(P.planPlin().stiut, false); assert.ok(P.planPlin().pana - Date.now() <= 30 * 60_000); assert.deepEqual(anunturi, ['Abonamentul e plin acum; răspund din creditul API.']);
+  assert.equal(P.planPlin().stiut, false); assert.ok(P.planPlin().pana - Date.now() <= 30 * 60_000); assert.deepEqual(anunturi, ['Abonamentul e plin acum; răspund din creditul plătit.']);
 });
 
 /* ---------- 2. Fable cu abonamentul plin, plafonul și setarea de plată ---------- */
@@ -81,7 +81,7 @@ test('pe Automat, cu abonamentul plin, ce era pe Fable rulează pe API cu Opus 5
   let r = await cer(FABLE); assert.equal(r.decizii[0].model, 'Fable 5.2'); assert.equal(r.decizii[0].portofel, 'abonament');
   assert.deepEqual(SDK.apeluri.map((a) => [a.portofel, a.model, a.effort]), [['abonament', 'claude-fable-5-2', 'high'], ['api', 'claude-opus-5-5', 'high']]);
   assert.equal(r.decizie.model, 'Opus 5.5'); assert.equal(r.decizie.effort, 'high'); assert.match(r.decizie.dece, /Opus 5\.5 în loc de Fable 5\.2/); assert.equal(r.gata.raspuns, 'Răspuns din credit.');
-  assert.equal(anunturi.length, 1); assert.match(anunturi[0], /^Abonamentul e plin până (mâine )?la 4:00; răspund din creditul API, cu Opus 5\.5 în loc de Fable 5\.2\.$/);
+  assert.equal(anunturi.length, 1); assert.match(anunturi[0], /^Abonamentul e plin până (mâine )?la 4:00; răspund din creditul plătit, cu Opus 5\.5 în loc de Fable 5\.2\.$/);
   SDK.apeluri = []; r = await cer(FABLE); assert.deepEqual(SDK.apeluri.map((a) => [a.portofel, a.model]), [['api', 'claude-opus-5-5']], 'planul știut plin: direct pe credit, tot cu Opus');
   SDK.apeluri = []; r = await cer('scrie un eseu lung despre lumină cu fable'); assert.deepEqual(SDK.apeluri.map((a) => [a.portofel, a.model]), [['api', 'claude-fable-5-2']]); assert.equal(r.decizie.motiv, 'ai cerut tu modelul');
 });
@@ -89,9 +89,9 @@ test('plafonul și setarea de plată sunt respectate când abonamentul e plin', 
   curat(); SDK.joaca = abonamentPlin();
   let r = await cer(MARE, { plata: 'abonament' }); assert.deepEqual(SDK.apeluri.map((a) => a.portofel), ['abonament']); assert.equal(r.gata, undefined);
   assert.match(r.eroare.mesaj, /^Abonamentul e plin până (mâine )?la 4:00, iar plata e pusă doar pe abonament\./); assert.ok(!/hit your|limit/i.test(r.eroare.mesaj));
-  SDK.apeluri = []; r = await cer(MARE, { stare: { creditApi: 0.4 } }); assert.deepEqual(SDK.apeluri, []); assert.match(r.eroare.mesaj, /Abonamentul e plin până (mâine )?la 4:00, iar creditul API e la plafon/);
+  SDK.apeluri = []; r = await cer(MARE, { stare: { creditApi: 0.4 } }); assert.deepEqual(SDK.apeluri, []); assert.match(r.eroare.mesaj, /Abonamentul e plin până (mâine )?la 4:00, iar creditul plătit e la plafon/);
   r = await cer(MARE, { stare: { api: false, creditApi: 0 } }); assert.match(r.eroare.mesaj, /nu e pusă nicio cheie API/);
-  SDK.apeluri = []; r = await cer(MARE, { plata: 'api' }); assert.deepEqual(SDK.apeluri.map((a) => a.portofel), ['api']); assert.equal(r.decizie.dece, 'ai ales doar creditul API');
+  SDK.apeluri = []; r = await cer(MARE, { plata: 'api' }); assert.deepEqual(SDK.apeluri.map((a) => a.portofel), ['api']); assert.equal(r.decizie.dece, 'ai ales doar creditul plătit');
   const d = { nivel: 5, model: 'Fable 5.2', effort: 'high', portofel: 'abonament', motiv: 'lucrare lungă' }, cont = { api: true, creditApi: 40, abonament: true };
   assert.match(A.laPlanPlin({ ...d, doarAbonament: true }, cont, 'automat', 'Abonamentul e plin până la 4:00', 'Gmail').eroare, /Gmail merge doar cu abonamentul/);
   assert.equal(A.laPlanPlin({ ...d, nivel: 6, effort: 'max' }, cont).d.effort, 'high'); assert.equal(A.laPlanPlin({ ...d, motiv: 'ai cerut tu modelul' }, cont).d.model, 'Fable 5.2'); assert.equal(A.laPlanPlin({ ...d, nivel: 3, model: 'Opus 5.5', effort: 'medium' }, cont).d.effort, 'medium');
@@ -114,7 +114,7 @@ test('judecătorul află că un nume de model nu ridică nivelul, iar hotărâre
   const r = await cer('Fable e mai bun decât Opus la montaj?'); assert.equal(r.decizie.nivel, 1); assert.equal(SDK.apeluri[0].model, 'claude-haiku-5-5'); assert.equal(SDK.apeluri[0].portofel, 'api');
   assert.match(readFileSync(join(AICI, '..', 'creier.mjs'), 'utf8'), /Un nume de model pomenit în cerere[^`]*nu ridică nivelul/);
 });
-test('cu abonamentul plin, cele patru întrebări din istoric primesc răspuns din creditul API, cu Haiku', async () => {
+test('cu abonamentul plin, cele patru întrebări din istoric primesc răspuns din creditul plătit, cu Haiku', async () => {
   curat(); writeFileSync(PLAN, JSON.stringify({ plin: { pana: Date.now() + 3 * 3600_000, stiut: true, fel: 'five_hour' } })); SDK.joaca = abonamentPlin();
   for (const t of INTREBARI) { SDK.apeluri = []; const r = await cer(t); assert.equal(r.eroare, undefined, t); assert.equal(r.gata.raspuns, 'Răspuns din credit.', t); assert.deepEqual(SDK.apeluri.map((a) => [a.portofel, a.model]), [['api', 'claude-haiku-5-5']], t); }
 });
@@ -124,25 +124,25 @@ test('„folosește creditul”, „din cei 100$”, „treci pe credit”, „p
   const c = A.cerePlata;
   assert.deepEqual(c(INTREBARI[2]), { plata: 'api', permanent: false, doar: false }); assert.deepEqual(c(INTREBARI[3]), { plata: 'api', permanent: false, doar: false });
   assert.deepEqual(c('treci pe credit'), { plata: 'api', permanent: false, doar: true }); assert.deepEqual(c('Jarvis, treci pe abonament.'), { plata: 'abonament', permanent: false, doar: true });
-  assert.deepEqual(c('folosește creditul API de acum înainte'), { plata: 'api', permanent: true, doar: true }); assert.deepEqual(c('de acum răspunde mereu pe abonament la ce te întreb despre montaj'), { plata: 'abonament', permanent: true, doar: false });
-  assert.equal(c('răspunde din cei 100 de dolari: ce e un LUT').plata, 'api'); assert.equal(c('fă montajul, pe abonament').plata, 'abonament'); assert.equal(c('plătește din creditul API și scrie-mi un email').plata, 'api');
+  assert.deepEqual(c('folosește creditul plătit de acum înainte'), { plata: 'api', permanent: true, doar: true }); assert.deepEqual(c('de acum răspunde mereu pe abonament la ce te întreb despre montaj'), { plata: 'abonament', permanent: true, doar: false });
+  assert.equal(c('răspunde din cei 100 de dolari: ce e un LUT').plata, 'api'); assert.equal(c('fă montajul, pe abonament').plata, 'abonament'); assert.equal(c('plătește din creditul plătit și scrie-mi un email').plata, 'api');
   for (const t of ['cât mai am din credit?', 'cât am cheltuit pe abonament', 'scrie o ofertă pentru un credit ipotecar', 'cât costă Netflix pe abonament', INTREBARI[0], INTREBARI[1], 'cum e vremea mâine']) assert.equal(c(t), null, t);
 });
 test('„folosește credite ca să…” plătește cererea din credit chiar dacă plata e pe „doar abonament”, fără să schimbe setarea', async () => {
   curat(); puneSetari({ plata: 'abonament' });
-  const r = await cer(INTREBARI[3]); assert.deepEqual(SDK.apeluri.map((a) => [a.portofel, a.model]), [['api', 'claude-haiku-5-5']]); assert.equal(r.decizie.dece, 'ai cerut tu creditul API'); assert.equal(r.intrebari.length, 0); assert.equal(setari().plata, 'abonament');
+  const r = await cer(INTREBARI[3]); assert.deepEqual(SDK.apeluri.map((a) => [a.portofel, a.model]), [['api', 'claude-haiku-5-5']]); assert.equal(r.decizie.dece, 'ai cerut tu creditul plătit'); assert.equal(r.intrebari.length, 0); assert.equal(setari().plata, 'abonament');
   SDK.apeluri = []; puneSetari({ plata: 'api' }); const r2 = await cer('explică-mi pe scurt ce e un LUT, pe abonament'); assert.deepEqual(SDK.apeluri.map((a) => a.portofel), ['abonament']); assert.equal(r2.decizie.dece, 'ai cerut tu abonamentul'); assert.equal(setari().plata, 'api');
   SDK.apeluri = []; puneSetari({ plata: 'automat' }); const r3 = await cer(INTREBARI[3], { stare: { api: false, creditApi: 0 } }); assert.equal(SDK.apeluri[0].portofel, 'abonament', 'fără cheie API nu are pe ce trece'); assert.ok(r3.gata);
 });
 test('„treci pe credit” schimbă plata pentru totdeauna doar după cardul de acord, fără niciun model', async () => {
   curat();
-  let r = await cer('treci pe credit', { acord: false }); assert.deepEqual(r.intrebari, [{ u: 'plata', titlu: 'Schimb plata pe Credit API?', detalii: P.intrebarePlata('api').text }]);
+  let r = await cer('treci pe credit', { acord: false }); assert.deepEqual(r.intrebari, [{ u: 'plata', titlu: 'Schimb plata pe Credit plătit?', detalii: P.intrebarePlata('api').text }]);
   assert.equal(setari().plata, 'automat'); assert.equal(r.gata.raspuns, 'Bine, plata rămâne pe Automat.'); assert.equal(r.decizie.nivel, 0); assert.deepEqual(SDK.apeluri, []);
-  r = await cer('Jarvis, treci pe credit'); assert.equal(setari().plata, 'api'); assert.match(r.gata.raspuns, /^Gata, de acum plata e pe Credit API\. Mai ai cam 50\.00 \$/); assert.ok(r.ev.some((e) => e.tip === 'setari' && e.setari.plata === 'api'), 'ecranele află'); assert.deepEqual(SDK.apeluri, []);
+  r = await cer('Jarvis, treci pe credit'); assert.equal(setari().plata, 'api'); assert.match(r.gata.raspuns, /^Gata, de acum plata e pe Credit plătit\. Mai ai cam 50\.00 \$/); assert.ok(r.ev.some((e) => e.tip === 'setari' && e.setari.plata === 'api'), 'ecranele află'); assert.deepEqual(SDK.apeluri, []);
   r = await cer('treci pe abonament'); assert.equal(setari().plata, 'abonament'); assert.equal(r.gata.raspuns, 'Gata, de acum plata e pe Abonament.');
   r = await cer('treci pe credit', { stare: { api: false, creditApi: 0 } }); assert.match(r.gata.raspuns, /Nu e pusă nicio cheie API/); assert.equal(r.intrebari.length, 0); assert.equal(setari().plata, 'abonament');
   // Cu o cerere lângă: după „da” rămâne așa și cererea rulează pe portofelul nou; după „nu” doar cererea asta.
-  curat(); r = await cer('de acum folosește mereu creditul API și spune-mi ce e un LUT'); assert.equal(r.intrebari.length, 1); assert.equal(setari().plata, 'api'); assert.equal(SDK.apeluri[0].portofel, 'api');
+  curat(); r = await cer('de acum folosește mereu creditul plătit și spune-mi ce e un LUT'); assert.equal(r.intrebari.length, 1); assert.equal(setari().plata, 'api'); assert.equal(SDK.apeluri[0].portofel, 'api');
 });
 const MCP = async (env, mesaje) => {
   const p = spawn(process.execPath, [join(AICI, '..', 'unelte-mcp.mjs')], { env: { ...process.env, JARVIS_DATE: D, ...env }, stdio: ['pipe', 'pipe', 'inherit'] }); let iesire = '';
@@ -160,12 +160,12 @@ test('unealta `plata` ajunge la Claude, la ChatGPT și la modelul local; citeșt
   assert.ok(['plata', 'despre_mine'].every((n) => lista.result.tools.some((u) => u.name === n)));
   const t = citit.result.content[0].text; assert.match(t, /Plata: Automat\./); assert.match(t, /cheltuit luna asta 12\.35 \$ din plafonul de 100 \$; rămân cam 87\.66 \$/); assert.match(t, /Căutări pe web plătite din credit luna asta: 3/);
   assert.match(t, /Claude Console, la Billing/); assert.match(t, /fereastra de 5 ore 43%, săptămâna 12%/);
-  assert.match(pus.result.content[0].text, /timp de 30 de minute plata e pe Credit API/); assert.equal(P.plataTemporara(), 'api');
+  assert.match(pus.result.content[0].text, /timp de 30 de minute plata e pe Credit plătit/); assert.equal(P.plataTemporara(), 'api');
   assert.match(permanent.result.content[0].text, /Nu am schimbat nimic: pentru o schimbare care rămâne e nevoie de acordul lui/); assert.equal(setari().plata, 'automat', 'procesul de unelte nu schimbă singur setarea');
   // Cele 30 de minute: cererea următoare merge pe credit; o setare schimbată între timp le anulează.
-  SDK.apeluri = []; const r = await cer(MARE); assert.equal(SDK.apeluri[0].portofel, 'api'); assert.match(r.decizie.dece, /ai cerut tu creditul API, pentru puțin timp/);
+  SDK.apeluri = []; const r = await cer(MARE); assert.equal(SDK.apeluri[0].portofel, 'api'); assert.match(r.decizie.dece, /ai cerut tu creditul plătit, pentru puțin timp/);
   puneSetari({ plata: 'abonament' }); assert.equal(P.plataTemporara(), null); puneSetari({ plata: 'automat' });
-  writeFileSync(PLAN, JSON.stringify({ plin: { pana: new Date().setHours(23, 59, 0, 0) + 4 * 3600_000 + 60_000, stiut: true } })); assert.match(P.desprePlata(), /Abonamentul e plin până (mâine )?la 4:00\. Până atunci, pe Automat, cererile merg pe creditul API\./);
+  writeFileSync(PLAN, JSON.stringify({ plin: { pana: new Date().setHours(23, 59, 0, 0) + 4 * 3600_000 + 60_000, stiut: true } })); assert.match(P.desprePlata(), /Abonamentul e plin până (mâine )?la 4:00\. Până atunci, pe Automat, cererile merg pe creditul plătit\./);
 });
 test('schimbarea pentru totdeauna cerută de model prin unealtă: Claude primește mereu cardul de acord, iar setarea o scrie aplicația', async () => {
   curat(); const intrebari = [], ev = [], intrare = { actiune: 'pune', plata: 'api', permanent: true }; let raspuns = 'deny';
@@ -174,10 +174,10 @@ test('schimbarea pentru totdeauna cerută de model prin unealtă: Claude primeș
   const paznic = (o) => { const m = o.hooks.PreToolUse.find((h) => h.matcher === 'mcp__jarvis__plata'); assert.ok(m.timeout >= 600, 'are timp să aștepte omul'); return m.hooks[0]; };
   const carlig = paznic(optiuni(async (u, i, x) => { intrebari.push([u, x.intrebare, i.text]); return { behavior: raspuns }; }));
   assert.deepEqual(await carlig({ tool_input: { actiune: 'citeste' } }), {}); assert.deepEqual(await carlig({ tool_input: { actiune: 'pune', plata: 'api' } }), {}); assert.equal(intrebari.length, 0);
-  assert.equal((await carlig({ tool_input: intrare })).hookSpecificOutput.permissionDecision, 'deny'); assert.equal(setari().plata, 'automat'); assert.deepEqual(intrebari[0], ['mcp__jarvis__plata', 'Schimb plata pe Credit API?', P.intrebarePlata('api').text]);
+  assert.equal((await carlig({ tool_input: intrare })).hookSpecificOutput.permissionDecision, 'deny'); assert.equal(setari().plata, 'automat'); assert.deepEqual(intrebari[0], ['mcp__jarvis__plata', 'Schimb plata pe Credit plătit?', P.intrebarePlata('api').text]);
   assert.match((await MCP({}, [apel(1, 'plata', intrare)]))[0].result.content[0].text, /^Nu am schimbat nimic/);
   raspuns = 'allow'; assert.equal((await carlig({ tool_input: intrare })).hookSpecificOutput.permissionDecision, 'allow'); assert.equal(setari().plata, 'api'); assert.equal(ev.at(-1).tip, 'setari');
-  assert.match((await MCP({}, [apel(1, 'plata', intrare)]))[0].result.content[0].text, /^Gata: plata rămâne pe Credit API/);
+  assert.match((await MCP({}, [apel(1, 'plata', intrare)]))[0].result.content[0].text, /^Gata: plata rămâne pe Credit plătit/);
   assert.equal((await paznic(optiuni(undefined))({ tool_input: { ...intrare, plata: 'abonament' } })).hookSpecificOutput.permissionDecision, 'deny', 'fără cum să întrebe, nu schimbă'); assert.equal(setari().plata, 'api');
   // Modelul local: aceeași unealtă întreabă chiar și pe Autonom.
   const u = unelte().find((x) => x.nume === 'plata'); assert.equal(u.acordMereu({ actiune: 'pune', plata: 'abonament', permanent: true }).intrebare, 'Schimb plata pe Abonament?'); assert.equal(u.acordMereu({ actiune: 'pune', plata: 'api' }), null); assert.equal(u.acordMereu({ actiune: 'citeste' }), null);
@@ -190,18 +190,18 @@ test('„despre tine”: versiunea, motorul, modul, cine răspunde acum, ultimul
   creier.leagaTelefonul({ stare: () => ({ viu: true, la: Date.now(), model: 'Pixel de probă', acces: { ecran: true, notificari: true } }), port: () => 4791, cheie: 'c' });
   SDK.joaca = () => bine('Sunt Jarvis.'); await cer('ce versiune ești și cu ce model ai răspuns ultima dată?');
   const o = SDK.apeluri[0].options, prompt = typeof o.systemPrompt === 'string' ? o.systemPrompt : o.systemPrompt.append;
-  assert.match(prompt, /Despre tine, acum\.[^\n]*nu spui că nu ai o unealtă/); assert.match(prompt, /Jarvis 2\.0\.9\. Motor: Claude\. Unde rulează: Automat\. Plata: Automat\./);
-  assert.match(prompt, /Cererea de acum: (Haiku|Sonnet) 5\.5 · credit API\./); assert.match(prompt, /Ultimul răspuns dat: Haiku 5\.5 · credit API · \$0\.0007\./);
-  assert.match(prompt, /Internet: da\. Model local: nu e disponibil\./); assert.match(prompt, /Telefon: aplicația Jarvis e conectată \(Pixel de probă\)/); assert.match(prompt, /Credit API, după contorul aplicației/);
+  assert.match(prompt, /Despre tine, acum\.[^\n]*nu spui că nu ai o unealtă/); assert.match(prompt, /Jarvis 2\.1\.0\. Motor: Claude\. Unde rulează: Automat\. Plata: Automat\./);
+  assert.match(prompt, /Cererea de acum: (Haiku|Sonnet) 5\.5 · credit plătit\./); assert.match(prompt, /Ultimul răspuns dat: Haiku 5\.5 · credit plătit · \$0\.0007\./);
+  assert.match(prompt, /Internet: da\. Model local: nu e disponibil\./); assert.match(prompt, /Telefon: aplicația Jarvis e conectată \(Pixel de probă\)/); assert.match(prompt, /Credit plătit, după contorul aplicației/);
   // Procesul de unelte primește aceeași stare.
-  const stare = JSON.parse(o.mcpServers.jarvis.env.JARVIS_STARE); assert.equal(stare.online, true); assert.equal(stare.telefon, 'Pixel de probă'); assert.match(stare.acum, /credit API/);
+  const stare = JSON.parse(o.mcpServers.jarvis.env.JARVIS_STARE); assert.equal(stare.online, true); assert.equal(stare.telefon, 'Pixel de probă'); assert.match(stare.acum, /credit plătit/);
   const [r] = await MCP({ JARVIS_STARE: o.mcpServers.jarvis.env.JARVIS_STARE }, [apel(1, 'despre_mine', {})]), t = r.result.content[0].text;
-  assert.match(t, /Jarvis 2\.0\.9\. Motor: Claude/); assert.match(t, /Ultimul răspuns dat: Haiku 5\.5 · credit API/); assert.match(t, /Telefon: aplicația Jarvis e conectată/); assert.match(t, /Claude Console, la Billing/);
+  assert.match(t, /Jarvis 2\.1\.0\. Motor: Claude/); assert.match(t, /Ultimul răspuns dat: Haiku 5\.5 · credit plătit/); assert.match(t, /Telefon: aplicația Jarvis e conectată/); assert.match(t, /Claude Console, la Billing/);
   creier.leagaTelefonul(null);
 });
 test('sub fiecare răspuns: modelul, portofelul și costul', async () => {
-  assert.equal(P.eticheta({ model: 'Haiku 5.5', portofel: 'api', cost: 0.0007 }), 'Haiku 5.5 · credit API · $0.0007'); assert.equal(P.eticheta({ model: 'Opus 5.5', portofel: 'abonament', cost: 0 }), 'Opus 5.5 · abonament');
-  assert.equal(P.eticheta({ model: 'Local', modelLocal: 'gemma3:4b', portofel: 'gratuit' }), 'Local (gemma3:4b) · fără cost'); assert.equal(P.eticheta({ model: 'Opus 5.5', portofel: 'api', cost: 1.234 }), 'Opus 5.5 · credit API · $1.23'); assert.equal(P.eticheta({}), '');
+  assert.equal(P.eticheta({ model: 'Haiku 5.5', portofel: 'api', cost: 0.0007 }), 'Haiku 5.5 · credit plătit · $0.0007'); assert.equal(P.eticheta({ model: 'Opus 5.5', portofel: 'abonament', cost: 0 }), 'Opus 5.5 · abonament');
+  assert.equal(P.eticheta({ model: 'Local', modelLocal: 'gemma3:4b', portofel: 'gratuit' }), 'Local (gemma3:4b) · fără cost'); assert.equal(P.eticheta({ model: 'Opus 5.5', portofel: 'api', cost: 1.234 }), 'Opus 5.5 · credit plătit · $1.23'); assert.equal(P.eticheta({}), '');
   // Sesiunea trimite costul ecranelor, pe loc și din istoric.
   writeFileSync(join(D, 'istoric.jsonl'), JSON.stringify({ id: 'a', la: new Date().toISOString(), cerere: 'salut', raspuns: 'Salut!', model: 'Haiku 5.5', portofel: 'api', cost: 0.0007 }) + '\n'); await pauza(20);
   const x = S.istoric().at(-1); assert.equal(x.cost, 0.0007); assert.equal(x.portofel, 'api'); assert.equal(x.model, 'Haiku 5.5');
@@ -230,8 +230,8 @@ test('fără internet, o cerere care are nevoie de căutare rămâne păstrată,
 });
 
 /* ---------- Pachetul ---------- */
-test('versiunea 2.0.9; plata.mjs e în lista de construire și nu aduce nimic personal', () => {
-  assert.equal(JSON.parse(readFileSync(join(AICI, '..', 'package.json'), 'utf8')).version, '2.0.9'); assert.equal(P.VERSIUNE, '2.0.9');
+test('versiunea 2.1.0; plata.mjs e în lista de construire și nu aduce nimic personal', () => {
+  assert.equal(JSON.parse(readFileSync(join(AICI, '..', 'package.json'), 'utf8')).version, '2.1.0'); assert.equal(P.VERSIUNE, '2.1.0');
   assert.match(readFileSync(join(AICI, '..', '..', 'construire', 'construieste.mjs'), 'utf8'), /'plata\.mjs'/);
   assert.ok(!/sk-ant-|@gmail|Users\\\\[a-z]/i.test(readFileSync(join(AICI, '..', 'plata.mjs'), 'utf8')));
 });

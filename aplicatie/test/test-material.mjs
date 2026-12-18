@@ -56,7 +56,7 @@ test('un clip adevărat (ffmpeg): cadre, bucăți, raport în dosarul turei, cli
   assert.ok(r.clipuri.find((c) => c.nume === 'stricat.mp4').eroare); assert.deepEqual(puse, [join(MAT, 'clip_a.mov')], 'doar clipurile cu sunet merg la transcriere'); assert.deepEqual(pasi, ['0/3', '1/3', '2/3']);
   const md = readFileSync(r.fisier, 'utf8'); assert.ok(r.fisier.startsWith(IES)); assert.match(md, /10:00:04:00–10:00:08:00 \(tremurat\)/); assert.match(md, /Bune de folosit: 10:00:00:00–10:00:04:00, 10:00:11:00–10:00:15:00/); assert.match(md, /\| 2 \| 10:00:08:00 \| 10:00:11:00 \|/);
   assert.equal(JSON.parse(readFileSync(r.json, 'utf8')).clipuri.length, 3);
-  assert.match(AM.rezumat(r), /3 clipuri analizate: 4 cadre, 3 bucăți bune.*1 clipuri cu părți tremurate, 1 cu părți neclare, 1 necitite; 1 puse la transcriere/);
+  assert.match(AM.rezumat(r), /3 clipuri analizate: 4 cadre, 3 bucăți bune.*1 clip cu părți tremurate, 1 cu părți neclare, 1 necitite; 1 puse la transcriere/);
   assert.deepEqual(amprenta(), inainte, 'clipurile și dosarul lor au rămas neatinse'); assert.ok(!readdirSync(MAT).some((f) => /raport|\.md$|\.json$/.test(f)));
   // oprit din afară: se oprește curat
   const c = new AbortController(); c.abort(); const r2 = await AM.analizeaza(MAT, { iesire: join(D, 'oprit'), semnal: c.signal }); assert.equal(r2.oprit, true); assert.equal(r2.clipuri.length, 0);
