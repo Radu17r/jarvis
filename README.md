@@ -57,6 +57,13 @@ Asistent personal pentru Windows, cu voce, scris și telefon. Vorbești cu un si
 - **„Gata pe azi”.** Seara spui „gata pe azi” (sau „gata pe azi cu <proiect>; mâine: …”): Jarvis notează ce s-a făcut azi și întreabă un singur lucru, ce rămâne pentru mâine. Nota intră în cronologia proiectului, iar dimineața „Unde am rămas” o pune pe primul loc. Fără model.
 - **„Nu mă interesează” sub anunțuri.** Anunțurile nechemate (nu cele urgente) au un buton de respins; după trei respingeri ale aceluiași fel, Jarvis întreabă o singură dată dacă să renunțe la el. Le pornești înapoi din foaia Promisiuni și ciorne.
 
+## Ce e nou în 2.0.0
+
+- Securitate: controlul PC-ului refuză și după numele programului și adresa din browser (bănci, plăți, parole); rezumatele și titlurile din calendar intră ca text din afară; pe telefon, cheile legăturii stau în Android Keystore (Android 1.5.0).
+- Atelier › Triere foto: claritate, expunere, dubluri și serii, Păstrez/Resping, note .xmp noi lângă poze; pozele doar citite.
+- Noaptea: analiza materialului (cadre cu timecode, bucăți bune/tremurate/neclare, transcriere), raport în dosarul turei, nimic lângă clipuri.
+- „Gata pe azi”, „Nu mă interesează” sub anunțurile nechemate.
+
 ## Ce e nou în 1.9.0: viteză
 
 - Sfârșitul frazei e recunoscut după sens; o frază încheiată pleacă mai devreme și se retrage dacă mai vorbești.
