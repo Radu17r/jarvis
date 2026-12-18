@@ -192,6 +192,8 @@ export function optiuniClaude(d, { autonom = false, env, cereAcord, opreste, por
     additionalDirectories: p.foldere ?? [], mcpServers: { jarvis: { type: 'stdio', alwaysLoad: true, ...serverUnelte(true, lucrare, grupe) } }, allowedTools: citire, settingSources: [],
   };
   if (portofel === 'api') o.maxBudgetUsd = BUGET_CERERE;
+  // Treapta 1 (Haiku 5.5, efort mic): fără gândire, primul cuvânt vine mai repede. Haiku 5.5 o acceptă oprită doar până la efortul „high”; Opus 5.5 și Sonnet 5.5 o refuză, deci doar aici.
+  if (d.model === 'Haiku 5.5' && d.effort === 'low') o.thinking = { type: 'disabled' };
   if (a?.prompt) Object.assign(o, { agent: 'jarvis-' + a.id, agents: { ['jarvis-' + a.id]: { description: a.descriere, prompt: despre() + '\n\n' + promptAgent(a), tools: [...a.unelte, 'mcp__jarvis__tine_minte', 'mcp__jarvis__plata', 'mcp__jarvis__despre_mine'] } } });
   else if (a) { Object.assign(o, { agent: 'jarvis-' + a.id, settingSources: ['user'] }); if (a.conectori) Object.assign(o.mcpServers, JSON.parse(readFileSync(a.conectori, 'utf8'))); }
   else if (d.nivel <= 1) Object.assign(o, { systemPrompt: sistem(despre() + CAUTARE + ' Răspunzi în 1-3 propoziții.'), tools: ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch'] });

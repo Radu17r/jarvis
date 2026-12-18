@@ -189,5 +189,14 @@ test('calea rapidă: unealta prognoza rulează pe calculator, rezultatul se înt
   void vazute;
 });
 
+/* ---------- 4. Gândirea oprită pe treapta 1 ---------- */
+test('treapta 1 pe calea obișnuită: Haiku cu efort mic pornește fără gândire; celelalte modele și eforturi rămân cum erau', async () => {
+  const o = (d) => creier.optiuniClaude({ nivel: 1, agent: null, ...d }, { env: {}, opreste: new AbortController() });
+  assert.deepEqual(o({ model: 'Haiku 5.5', effort: 'low' }).thinking, { type: 'disabled' });
+  assert.equal(o({ model: 'Haiku 5.5', effort: 'medium' }).thinking, undefined, 'amintirile (efort mediu) gândesc');
+  for (const d of [{ model: 'Sonnet 5.5', effort: 'medium', nivel: 2 }, { model: 'Opus 5.5', effort: 'medium', nivel: 3 }, { model: 'Fable 5.2', effort: 'high', nivel: 5 }]) assert.equal(o(d).thinking, undefined, d.model);
+  SDK.apeluri = []; SDK.joaca = () => bine('Leonardo.'); await cer('Cine a pictat Gioconda?'); assert.deepEqual(SDK.apeluri[0].options.thinking, { type: 'disabled' });
+});
+
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }
 rmSync(D, { recursive: true, force: true, maxRetries: 3 }); console.log(`\n${teste.length - rele} din ${teste.length} teste trecute.`); process.exit(rele ? 1 : 0);
