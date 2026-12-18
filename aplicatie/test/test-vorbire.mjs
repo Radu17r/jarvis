@@ -64,14 +64,16 @@ test('cuvintele date recunoașterii: formele corecte și numele scrise des, puț
   v.sterge({ cuvant: 'Brașov' }); assert.ok(!v.pentruPagina().cuvinte.some((c) => c.cuvant === 'Brașov'));
 });
 test('așteptarea după tăcere: cea obișnuită până are destule pauze, apoi pe măsura lor, între limite', async () => {
-  const a = noua(); assert.deepEqual(a.v.tacere(), { scurt: 1400, lung: 2200, local: 1300, invatat: false });
+  const a = noua(); assert.deepEqual(a.v.tacere(), { scurt: 1400, lung: 2200, local: 1300, scurtSens: 700, invatat: false });
   a.spus('unu doi trei', { ms: 3000, pauze: [400, 500, 600, 50, 9000, 'x'] }); assert.equal(a.v.pentruPagina().pauze, 3); assert.equal(a.v.tacere().invatat, false);
   // Cineva care vorbește legat: așteptarea scade, dar nu sub o secundă.
-  const repede = noua(); for (let i = 0; i < 5; i++) repede.spus('text de probă aici', { ms: 2000, pauze: [300, 350, 400, 380] }); assert.deepEqual(repede.v.tacere(), { scurt: 1000, lung: 1800, local: 900, invatat: true });
+  const repede = noua(); for (let i = 0; i < 5; i++) repede.spus('text de probă aici', { ms: 2000, pauze: [300, 350, 400, 380] }); assert.deepEqual(repede.v.tacere(), { scurt: 1000, lung: 1800, local: 900, scurtSens: 700, invatat: true });
   // Cineva care se gândește între cuvinte: așteptarea crește.
   const rar = noua(); for (let i = 0; i < 5; i++) rar.spus('text de probă aici', { ms: 6000, pauze: [900, 1200, 1500, 1100] }); const t = rar.v.tacere(); assert.equal(t.scurt, 2150); assert.equal(t.lung, 2950); assert.equal(t.local, 2050);
   // „M-a tăiat” (a trebuit să întrerupă sau să reia) o lungește; limitele rămân.
   for (let i = 0; i < 4; i++) rar.spus('text de probă aici', { ms: 6000, pauze: [1500], taiat: true }); assert.ok(rar.v.tacere().scurt > 2150); assert.ok(rar.v.tacere().scurt <= 2800 && rar.v.tacere().lung <= 3600);
+  // După fraza încheiată (1.9): 700 ms, plus 150 ms pentru fiecare tăiere, cel mult 1.400.
+  assert.equal(rar.v.tacere().scurtSens, 1300);
   assert.equal(rar.v.pentruPagina().cuvintePeMinut, Math.round(36 / (54_000 / 60_000)));
   // Aceeași propoziție spusă din nou imediat, cu un cuvânt schimbat: o reluare.
   const b = noua(); b.spus('deschide proiectul figmar de ieri'); b.trece(4000); b.spus('deschide proiectul figma de ieri'); assert.equal(b.v.pentruPagina().reluari, 1);

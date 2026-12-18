@@ -36,7 +36,7 @@ import { COMENZI_IDEI, dePeTelefonIdei, pornesteIdei } from './idei-server.mjs';
 import { voce } from './voce.mjs';
 import { vorbire } from './vorbire.mjs';
 import { detaliiAgent, grafAgenti } from './graf.mjs';
-import { acord, actiuneRaport, anunta, istoric, leagaFluxul, lucrareProprie, mesajVechi, opresteLucrare, opresteTot, pasPC, pasTelefon, puneAgent, puneAutonom, schimbaSetari, semnaleaza, sesiune, stareTelefon, telefon, trimite, urmareste, intreabaSiFa } from './sesiune.mjs';
+import { acord, actiuneRaport, anunta, confirma, retrage, istoric, leagaFluxul, lucrareProprie, mesajVechi, opresteLucrare, opresteTot, pasPC, pasTelefon, puneAgent, puneAutonom, schimbaSetari, semnaleaza, sesiune, stareTelefon, telefon, trimite, urmareste, intreabaSiFa } from './sesiune.mjs';
 
 const AICI = dirname(fileURLToPath(import.meta.url)), PACHET = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')), VERSIUNE = PACHET.version;
 const TIPURI = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
@@ -227,6 +227,9 @@ const COMENZI = {
   // Pagina anunță că urmează o cerere (cuvântul de trezire, prima literă, pagina în față): procesul Claude Code pornește dinainte. Răspunde pe loc.
   '/api/incalzeste': async (b, res) => { incalzeste({ autonom: b.autonom === true }); json(res, 200, {}); },
   '/api/trimite': async (b, res) => json(res, 200, trimite(b, 'calculator')),
+  // Cererea trimisă dinainte, la o tăcere scurtă: devine cea adevărată sau dispare (sesiune.mjs).
+  '/api/confirma': async (b, res) => json(res, 200, { ok: confirma(b.id) }),
+  '/api/retrage': async (b, res) => json(res, 200, { ok: retrage(b.id) }),
   '/api/urmareste': async (b, res) => { const plecat = new AbortController(); res.on('close', () => plecat.abort()); await urmareste(b, flux(res), { semnal: plecat.signal }); res.end(); },
   '/api/istoric': async (b, res) => json(res, 200, { lista: istoric(Number(b.inainte) || undefined) }),
   '/api/autonom': async (b, res) => { puneAutonom(b.v); json(res, 200, {}); },

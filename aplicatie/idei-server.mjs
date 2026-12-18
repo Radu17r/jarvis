@@ -120,6 +120,8 @@ export async function acordCostCC(model, portofel, { emite, cereAcord, opreste, 
 
 /* ---------- Răspunsurile pe loc, fără model ---------- */
 /** „Umor la 30%”, „mod mut”, „unde am rămas?”, „analiză”. Întoarce textul răspunsului sau null dacă cererea nu e de aici. */
+/** Textul e una din comenzile de mai jos (unele schimbă setări): o cerere speculativă așteaptă întâi confirmarea. Nu face nimic. */
+export const eComandaIdei = (text) => { try { return !!(comandaCaracter(text, car()) || prindeUndeAmRamas(text) || prindeAnaliza(text)); } catch { return true; } };
 export async function raspunsIdei(text) {
   const c = comandaCaracter(text, car());
   if (c) { if (c.schimbare) { const s = puneSetari(c.schimbare); try { D.semnaleaza({ tip: 'setari', setari: s }); } catch {} } return c.raspuns; }

@@ -34,6 +34,28 @@ export function cheamaJarvis(text) {
   return null;
 }
 
+/* ---------- Sfârșitul vorbirii după sens, nu doar după ceas ---------- */
+// O frază cu cel puțin trei cuvinte care nu se termină într-un cuvânt de legătură („și”, „pentru”, „când”) sau într-un „ăă” e, foarte probabil, încheiată:
+// pleacă după o tăcere scurtă (`scurtSens`, ~0,7 s). Altfel se așteaptă ca până acum (`scurt`, sau `lung` cât recunoașterea mai are text provizoriu).
+const LEGATURI = new Set(['si', 'sau', 'dar', 'ca', 'de', 'la', 'pe', 'cu', 'in', 'din', 'pentru', 'care', 'apoi', 'daca', 'cand', 'sa', 'iar', 'ori', 'ci', 'spre', 'despre', 'fara', 'prin', 'dupa', 'pana', 'catre', 'ce', 'cum', 'unde', 'cat', 'al', 'ai', 'ale', 'a', 'lui', 'un', 'o', 'niste', 'mai', 'foarte', 'cel', 'cea', 'cei', 'cele', 'adica', 'deci', 'gen', 'and', 'or', 'but', 'the', 'to', 'of', 'with', 'for', 'if', 'when', 'that', 'a', 'an']);
+const EZITARE = /^(a{2,}|e{2,}|m{2,}|hm+|hmm+|aham?|ă+)$/;
+/** Fraza pare încheiată: cel puțin trei cuvinte, ultimul nu e de legătură și nu e o ezitare. */
+export function frazaIncheiata(text) {
+  const c = curata(String(text ?? '')).replace(/[^a-z0-9\s'-]/g, ' ').split(/\s+/).filter(Boolean);
+  if (c.length < 3) return false;
+  const u = c.at(-1); return !LEGATURI.has(u) && !EZITARE.test(u);
+}
+/**
+ * Cât se așteaptă după ultimul cuvânt auzit. `provizoriu`: recunoașterea mai are text nefinal. `tacere`: ce a învățat calculatorul (vorbire.mjs).
+ * La o frază încheiată întoarce și `speculativ`: după câte ms poate pleca cererea dinainte, anulată dacă mai vine vorbire până la `ms`.
+ */
+export function asteptareTacere({ text, provizoriu = false, tacere = {} }) {
+  const t = { scurt: 1400, lung: 2200, scurtSens: 700, ...tacere };
+  if (provizoriu) return { ms: t.lung, sens: false, speculativ: null };
+  if (!frazaIncheiata(text)) return { ms: t.scurt, sens: false, speculativ: null };
+  return { ms: t.scurtSens, sens: true, speculativ: Math.max(300, t.scurtSens - 350) };
+}
+
 // Început de cuvânt, ca „site" să nu prindă „vizite", dar „secvent" să prindă „secvența".
 const are = (t, cheie) => new RegExp('(^|[^a-z0-9])' + cheie.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(t);
 const areUna = (t, lista) => lista.find((c) => are(t, c));

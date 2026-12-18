@@ -62,23 +62,41 @@ export async function urmareste({ epoca: e, de }, emite, { semnal, durata = Infi
 
 /* ---------- Lucrările ---------- */
 /** Pornește o cerere și întoarce imediat id-ul ei. Aceeași cerere trimisă de două ori (rețea proastă) pornește o singură dată. */
-export function trimite({ id, text, autonom, conversatie, voce, fisiere }, deLa) {
+export function trimite({ id, text, autonom, conversatie, voce, fisiere, speculativ }, deLa) {
   if (fisiere != null) { if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id)) id = randomUUID(); text = leagaFisiere(id, text, fisiere); } // fișierele trase în chat: calea și datele lor intră în cerere
   if (typeof text !== 'string' || !text.trim() || text.length > 100_000) throw new Error('Nu am primit niciun text.');
   if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id)) id = randomUUID();
   if (lucrari.has(id) || terminate.has(id)) return { tip: 'primit', id };
   if (pc.inPauza() && CONTINUA.test(text)) return reiaPC(id, text.trim(), deLa);
   // Ce a fost rostit trece întâi prin ce s-a învățat despre vorbirea omului (vorbire.mjs); ce a fost scris doar îl învață pe Jarvis.
-  const v = vorbire.laCerere({ text: text.trim(), voce: citesteVoce(voce) });
-  const l = { id, text: v.text, ...(v.original ? { original: v.original } : {}), deLa, la: new Date().toISOString(), decizie: null, agent: null, unealta: null, curent: '', tampon: '', ceas: null, intrebari: [], opreste: new AbortController() };
+  // Cererea speculativă (pagina a trimis-o la o tăcere scurtă, înainte să fie sigur că omul a terminat) nu învață pauzele: dacă e retrasă, cea întreagă le învață.
+  speculativ = speculativ === true && !conversatie && fisiere == null;
+  const v = vorbire.laCerere({ text: text.trim(), voce: speculativ ? null : citesteVoce(voce) });
+  const l = { id, text: v.text, ...(v.original ? { original: v.original } : {}), deLa, la: new Date().toISOString(), decizie: null, agent: null, unealta: null, curent: '', tampon: '', ceas: null, intrebari: [], opreste: new AbortController(), vorbit: voce != null && voce !== false };
   lucrari.set(id, l); publica(id, { tip: 'cerere', text: l.text, ...(l.original ? { original: l.original } : {}), deLa, la: l.la });
   // De pe telefon nu se pornește Autonom (M8): o cerere de acolo poate fi doar mai prudentă decât setarea de pe calculator.
   autonom = typeof autonom === 'boolean' && !(deLa === 'telefon' && autonom) ? autonom : config().autonom === true;
   // „Fă tu în Claude Code”, o rețetă pornită cu fraza ei: lucrarea o face flux-server.mjs, tot aici, în conversație.
   let lucru = null; if (!conversatie) { try { lucru = legat.prinde?.(l.text, { deLa }) ?? null; } catch (e) { console.error(e); } }
+  if (speculativ && !lucru) asteaptaConfirmarea(l);
   executa(l, lucru ? cuLucru(l, lucru, autonom) : { autonom, conversatie });
   return { tip: 'primit', id };
 }
+
+/* ---------- Cererea speculativă ---------- */
+// Pleacă la o tăcere scurtă după o frază încheiată. Calea rapidă (fără unelte care schimbă ceva) poate lucra deja; orice altceva așteaptă confirmarea (creier.mjs).
+// Răspunsul nu se încheie și nu intră în istoric până nu e confirmată. Dacă omul mai vorbește, pagina o retrage: dispare de pe ecrane, fără urmă în istoric.
+// Neconfirmată în 15 secunde (pagina s-a închis), se retrage singură.
+const SPECULATIV_MAX = 15_000;
+function asteaptaConfirmarea(l) {
+  let da; const p = new Promise((ok, nu) => { da = ok; l.opreste.signal.addEventListener('abort', () => nu(new Error('oprit')), { once: true }); }); p.catch(() => {});
+  const ceas = setTimeout(() => retrage(l.id), SPECULATIV_MAX); ceas.unref?.();
+  l.speculativ = { confirmat: false, p, da: () => { clearTimeout(ceas); l.speculativ.confirmat = true; da(); } };
+}
+/** Cererea speculativă devine cea adevărată. */
+export const confirma = (id) => { const l = lucrari.get(String(id ?? '')); if (!l?.speculativ) return terminate.has(String(id ?? '')) ? false : false; l.speculativ.da(); return true; };
+/** Omul a continuat să vorbească: cererea speculativă se oprește și dispare. */
+export const retrage = (id) => { const l = lucrari.get(String(id ?? '')); if (!l?.speculativ || l.speculativ.confirmat) return false; l.opreste.abort('retras'); return true; };
 
 /* ---------- Lucrări făcute de alte module (flux-server.mjs: Claude Code, rețete) ---------- */
 let legat = {};
@@ -143,7 +161,10 @@ async function executa(l, { autonom, conversatie, lucru }) {
   // Textul vine literă cu literă; îl adunăm puțin, ca telefonul să nu primească sute de mesaje.
   const goleste = () => { clearTimeout(l.ceas); l.ceas = null; if (!l.tampon) return; const bucata = l.tampon; l.tampon = ''; l.curent += bucata; publica(id, { tip: 'text', bucata }); };
   const incheie = (raspuns, eroare, cost = 0) => {
-    if (gata) return; gata = true; goleste();
+    if (gata) return;
+    // Speculativă: încheierea așteaptă confirmarea; retrasă, nu se mai încheie deloc.
+    if (l.speculativ && !l.speculativ.confirmat) { gata = true; l.speculativ.p.then(() => { gata = false; incheie(raspuns, eroare, cost); }, retrasa); return; }
+    gata = true; goleste();
     for (const q of [...l.intrebari]) acorduri.get(q.id)?.(false);
     const { tip, pasi, sigur, aplicatie, actiune, intrebare, doarAbonament, treapta, ...d } = l.decizie ?? {};
     let meta = null; try { meta = metaPentru(id); } catch (e) { console.error(e); }
@@ -173,8 +194,12 @@ async function executa(l, { autonom, conversatie, lucru }) {
     goleste(); l.intrebari.push(q); publica(id, { tip: 'acord', acord: q });
   });
   l.cereAcord = cereAcord;
-  try { await (lucru ? lucru({ emite, cereAcord }) : ruleaza(l.text, { autonom, conversatie, emite, cereAcord, opreste: l.opreste, lucrare: id, deLa: l.deLa })); if (!gata) incheie('Nu am primit niciun răspuns.', true); }
-  catch (e) { const oprit = l.opreste.signal.reason === 'utilizator'; if (!oprit) console.error(e); incheie(oprit ? 'M-am oprit.' : 'A apărut o eroare: ' + String(e.message).slice(0, 300), true); }
+  const confirmare = l.speculativ ? () => l.speculativ.p : null;
+  let plecat = false; const retrasa = () => { if (plecat) return; plecat = true; clearTimeout(l.ceas); for (const q of [...l.intrebari]) acorduri.get(q.id)?.(false); lucrari.delete(id); terminate.add(id); publica(id, { tip: 'retras' }); };
+  try { await (lucru ? lucru({ emite, cereAcord }) : ruleaza(l.text, { autonom, conversatie, emite, cereAcord, opreste: l.opreste, lucrare: id, deLa: l.deLa, confirmare, vorbit: l.vorbit === true })); if (!gata) incheie('Nu am primit niciun răspuns.', true); }
+  catch (e) {
+    if (l.opreste.signal.reason === 'retras') { gata = true; return retrasa(); }
+    const oprit = l.opreste.signal.reason === 'utilizator'; if (!oprit) console.error(e); incheie(oprit ? 'M-am oprit.' : 'A apărut o eroare: ' + String(e.message).slice(0, 300), true); }
 }
 
 /* ---------- Telefonul cu aplicația Jarvis pentru Android ---------- */

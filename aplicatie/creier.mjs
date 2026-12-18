@@ -26,7 +26,7 @@ import { desprePC, mediuPC, pcPornit, unealtaLocalaPC } from './pc-legatura.mjs'
 import { citesteMemoria, grupePentru, tineMinte, unelte } from './unelte.mjs';
 import { indiciuCasca } from './teren-setari.mjs';
 import { TREPTE, curata, ruteaza } from './web/router.mjs';
-import { acordCost, promptIdei, raspunsIdei } from './idei-server.mjs'; // reglajele TARS, carantina, „unde am rămas”, „analiză”, costul spus înainte
+import { acordCost, eComandaIdei, promptIdei, raspunsIdei } from './idei-server.mjs'; // reglajele TARS, carantina, „unde am rămas”, „analiză”, costul spus înainte
 import { POTRIVIRE_AFARA, carligCarantina, rezumatIntrare } from './carantina.mjs';
 import { afara } from './urme.mjs';
 
@@ -457,7 +457,9 @@ const FARA_NET = { 'fara-internet': 'Nu am internet acum, deci nu pot face asta.
 /** Rulează o cerere și trimite evenimente prin `emite`. `testMediu` și `fortat` sunt folosite doar de teste. `doarPrivit`: o întrebare despre ecran la care doar se uită (interfata-server.mjs). */
 /** O cerere: cu masca datelor sensibile pentru tot ce pleacă spre model (mascare.mjs), apoi lucrul propriu-zis. */
 export const ruleaza = (text, o) => Masca.cuMasca(o, (o2) => ruleazaCuMasca(text, o2));
-async function ruleazaCuMasca(text, { autonom, emite, cereAcord, opreste, testMediu, conversatie, lucrare, deLa = 'calculator', fortat, doarPrivit = false }) {
+async function ruleazaCuMasca(text, { autonom, emite, cereAcord, opreste, testMediu, conversatie, lucrare, deLa = 'calculator', fortat, doarPrivit = false, confirmare = null, vorbit = false }) {
+  // Cererea speculativă (sesiune.mjs): răspunsurile fără model care doar citesc și calea rapidă pot lucra deja; tot ce schimbă ceva, costă mai mult sau pornește o lucrare așteaptă confirmarea.
+  const confirmat = async () => { if (!confirmare) return; const c = confirmare; confirmare = null; await c(); if (opreste.signal.aborted) throw new Error('oprit'); };
   const c = config(), S = { ...setari(), ...(fortat?.setari ?? {}) }, cerut = curata(text).match(/\b(?:cu|pe|intreaba(?:-l)?(?: pe)?) (chatgpt|claude)\b/)?.[1];
   const motor = cerut && cerut !== c.motor && await conectat(cerut) ? cerut : c.motor;
   const s = testMediu ? stareDeTest(fortat) : await stare(), pentruRouter = { ...s, agenti: agentiActivi(), creditApi: s.api && s.areCredit ? s.creditApi : s.api ? undefined : 0, ...(doarPrivit ? { doarPrivit: true } : {}) }; // doarPrivit: „Ce e pe ecran”, treapta medie
@@ -465,9 +467,10 @@ async function ruleazaCuMasca(text, { autonom, emite, cereAcord, opreste, testMe
   const decizie = () => { vazut = { ...vazut, acum: eticheta(d) }; emite({ tip: 'decizie', ...d }); };
   const incheie = (raspuns, cost = 0) => emite({ tip: 'gata', raspuns, cost });
   const greseala = (mesaj) => { decizie(); emite({ tip: 'eroare', mesaj }); };
-  if (d.nivel === 0) { decizie(); return incheie(await local(d)); }
+  if (d.nivel === 0) { if (d.aplicatie) await confirmat(); decizie(); return incheie(await local(d)); }
   // Întrebările despre clienți la care răspunsul e chiar în evidența de pe calculator („ce facturi am neîncasate?”, „câte runde mai are X?”): pe loc, fără model.
   // „Umor la 30%”, „mod mut”, „unde am rămas?”, „analiză”: tot pe loc, fără model (idei-server.mjs).
+  if (!conversatie && eComandaIdei(text)) await confirmat();
   const dinIdei = conversatie ? null : await raspunsIdei(text); if (dinIdei) { d = { ...d, ...TREPTE[0], nivel: 0, model: 'Fără model', motiv: 'se răspunde local, fără model', agent: null, pasi: [], portofel: 'gratuit', dece: '' }; decizie(); return incheie(dinIdei); }
   const dinEvidenta = conversatie ? null : raspunsDirect(text); if (dinEvidenta) { d = { ...d, ...TREPTE[0], nivel: 0, model: 'Fără model', motiv: 'se răspunde local, fără model', agent: null, pasi: [], portofel: 'gratuit', dece: '' }; decizie(); return incheie(dinEvidenta); }
   // O comandă pentru telefon, dar aplicația de pe telefon nu e conectată: o spune pe loc, fără niciun model.
@@ -481,6 +484,7 @@ async function ruleazaCuMasca(text, { autonom, emite, cereAcord, opreste, testMe
   // „Folosește creditul”, „din cei 100$”, „treci pe abonament”: ascultă. Pentru cererea asta, pe loc; ca să rămână așa, întâi cardul de acord.
   const cp = motor === 'claude' && !conversatie ? cerePlata(text) : null, temporar = cp ? null : plataTemporara();
   if (temporar && !fortat?.setari?.plata) S.plata = temporar;
+  if (cp) await confirmat();
   if (cp) {
     const lipsa = cp.plata === 'api' ? (!s.api && 'Nu e pusă nicio cheie API. O pui din Setări, la pașii de configurare.') : (!s.abonament && 'Abonamentul Claude nu e conectat pe acest calculator.');
     if (cp.doar || cp.permanent) {
@@ -492,6 +496,7 @@ async function ruleazaCuMasca(text, { autonom, emite, cereAcord, opreste, testMe
     if (!lipsa) S.plata = cp.plata;
   }
   const ales = fortat?.ales ?? alegeMotor({ mod: S.mod, online: areNet, local: loc.disponibil, nivel: d.nivel, sigur: d.sigur, agent: a0, pentruMici: S.local.pentruMici });
+  if (ales.motor !== 'internet' || motor === 'chatgpt') await confirmat();
   const pastreaza = (cod) => { punInCoada(text, deLa); d = { ...d, ...TREPTE[0], nivel: 0, model: 'Fără model', motiv: 'are nevoie de internet', agent: null, pasi: [], portofel: 'gratuit', dece: 'cererea e păstrată' }; decizie(); return incheie(FARA_NET[cod]); };
   const peLocal = (motiv) => laRand('local', async () => {
     d = { ...d, model: 'Local', effort: null, treapta: 0, motor: 'local', modelLocal: loc.model, agent: null, pasi: [], portofel: 'gratuit', dece: motiv, motiv: d.sigur ? d.motiv : 'cerere obișnuită', doarAbonament: false }; decizie(); emite({ tip: 'pas', agent: null });
@@ -550,6 +555,7 @@ async function ruleazaCuMasca(text, { autonom, emite, cereAcord, opreste, testMe
   if (plin) { const x = laPlanPlin(d, s, S.plata, textPlin(plin), agent(d.agent)?.nume); if (x.eroare) return greseala(x.eroare); d = x.d; }
   d = treaptaDinCredit(d); // nivel 3 din credit: Sonnet, dacă nu a cerut el alt model
   const a = agent(d.agent); if (a?.val === 2) return greseala(`Agentul ${a.nume} nu e conectat încă.`);
+  await confirmat();
   decizie();
   // De la nivelul 3: estimarea pe ecran înainte să pornească; peste pragul din Setări, pe credit API, întreabă.
   if ((!testMediu || fortat?.estimare) && !(await acordCost(d, { emite, cereAcord, opreste }))) { if (opreste.signal.aborted) throw new Error('oprit'); return incheie('Bine, nu am pornit-o. Poți să o ceri mai simplu sau să schimbi pragul din Setări › Notificări.'); }
