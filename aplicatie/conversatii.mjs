@@ -7,6 +7,7 @@ import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { Worker, isMainThread, parentPort, threadId, workerData } from 'node:worker_threads';
 
+import { parseJson } from './json-sigur.mjs';
 const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis');
 const DATE = join(PRIVAT, 'conversatii'), TEXTE = join(DATE, 'c'), INDEX = join(DATE, 'index.json'), LACAT = join(DATE, 'lacat');
 const SURSA = () => process.env.JARVIS_CLAUDE_PROIECTE || join(homedir(), '.claude', 'projects'); // variabila e pentru teste
@@ -87,7 +88,7 @@ function scrieIntreg(cale, text) {
   for (let i = 0; ; i++) { try { return renameSync(nou, cale); } catch (e) { if (i >= 40 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) { rmSync(nou, { force: true }); throw e; } dormi(15); } }
 }
 function citesteJson(cale) {
-  for (let i = 0; i < 3; i++) { try { const o = JSON.parse(readFileSync(cale, 'utf8')); return o?.v === V ? o : null; } catch (e) { if (e.code === 'ENOENT' || e instanceof SyntaxError) return null; } }
+  for (let i = 0; i < 3; i++) { try { const o = parseJson(readFileSync(cale, 'utf8')); return o?.v === V ? o : null; } catch (e) { if (e.code === 'ENOENT' || e instanceof SyntaxError) return null; } }
   return null;
 }
 const citesteIndex = () => { const ix = citesteJson(INDEX); return ix?.fisiere && ix.conv ? ix : indexGol(); };
@@ -250,7 +251,7 @@ function lucreazaImport(cale) {
       try {
         const cap = Buffer.alloc(64), inceput = cap.subarray(0, readSync(fd, cap, 0, 64, 0)).toString('latin1').replace(/^[^[{]*/, '')[0];
         if (inceput === '[') obiecteDinTablou(fd, pune);
-        else { const o = JSON.parse(readFileSync(f, 'utf8').replace(/^\uFEFF/, '')), l = [o.conversations, o.data, o.chats].find(Array.isArray) ?? [o]; l.forEach(pune); } // formă neașteptată: un obiect în jurul listei, sau o singură conversație
+        else { const o = parseJson(readFileSync(f, 'utf8').replace(/^\uFEFF/, '')), l = [o.conversations, o.data, o.chats].find(Array.isArray) ?? [o]; l.forEach(pune); } // formă neașteptată: un obiect în jurul listei, sau o singură conversație
       } finally { closeSync(fd); }
     }
     scrieIntreg(INDEX, JSON.stringify(ix));

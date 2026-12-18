@@ -87,7 +87,7 @@ test('panoul de costuri primește bugetele, pe calculator și pe telefon; schimb
   await dePeTelefon({ tip: 'costuri' }, emite); assert.ok(ev[0].bugete.proiecte.length >= 2);
   await dePeTelefon({ tip: 'bugete', ce: 'extern-pune', date: { proiect: 'Reel', suma: '1', pentru: 'credite de generare' } }, emite); assert.equal(ev[1].tip, 'bugete'); assert.equal(ev[1].costuri.bugete.proiecte.find((p) => p.nume === 'Reel').extern, 1);
   await dePeTelefon({ tip: 'bugete', ce: 'extern-pune', date: { proiect: 'Reel' } }, emite); assert.equal(ev[2].tip, 'eroare');
-  assert.match(sursa('copie.mjs'), /'bugete\.json'/); assert.doesNotMatch(sursa('bugete.mjs'), /fetch\(|node:https?|node:net|node:child_process/);
+  assert.ok(await (async () => { const d = mkdtempSync(join(tmpdir(), 'jarvis-cp-')); writeFileSync(join(d, 'bugete.json'), '{}'); const n = (await import('../copie.mjs')).aduna({ dosar: d }).map((x) => x.nume); rmSync(d, { recursive: true, force: true }); return n.includes('bugete.json'); })(), 'bugete.json intră în copia de siguranță'); assert.doesNotMatch(sursa('bugete.mjs'), /fetch\(|node:https?|node:net|node:child_process/);
 });
 
 test('uneltele lui Jarvis: „cât am cheltuit pe X” și „notează 12 dolari pe credite de generare la X”; nu plătesc nimic', () => {

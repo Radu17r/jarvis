@@ -9,6 +9,7 @@ import { PRIVAT } from './config.mjs';
 import * as B from './bugete.mjs';
 import { lucrari } from './lucrari.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const FISIER = join(PRIVAT, 'generari.json'), MEDIA = /\.(mp4|mov|webm|png|jpe?g|webp|gif|wav|mp3)$/i;
 export const LIMITA = 2000;
 const scurt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -28,11 +29,11 @@ export function costDinNume(nume) {
 export function promptVecin(cale) {
   const baza = cale.slice(0, cale.length - extname(cale).length);
   try { if (existsSync(baza + '.txt')) return scurt(readFileSync(baza + '.txt', 'utf8'), 2000); } catch {}
-  try { if (existsSync(baza + '.json')) { const j = JSON.parse(readFileSync(baza + '.json', 'utf8')); return scurt(j.prompt ?? j.text ?? '', 2000); } } catch {}
+  try { if (existsSync(baza + '.json')) { const j = parseJson(readFileSync(baza + '.json', 'utf8')); return scurt(j.prompt ?? j.text ?? '', 2000); } } catch {}
   return '';
 }
 
-export function citeste() { try { const d = JSON.parse(readFileSync(FISIER, 'utf8')); return Array.isArray(d?.lista) ? d : { lista: [] }; } catch { return { lista: [] }; } }
+export function citeste() { try { const d = parseJson(readFileSync(FISIER, 'utf8')); return Array.isArray(d?.lista) ? d : { lista: [] }; } catch { return { lista: [] }; } }
 function scrie(d) { mkdirSync(PRIVAT, { recursive: true }); d.lista = d.lista.slice(-LIMITA); writeFileSync(FISIER + '.nou', JSON.stringify(d, null, 1)); renameSync(FISIER + '.nou', FISIER); return d; }
 const idDin = (cale) => createHash('sha1').update(cale.toLowerCase()).digest('hex').slice(0, 10);
 

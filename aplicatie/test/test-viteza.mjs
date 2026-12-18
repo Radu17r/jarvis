@@ -286,7 +286,7 @@ test('pauza de după vorbit: pe telefon pagina oprește recunoașterea după sen
   assert.match(app, /if \(!PC && curs && !tinTasta && mod === 'conversatie'\) \{ const o = asteptareTacere\(\{ text: t, tacere: vorb\.tacere \}\); ceasOprire = setTimeout\(\(\) => \{ if \(rec === r\) try \{ r\.stop\(\); \} catch \{\} \}, o\.ms\); \}/);
   assert.match(app, /r\.onend = \(\) => \{ clearTimeout\(ceasOprire\);/); assert.match(app, /tacere: \{ scurt: 1200, lung: 2000, local: 1100, scurtSens: 600 \}/);
   const voce = readFileSync(join(AICI, '..', '..', 'android', 'app', 'src', 'main', 'java', 'app', 'jarvis', 'android', 'Voce.kt'), 'utf8');
-  assert.match(voce, /EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700L/); assert.match(voce, /EXTRA_BIASING_STRINGS, arrayListOf\("Jarvis"/); assert.match(voce, /EXTRA_ENABLE_FORMATTING/);
+  assert.match(voce, /EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700\)/); assert.match(voce, /EXTRA_BIASING_STRINGS, ArrayList\(LinkedHashSet\(listOf\("Jarvis"/); assert.match(voce, /EXTRA_ENABLE_FORMATTING/);
 });
 test('numele: „Charles”, „Jervis”, „jar vis” devin „Jarvis” doar ca nume; Charles cel adevărat rămâne', () => {
   const c = R.corecteazaNumele;

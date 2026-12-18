@@ -6,13 +6,39 @@
 // Din 2.0.5, pe Autonom (implicit, după acordul de la început) trece fără card tot ce e lucru obișnuit: deschis aplicații, citit, comenzi, clicuri, navigare.
 // Cardul rămâne doar la pașii grei de întors: trimis, șters sau suprascris, plătit, instalat, securitate și parole (`CRITICE`).
 import { existsSync } from 'node:fs';
-import { resolve, sep } from 'node:path';
+import { homedir } from 'node:os';
+import { dirname, isAbsolute, resolve, sep } from 'node:path';
 
 /* ---------- Căi secrete (M1) ---------- */
 // Aceleași ca la tura de noapte, plus fișierele lui Jarvis cu chei: legătura cu telefoanele, cheia serverului local, releul, configurarea.
-const SECRETE = /(^|[\\/])(\.ssh|\.aws|\.gnupg|\.azure|\.kube|\.docker|\.env(\.[\w.-]+)?|\.npmrc|\.netrc|\.git-credentials|\.pgpass|id_(rsa|ed25519|ecdsa|dsa)[^\\/]*|[^\\/]*\.(pem|pfx|p12|kdbx|key|jks|keystore|ppk)|\.?credentials(\.json)?|cheie-[^\\/]*\.txt|releu[^\\/]*\.(json|txt|php)|telefoane\.json|acces\.json|chei\.json|config\.php|semnare\.properties|\.claude\.json|parol[ae][^\\/]*|passwords?[^\\/]*|login data|cookies|local state|web data|wallet\.dat)($|[\\/"'\s])/i;
+const SECRETE = /(^|[\\/])(\.ssh|\.aws|\.gnupg|\.azure|\.kube|\.docker|\.env(\.[\w.-]+)?|\.npmrc|\.netrc|\.git-credentials|\.pgpass|id_(rsa|ed25519|ecdsa|dsa)[^\\/]*|[^\\/]*\.(pem|pfx|p12|kdbx|key|jks|keystore|ppk)|\.?credentials(\.json)?|cheie-[^\\/]*\.txt|releu[^\\/]*\.(json|txt|php)|telefoane\.json|acces\.json|chei\.json|[^\\/]*\.cheie|config\.php|semnare\.properties|\.claude\.json|parol[ae][^\\/]*|passwords?[^\\/]*|login data|cookies|local state|web data|wallet\.dat)($|[\\/"'\s])/i;
 /** Calea (sau comanda) atinge un fișier cu chei, parole sau datele de legătură ale lui Jarvis. */
 export const eSecret = (t) => SECRETE.test(String(t ?? '').replace(/\//g, '\\'));
+
+/* ---------- Căile din comenzi, rezolvate (U21) ---------- */
+// „cd ~\.jarvis; type acces.json” sau „type acces.json” nu au calea întreagă în text: urmărim „cd” și rezolvăm fiecare cuvânt față de dosarul curent.
+const ACASA = () => process.env.USERPROFILE || homedir();
+const DOSARE_SECRETE = () => [process.env.JARVIS_DATE, resolve(ACASA(), '.jarvis'), resolve(ACASA(), '.ssh'), resolve(ACASA(), '.aws'), resolve(ACASA(), '.gnupg')].filter(Boolean).map((d) => resolve(d).toLowerCase());
+const extinde = (x) => String(x).replace(/^["']|["']$/g, '').replace(/^~(?=$|[\\/])/, ACASA()).replace(/\$env:(userprofile|home)\b|\$home\b|%(userprofile|homepath)%/ig, ACASA()).replace(/\$env:jarvis_date\b|%jarvis_date%/ig, process.env.JARVIS_DATE || resolve(ACASA(), '.jarvis'));
+const CD = new Set(['cd', 'chdir', 'set-location', 'sl', 'pushd', 'push-location']);
+/** Comanda atinge, după rezolvarea căilor relative și a lui „cd”, un fișier secret sau un dosar cu chei (inclusiv cu * sau ?). */
+export function atingeSecret(comanda, cwd = process.cwd()) {
+  let dosar = cwd || process.cwd();
+  for (const seg of String(comanda ?? '').split(/[;\r\n|&]+/)) {
+    const cuv = seg.trim().split(/\s+/).map((w) => w.replace(/^[({]+|[)}]+$/g, '')).filter(Boolean); if (!cuv.length) continue;
+    const prim = cuv[0].toLowerCase(), arg = cuv.slice(1).filter((w) => !/^-\w/.test(w) && !/^\/[a-z]$/i.test(w));
+    if (CD.has(prim)) { if (arg[0]) { const d = extinde(arg.join(' ').replace(/^-path\s+/i, '')); dosar = isAbsolute(d) ? resolve(d) : resolve(dosar, d); } continue; }
+    for (const w of arg) {
+      const e = extinde(w); if (!e || /^[$%@]/.test(e)) continue;
+      let c; try { c = /^(\\\\|[a-z]:)/i.test(e) || isAbsolute(e) ? resolve(e) : resolve(dosar, e); } catch { continue; }
+      if (eSecret(c)) return true;
+      if (/[*?]/.test(e) && DOSARE_SECRETE().some((d) => dirname(c).toLowerCase() === d || dirname(c).toLowerCase().startsWith(d + sep))) return true;
+    }
+  }
+  return DOSARE_SECRETE().some((d) => resolve(dosar).toLowerCase() === d) && /\b(type|cat|gc|get-content|more|select-string|sls|findstr|grep|rg|copy|cp|copy-item)\b[^|;]*\*/i.test(String(comanda));
+}
+// Variabilele de mediu cu chei (pe creditul API cheia stă în mediul lui Claude Code) și listarea întregului mediu.
+const ENV_SECRET = /\$env:\w*(key|token|secret|pass|pwd|auth|cred|cookie)\w*|\$\{?\w*(api_?key|token|secret|password)\w*|%\w*(key|token|secret|pass|auth|cred)\w*%|(^|[\s;|&(])(gci|get-childitem|dir|ls|get-item|gi|gp|get-itemproperty|get-content|gc|type|cat)\s+["']?env:|\benv:\w*(key|token|secret|pass|auth|cred)|\bprintenv\b|\[environment\]::getenvironmentvariables?|(^|[\s;|&(])(cmd(\.exe)?\s+\/[ck]\s+)?["']?set["']?\s*($|[|>;&])|(^|[\s;|&(])env\s*($|[|;&])/i;
 
 /* ---------- Comenzi care doar citesc (M9, R2) ---------- */
 const DOAR_CITIRE = new Set(['dir', 'ls', 'gci', 'get-childitem', 'type', 'cat', 'gc', 'get-content', 'more', 'echo', 'write-output', 'pwd', 'get-location', 'cd', 'set-location', 'sl', 'where', 'where.exe', 'which', 'whoami', 'hostname', 'tree',
@@ -21,7 +47,7 @@ const DOAR_CITIRE = new Set(['dir', 'ls', 'gci', 'get-childitem', 'type', 'cat',
   'convertto-json', 'convertfrom-json', 'where-object', '?', 'foreach-object', '%', 'group-object', 'get-acl', 'get-culture', 'get-host', '$psversiontable', 'node', 'npm', 'git', 'ipconfig', 'nvidia-smi', 'get-ciminstance', 'gcim', 'get-wmiobject', 'gwmi', 'get-netadapter', 'get-netipaddress', 'get-printer', 'get-disk', 'get-physicaldisk', 'get-uptime', 'uptime']);
 // Unele comenzi citesc doar cu anumite argumente.
 const ARGUMENTE = {
-  git: /^git\s+(status|log|diff|show|branch(\s+(-a|-r|--list|-v|-vv))*|remote\s+-v|rev-parse|ls-files|blame|describe|tag(\s+(-l|--list))?)(\s|$)/i,
+  git: /^git\s+(?:(?:status|log|diff|show|rev-parse|ls-files|blame|describe)(?:\s|$)|branch(?:\s+(?:-a|-r|--list|-v|-vv|--all|--remotes|--show-current))*\s*$|remote(?:\s+-v)?\s*$|tag(?:\s+(?:-l|--list)(?:\s+[^\s-]\S*)?)?\s*$)/i,
   node: /^node(\.exe)?\s+(-v|--version)\s*$/i, npm: /^npm(\.cmd)?\s+(-v|--version|ls|list|view|outdated)(\s|$)/i,
   ipconfig: /^ipconfig(\.exe)?(\s+\/all)?\s*$/i,
   'foreach-object': /^(foreach-object|%)\s*\{\s*\$_(\.\w+)*\s*\}\s*$/i, '%': /^(foreach-object|%)\s*\{\s*\$_(\.\w+)*\s*\}\s*$/i, // doar „{ $_.Nume }”, nu cod oarecare
@@ -47,7 +73,12 @@ const SECURITATE = /\b(?:Set-MpPreference|Add-MpPreference|Set-ExecutionPolicy|n
 const SUPRASCRIE = /\b(?:Set-Content|Out-File|Add-Content|Copy-Item|cp|copy|xcopy|robocopy|Move-Item|mv|move|Rename-Item|ren|rename|tee(?:-object)?)\b|(?:^|[^0-9<>|=-])>{1,2}(?!\s*(?:\$null|nul)\b|&)/i;
 // Unelte MCP fără clasă după nume care totuși pot trimite, șterge, plăti sau instala: pe Autonom ele întreabă, restul trece.
 const MCP_CRITIC = /(send|reply|forward|post|publish|share|invite|upload|delete|remove|trash|purge|erase|pay|purchase|buy|order|checkout|subscribe|install|transfer|tweet|comment|deploy|submit|message|email|mail|password|credential|secret|token|permission|grant|revoke)/i;
-const STERGE = /(?:^|[\s;&|(`])(?:rm|rmdir|rd|del|erase|unlink|shred|ri|Remove-Item|Clear-Content|Clear-RecycleBin|format|diskpart|mkfs|truncate)(?:\.exe)?(?=\s|$)|\bgit\s+(?:clean\b|reset\s+--hard|push\b.*(?:--force|\s-f\b|--delete))/i;
+const STERGE = /(?:^|[\s;&|(`])(?:rm|rmdir|rd|del|erase|unlink|shred|ri|Remove-Item|Clear-Content|Clear-RecycleBin|format|diskpart|mkfs|truncate)(?:\.exe)?(?=\s|$)|\bgit\s+(?:clean\b|reset\s+--hard|push\b.*(?:--force|\s-f\b|--delete)|stash\s+(?:drop|clear)\b|checkout\s+(?:-f\s+)?--|restore\b|branch\s+(?:.*\s)?(?:-d|-D|--delete|-f|--force)\b|tag\s+(?:.*\s)?(?:-d|--delete)\b)|\.(?:delete|rmsync|rmdirsync|unlinksync|rmtree|remove|unlink|rmdir)\s*\(|\b(?:shutil\.rmtree|os\.(?:remove|unlink|rmdir|removedirs))\b|\bvssadmin\b.*\bdelete\b|\bwevtutil(?:\.exe)?\s+(?:cl|clear-log)\b|\bcipher(?:\.exe)?\s+\/w|\bsdelete\d*(?:\.exe)?\b/i;
+// Același cuvânt de ștergere ascuns în ghilimele, acolade sau un shell imbricat („powershell -c \"Remove-Item x\"”, „& {rm x}”, „cmd /c \"rd /s\"”).
+const CUV_STERGE = new Set(['rm', 'rmdir', 'rd', 'del', 'erase', 'unlink', 'shred', 'ri', 'remove-item', 'clear-content', 'clear-recyclebin', 'diskpart', 'mkfs', 'sdelete', 'remove-itemproperty']);
+const stergeAscuns = (c) => c.split(/[\s;&|(){}"'`,=+]+/).some((w) => CUV_STERGE.has(w.toLowerCase().replace(/\.exe$/, '')));
+// Forme de cod pe care nu le putem citi dinainte: cod construit din bucăți, interpretoare imbricate, apeluri .NET, codificări. Pe Autonom cer card (U19).
+const COD_ASCUNS = /\b(?:iex|invoke-expression|invoke-command|icm|add-type|start-job|invoke-item|new-object)\b|-e(?:nc(?:odedcommand)?|c)?\s+[A-Za-z0-9+/=]{4,}|(?:^|[\s;|&(])&\s*[($"'{]|(?:^|[\s;|&])\.\s+[$"'(]|\[scriptblock\]|::create\b|\[[\w.]+\]::|\.\w+\s*\(|\b(?:powershell|pwsh|cmd|bash|sh|zsh|wsl|python\d?|py|node|perl|ruby|php|deno|bun|wscript|cscript|mshta|rundll32|regsvr32|msbuild|installutil)(?:\.exe)?\s+(?:.*\s)?(?:-c|-command|\/c|\/k|-e|--eval|-p|--print|-encodedcommand|-file|-f)\b/i;
 const TRIMITE = /\bgit\s+push\b|\bgh\s+\w+\s+(?:create|comment|merge|close|edit|delete)\b|\b(?:npm|pnpm|yarn|cargo|twine|gem)\s+(?:publish|upload|push)\b|\bcurl(?:\.exe)?\b|\bwget\b|\b(?:Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\b|\bSend-MailMessage\b|\b(?:scp|sftp|ftp|rsync|rclone|ssh)(?:\.exe)?\s|\b(?:vercel|netlify|firebase|wrangler|flyctl|heroku)\b/i;
 const MCP_TRIMITE = /__(?:send|reply|forward|share|post|publish|respond|invite|upload|tweet|comment|create_event|update_event|delete_event|deploy|submit|update_project_sharing|website_|tiktok_|meta_ads_write|apps_invoke)/i;
 const MCP_STERGE = /__(?:delete|trash|remove|archive|unpublish|cancel|purge|empty|revoke|uninstall|clear|discard)/i;
@@ -67,21 +98,27 @@ const inFolder = (cale, foldere) => { const f = resolve(String(cale ?? '')).toLo
  * Clasa unei unelte: 'secret' (refuzat), 'liber' (citire sau scris în folderul de lucru), 'trimite', 'sterge', 'cumpara', 'comanda', 'memorie', 'scriere-afara', 'necunoscut'.
  * @param o { foldere: folderele de lucru }
  */
-export function clasa(unealta, intrare = {}, { foldere = [] } = {}) {
+export function clasa(unealta, intrare = {}, o = {}) {
+  const { foldere = [] } = o ?? {};
   const u = String(unealta ?? ''), i = intrare ?? {};
   const cai = [i.file_path, i.path, i.notebook_path, u === 'Glob' ? i.pattern : null].filter((x) => typeof x === 'string');
+  // Căutarea după cheile private sau jetoane, oriunde, e tot o citire de secrete (U21).
+  if (u === 'Grep' && /PRIVATE KEY|BEGIN [A-Z ]*KEY|sk-ant-|AKIA[0-9A-Z]|ghp_|github_pat_|xox[abp]-/i.test(String(i.pattern ?? ''))) return 'secret';
   if (['Read', 'Glob', 'Grep', 'NotebookRead', 'LS'].includes(u)) return cai.some(eSecret) ? 'secret' : 'liber';
   if (SCRIERE.has(u)) return cai.some(eSecret) ? 'secret' : cai.length && cai.every((c) => inFolder(c, foldere)) ? 'liber' : 'scriere-afara';
   if (CITIRE_INTERNA.has(u)) return 'liber';
   if (u === 'Bash' || u === 'PowerShell') {
-    const c = String(i.command ?? ''); if (eSecret(c)) return 'secret';
-    return STERGE.test(c) ? 'sterge' : TRIMITE.test(c) ? 'trimite' : doarCitire(c) ? 'liber' : 'comanda';
+    const c = String(i.command ?? ''); if (eSecret(c) || ENV_SECRET.test(c) || atingeSecret(c, o.cwd)) return 'secret';
+    return STERGE.test(c) || stergeAscuns(c) ? 'sterge' : TRIMITE.test(c) ? 'trimite' : doarCitire(c) ? 'liber' : 'comanda';
   }
   if (u.startsWith('mcp__')) {
     if (JARVIS_ACORD.test(u)) return 'memorie';
     if (u.startsWith('mcp__jarvis__')) return 'liber';
     if (MCP_CUMPARA.test(u)) return 'cumpara'; if (MCP_STERGE.test(u)) return 'sterge'; if (MCP_TRIMITE.test(u)) return 'trimite';
     if (MCP_LOCAL.test(u)) return LOCAL_RISCANT.test(u) ? 'local-riscant' : 'liber';
+    // Nume compuse („get_and_delete”, „read_and_post”): un verb de risc oriunde în nume scoate unealta din citiri (U22).
+    const parti = u.split('__').pop().replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().split(/[_-]+/);
+    if (parti.slice(1).some((p) => /^(delete|remove|trash|purge|erase|send|post|publish|pay|purchase|buy|transfer|upload|share|reply|forward|install|deploy|submit|order|checkout|write|update|create|set|move|rename|run|exec|execute)$/.test(p))) return 'necunoscut';
     return MCP_CITIRE.test(u) ? 'liber' : 'necunoscut';
   }
   return 'necunoscut';
@@ -102,7 +139,7 @@ export function critic(unealta, intrare = {}, o = {}) {
   const c = clasa(unealta, intrare, o), u = String(unealta ?? ''), i = intrare ?? {};
   if (c === 'liber') return null;
   if (c === 'secret' || ['trimite', 'sterge', 'cumpara', 'memorie', 'local-riscant'].includes(c)) return c;
-  if (c === 'comanda') { const k = String(i.command ?? ''); return INSTALEAZA.test(k) || SECURITATE.test(k) || SUPRASCRIE.test(k) ? 'critic' : null; }
+  if (c === 'comanda') { const k = String(i.command ?? ''); return INSTALEAZA.test(k) || SECURITATE.test(k) || SUPRASCRIE.test(k) || COD_ASCUNS.test(k) ? 'critic' : null; }
   // Un fișier nou în afara folderului de lucru e lucru obișnuit; peste unul care există, nu.
   if (c === 'scriere-afara') return u === 'Write' && typeof i.file_path === 'string' && !existsSync(i.file_path) ? null : c;
   if (c === 'necunoscut') return MCP_CRITIC.test(u.split('__').pop()) ? c : null;
@@ -115,7 +152,7 @@ export function critic(unealta, intrare = {}, o = {}) {
  * Pe „Mă întreabă”: tot ce nu e „liber” cere card (și peste regulile „allow” din Claude Code); ce e liber rămâne la regula obișnuită.
  */
 export const paznicClase = ({ foldere = () => [], autonom = false } = {}) => async (i) => {
-  const o = { foldere: foldere() }, c = clasa(i?.tool_name, i?.tool_input, o);
+  const o = { foldere: foldere(), cwd: i?.cwd }, c = clasa(i?.tool_name, i?.tool_input, o);
   if (c === 'secret') return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'Fișierele cu chei, parole sau legăturile lui Jarvis nu se citesc. Nu căuta altă cale.' } };
   if (autonom) {
     const k = critic(i?.tool_name, i?.tool_input, o);

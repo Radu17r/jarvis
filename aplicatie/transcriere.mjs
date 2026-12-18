@@ -10,6 +10,7 @@ import { PRIVAT, config } from './config.mjs';
 import { lucrari } from './lucrari.mjs';
 import { program } from './previzualizare.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const DOSAR = join(PRIVAT, 'transcrieri'), COADA = join(DOSAR, 'coada.json');
 export const MEDIA = /\.(mp4|mov|mxf|mkv|avi|webm|m4v|mts|wav|mp3|m4a|aac|flac|ogg|opus|wma)$/i;
 export const LIMITE = { bucataMax: 28, bucataMin: 4, cue: 84, coada: 300 };
@@ -138,7 +139,7 @@ export async function transcrie({ sursa, stt, limba = 'ro', traducere = '', lang
 
 /* ---------- Coada ---------- */
 let coada = null, inCurs = null;
-const citesteCoada = () => { if (coada) return coada; try { coada = JSON.parse(readFileSync(COADA, 'utf8')); } catch { coada = []; } if (!Array.isArray(coada)) coada = []; for (const x of coada) if (x.stare === 'lucru') x.stare = 'asteapta'; return coada; };
+const citesteCoada = () => { if (coada) return coada; try { coada = parseJson(readFileSync(COADA, 'utf8')); } catch { coada = []; } if (!Array.isArray(coada)) coada = []; for (const x of coada) if (x.stare === 'lucru') x.stare = 'asteapta'; return coada; };
 const scrieCoada = () => { mkdirSync(DOSAR, { recursive: true }); writeFileSync(COADA + '.nou', JSON.stringify(coada.slice(-LIMITE.coada), null, 1)); renameSync(COADA + '.nou', COADA); };
 export const listaCoada = () => citesteCoada().map((x) => ({ ...x }));
 /** Pune în coadă un fișier sau toate clipurile dintr-un dosar (fără subdosare; cele care au deja .srt rămân pe dinafară). `cand`: „acum” sau „noaptea”. */

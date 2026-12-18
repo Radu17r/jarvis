@@ -32,7 +32,7 @@ export function creeazaAcorduriLegale({ cere = null, pePC = false, foaie = () =>
       const da = h('button', { type: 'button', className: 'buton', textContent: t('l.ac.accept'), onclick: () => inchide(true) });
       f.replaceChildren(
         h('div', { className: 'cap' }, h('h2', { id: 'sertar-titlu', textContent: t(`l.ac.${fel}.titlu`) })),
-        h('p', { textContent: t(`l.ac.${fel}.text`) }),
+        h('p', { textContent: t(`l.ac.${fel}.text${fel === 'microfon' && globalThis.JarvisAndroid ? '.telefon' : ''}`) }), // în aplicația Android: textul despre telefon (QA A4)
         h('p', { className: 'nota', textContent: t('l.informare') }),
         h('div', { className: 'butoane' }, da, h('button', { type: 'button', className: 'buton', textContent: t('l.ac.renunta'), onclick: () => inchide(false) })));
       f.addEventListener('close', laInchidere);

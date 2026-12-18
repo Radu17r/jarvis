@@ -24,8 +24,8 @@ export const MODULE = [
   { id: 'ore', implicit: false, depinde: ['clienti'], parinte: 'afaceri', pagini: [P('cronometru', 'teren', { fila: 'ore' })],
     carduri: ['ore'], unelte: ['ore_proiect', 'teren_stare'], ceasuri: ['estimare-ore'], comenzi: { teren: ['ore-'] } },
   // Cum lucrează Jarvis.
-  { id: 'retete', implicit: true, parinte: 'jarvis', foloseste: ['calendar'], pagini: [P('retete', 'flux', { fila: 'retete' })], carduri: ['retete'] },
-  { id: 'noapte', implicit: true, parinte: 'jarvis', pagini: [P('noaptea', 'noaptea')],
+  { id: 'retete', cost: 'model', implicit: true, parinte: 'jarvis', foloseste: ['calendar'], pagini: [P('retete', 'flux', { fila: 'retete' })], carduri: ['retete'] },
+  { id: 'noapte', cost: 'model', implicit: true, parinte: 'jarvis', pagini: [P('noaptea', 'noaptea')],
     carduri: ['noaptea'], unelte: ['noapte_lista', 'noapte_adauga', 'noapte_alege', 'noapte_rezultate'], ceasuri: ['noapte'] },
   { id: 'gust', implicit: false, parinte: 'jarvis', pagini: [P('gust', 'gust')], carduri: ['gust'], unelte: ['gust', 'gust_noteaza'] },
   { id: 'dictare', implicit: false, parinte: 'jarvis', cere: ['stt-local'], pagini: [P('dictare', 'atelier', { fila: 'dictare' })], carduri: ['dictare'] },
@@ -42,7 +42,7 @@ export const MODULE = [
     carduri: ['note'], unelte: ['nota_filmare'], comenzi: { teren: ['nota', 'note-'] } },
   { id: 'filmare', implicit: false, parinte: 'video', foloseste: ['calendar', 'vreme'], pagini: [P('echipament', 'media', { fila: 'filmare' }), P('spatiu', 'media', { fila: 'disc' })],
     carduri: ['filmare', 'spatiu'], unelte: ['studio_stare'], ceasuri: ['spatiu', 'filmare'], comenzi: { media: ['filmare-', 'disc-'] } },
-  { id: 'atelier', implicit: false, parinte: 'video', cere: ['stt-local'],
+  { id: 'atelier', cost: 'model', implicit: false, parinte: 'video', cere: ['stt-local'],
     pagini: ['transcriere', 'triere', 'generari', 'markere'].map((f) => P(f, 'atelier', { fila: f })),
     carduri: ['markere', 'transcriere', 'triere', 'generari'], ceasuri: ['generari', 'transcriere'], comenzi: { atelier: ['markere-', 'tr-', 'fo-', 'gen-'] } },
   // Un agent de domeniu generic: ieșirile în aer liber (pescuit, drumeții, vânt, alergare…). Doar șabloane peste Calendar, Locuri, Vreme și Jurnal.

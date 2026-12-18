@@ -1,6 +1,6 @@
 // Panoul de costuri, în foaia din dreapta: pe zi, pe portofel, pe agent, pe model și pe proiect, cu estimarea lunii.
 // Același pe calculator și pe telefon; datele le face calculatorul (costuri.mjs). Culorile vin din temă, deci merge pe întunecat și pe luminos.
-import { dinServer, limba, t } from './i18n.mjs';
+import { dinServer, inLei, limba, t } from './i18n.mjs';
 import './texte-mici.mjs';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -8,6 +8,8 @@ const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); fo
 const s = (tag, p = {}, ...copii) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(p)) e.setAttribute(k, v); e.append(...copii); return e; };
 /** „$0.0042”, „$1.20”. */
 export const bani = (n) => '$' + (n > 0 && n < 0.01 ? n.toFixed(4) : n.toFixed(2));
+// Totalurile lunii se arată și în lei, aproximativ, cu cursul din Setări (QA UX).
+const baniLei = (n) => bani(n) + (n >= 0.01 ? ' (' + inLei(n) + ')' : '');
 const loc = () => (limba() === 'en' ? 'en-GB' : 'ro-RO');
 const zi = (z, fel = 'short') => new Date(z + 'T12:00:00').toLocaleDateString(loc(), { day: 'numeric', month: fel });
 const PORTOFEL = { api: 'm.cost.p.api', abonament: 'm.cost.p.abonament', gratuit: 'm.cost.p.gratuit', chatgpt: 'm.cost.p.chatgpt', openai: 'm.cost.p.openai' };
@@ -42,8 +44,8 @@ export function continut(d, bugete = []) {
   return [
     nota(t('m.cost.ciclu', zi(d.start, 'long'), d.zileTrecute, d.zileCiclu)),
     h('div', { className: 'c-cifre' },
-      cifra(t('m.cost.luna'), bani(d.luna.cheltuit), t('m.cost.plafon', bani(d.plafon))),
-      cifra(t('m.cost.estimare'), bani(d.luna.estimare), d.luna.estimare > d.plafon ? t('m.cost.peste') : t('m.cost.sub')),
+      cifra(t('m.cost.luna'), baniLei(d.luna.cheltuit), t('m.cost.plafon', bani(d.plafon))),
+      cifra(t('m.cost.estimare'), baniLei(d.luna.estimare), d.luna.estimare > d.plafon ? t('m.cost.peste') : t('m.cost.sub')),
       cifra(t('m.cost.cereri.luna'), String(d.cereri), null)),
     d.luna.alte > 0 ? nota(t('m.cost.alte', bani(d.luna.alte))) : null,
     h('h3', { textContent: t('m.cost.pezi', d.zile.length) }), grafic(d.zile),

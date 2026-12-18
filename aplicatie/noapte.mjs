@@ -10,6 +10,7 @@ import { lucrari } from './lucrari.mjs';
 import { marcheazaText } from './eticheta-ai.mjs';
 import { setari } from './setari.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 export const DOSAR = join(PRIVAT, 'noapte'), F_SETARI = join(DOSAR, 'setari.json'), F_COADA = join(DOSAR, 'coada.json'), F_JURNAL = join(DOSAR, 'jurnal.jsonl'), F_STARE = join(DOSAR, 'stare.json'), ARHIVA = join(DOSAR, 'rezultate');
 const MODELE = { 'Haiku 5.5': 'claude-haiku-5-5', 'Sonnet 5.5': 'claude-sonnet-5-5', 'Opus 5.5': 'claude-opus-5-5' };
 // Prețuri API în dolari pe un milion de tokeni (intrare, ieșire), doar pentru estimare. Pe abonament lucrarea nu costă nimic în plus.
@@ -19,7 +20,7 @@ const FELURI = { documentare: { nume: 'documentare pe internet', tokeni: 150_000
   material: { nume: 'analiza materialului filmat (pe calculator)', tokeni: 0, model: 'local' } };
 const DURATA_MAX = 25 * 60_000, PAUZA_LIMITA = 30 * 60_000;
 
-const citesteJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
+const citesteJson = (f) => { try { return parseJson(readFileSync(f, 'utf8')); } catch { return null; } };
 function scrieJson(f, o) { mkdirSync(join(f, '..'), { recursive: true }); writeFileSync(f + '.nou', JSON.stringify(o, null, 1)); renameSync(f + '.nou', f); }
 const curat = (t, n) => { t = String(t ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
 export const ziua = (ms) => new Date(ms).toLocaleDateString('sv-SE');

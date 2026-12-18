@@ -7,6 +7,7 @@ import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path
 import { pipeline } from 'node:stream/promises';
 import { PRIVAT, config } from './config.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const MB = 1048576;
 // `bucata`: cât încape într-un plic al releului (în caractere base64). `poza`, `pdf`, `atasate`: ce merge ca atașament la Claude, restul rămâne cale + date.
 export const LIMITE = { pc: 500 * MB, telefon: 8 * MB, bucata: 220_000, poza: 4 * MB, pdf: 8 * MB, atasate: 12 * MB, cate: 10 };
@@ -48,7 +49,7 @@ function inregistreaza(cale, { copiat }) {
 // După numărul de zile ales în Setări (0 = niciodată, cum e la început), copiile vechi pleacă în Coșul de reciclare, de unde se pot lua înapoi.
 // Nu se atinge nimic altceva: fișierele alese de pe disc (rămân unde sunt și nu intră în listă), ce a pus omul cu mâna lui în „Primite” și copiile schimbate după primire.
 const LISTA_COPII = join(PRIVAT, 'primite.json');
-const copii = () => { try { const l = JSON.parse(readFileSync(LISTA_COPII, 'utf8')); return Array.isArray(l) ? l : []; } catch { return []; } };
+const copii = () => { try { const l = parseJson(readFileSync(LISTA_COPII, 'utf8')); return Array.isArray(l) ? l : []; } catch { return []; } };
 const scrieCopii = (l) => { try { writeFileSync(LISTA_COPII, JSON.stringify(l.slice(-5000))); } catch (e) { console.error(e); } };
 function noteazaCopia(cale, st) { scrieCopii([...copii().filter((c) => c.cale !== cale), { cale, marime: st.size, la: Date.now() }]); }
 /**

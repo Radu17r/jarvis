@@ -83,11 +83,13 @@
   let activa = null, asrId = 1;
   const rezultat = (text, final) => ({ resultIndex: 0, results: [Object.assign([{ transcript: text, confidence: final ? 0.9 : 0 }], { isFinal: final })] });
   class Recunoastere extends EventTarget {
-    constructor() { super(); this.lang = 'ro-RO'; this.continuous = false; this.interimResults = false; this.maxAlternatives = 1; this.onstart = this.onresult = this.onerror = this.onend = this.onspeechend = null; this._id = 0; }
+    constructor() { super(); this.lang = 'ro-RO'; this.continuous = false; this.interimResults = false; this.maxAlternatives = 1; this.phrases = []; this.onstart = this.onresult = this.onerror = this.onend = this.onspeechend = null; this._id = 0; }
     start() {
       if (activa) throw new DOMException('Recunoașterea e deja pornită.', 'InvalidStateError');
       activa = this; this._id = asrId++;
-      trimite({ tip: 'asr-porneste', date: { id: this._id, limba: this.lang || 'ro-RO', partial: !!this.interimResults } });
+      // Vocabularul personal (vorbire.hotwords din setările paginii) ajunge la serviciul de voce al telefonului ca indicii.
+      const indicii = Array.from(this.phrases || [], (f) => String(typeof f === 'string' ? f : f?.phrase ?? '').trim()).filter((x) => x && x.length <= 60).slice(0, 100);
+      trimite({ tip: 'asr-porneste', date: { id: this._id, limba: this.lang || 'ro-RO', partial: !!this.interimResults, indicii } });
     }
     stop() { if (activa === this) trimite({ tip: 'asr-opreste', date: { id: this._id } }); }
     abort() { if (activa !== this) return; trimite({ tip: 'asr-anuleaza', date: { id: this._id } }); activa = null; queueMicrotask(() => this.onend?.(new Event('end'))); }
@@ -95,6 +97,8 @@
   try {
     Object.defineProperty(window, 'SpeechRecognition', { configurable: true, writable: true, value: Recunoastere });
     Object.defineProperty(window, 'webkitSpeechRecognition', { configurable: true, writable: true, value: Recunoastere });
+    // Pagina dă vocabularul prin „phrases” doar dacă există SpeechRecognitionPhrase (API-ul din browser); în WebView îl facem noi.
+    if (!window.SpeechRecognitionPhrase) Object.defineProperty(window, 'SpeechRecognitionPhrase', { configurable: true, writable: true, value: class SpeechRecognitionPhrase { constructor(phrase, boost = 1) { this.phrase = String(phrase); this.boost = Number(boost) || 1; } } });
   } catch {}
 
   /* ---------- Cererile strânse cât a lipsit calculatorul ---------- */

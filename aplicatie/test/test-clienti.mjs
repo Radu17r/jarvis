@@ -203,7 +203,7 @@ test('serverul: comenzile foii, aceleași de pe telefon prin releu; aducerea din
   await dePeTelefon({ tip: 'clienti', ce: 'importa', date: { text: 'Client\nAltul' } }, emite); assert.deepEqual(ev[2], { tip: 'eroare', mesaj: 'Asta se face doar de pe calculator.' });
   await dePeTelefon({ tip: 'clienti', ce: 'sterge-tot' }, emite); assert.equal(ev[3].tip, 'eroare'); assert.equal(await dePeTelefon({ tip: 'altceva' }, emite), false);
   assert.equal(S.cereClienti('importa', { text: 'Client;Proiect\nAltul;Site' }).import.clientiNoi, 1); assert.equal(S.cereClienti('ciorna', { fel: 'runde', client: S.cereClienti('stare').clienti[0].id, proiect: S.cereClienti('stare').clienti[0].proiecte[0].id }).ciorna.fel, 'runde');
-  assert.match(sursa('copie.mjs'), /'clienti\.json'/); assert.ok(existsSync(K.FISIER));
+  assert.ok(await (async () => { const d = mkdtempSync(join(tmpdir(), 'jarvis-cp-')); writeFileSync(join(d, 'clienti.json'), '{}'); const n = (await import('../copie.mjs')).aduna({ dosar: d }).map((x) => x.nume); rmSync(d, { recursive: true, force: true }); return n.includes('clienti.json'); })(), 'clienti.json intră în copia de siguranță'); assert.ok(existsSync(K.FISIER));
   // Un fișier stricat nu se pierde și nu oprește nimic.
   writeFileSync(K.FISIER, '{ stricat'); assert.deepEqual(K.pagina(opt).clienti, []); assert.equal(readFileSync(join(D, 'clienti.stricat.json'), 'utf8'), '{ stricat');
 });

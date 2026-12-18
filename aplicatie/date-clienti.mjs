@@ -34,9 +34,16 @@ export function atingeDateClienti(text, { agent = null, clienti } = {}) {
  * Agenții care merg doar cu abonamentul (conectorii claude.ai, de exemplu Gmail) rămân pe el: acolo datele trec oricum prin contul claude.ai; motivul se vede sub răspuns.
  * @returns {{d: object} | {eroare: string}}
  */
-export function aplicaDateClienti(d, s, { pornit, motiv, numeAgent = 'Agentul' }) {
+export function aplicaDateClienti(d, s, { pornit, motiv, numeAgent = 'Agentul', text = '' }) {
   if (!pornit || !motiv || d.portofel !== 'abonament') return { d };
-  if (d.doarAbonament) return { d: { ...d, dece: `${numeAgent} merge doar cu abonamentul; datele trec prin contul claude.ai` } };
+  // Lucrul cu mailul însuși („am mailuri noi?”, „caută mailul cu factura”) rămâne la contul de mail, care merge doar prin claude.ai; motivul se vede sub răspuns.
+  if (d.doarAbonament && (motiv === 'agent' || /\b(e-?mail\w*|mail\w*|inbox|gmail|yahoo|posta)\b/.test(simplu(text)))) return { d: { ...d, dece: `${numeAgent} merge doar cu abonamentul; datele trec prin contul claude.ai` } };
+  // Un agent care merge doar cu abonamentul (conectorii claude.ai, de exemplu Mail › Facturi) ar trimite datele de clienți prin contul de consumator:
+  // cu setarea pornită, cererea o face Jarvis însuși, pe cheia API, fără acel agent (QA R22). Fără cheie sau fără credit, o spune limpede.
+  if (d.doarAbonament) {
+    if (!s.api || !(s.creditApi > 0)) return { eroare: `Cererea atinge date de clienți, iar „Date de clienți doar pe API” e pornit. ${numeAgent} merge doar cu abonamentul, deci nu-l folosesc${!s.api ? ', și nu e pusă nicio cheie API' : ', iar creditul API e la plafon'}. Pune o cheie sau ridică plafonul din Setări, ori oprește setarea din Setări › Confidențialitate.` };
+    return { d: { ...d, agent: null, doarAbonament: false, pasi: [], portofel: 'api', dece: `date de clienți: ${numeAgent} merge doar cu abonamentul, așa că am răspuns eu, pe API` } };
+  }
   if (!s.api) return { eroare: 'Cererea atinge date de clienți, iar „Date de clienți doar pe API” e pornit, dar nu e pusă nicio cheie API. Pune una din Setări sau oprește setarea din Setări › Confidențialitate.' };
   if (!(s.creditApi > 0)) return { eroare: 'Cererea atinge date de clienți și merge doar pe cheia API, dar creditul API e la plafon. Ridică plafonul din Setări sau oprește setarea din Setări › Confidențialitate.' };
   return { d: { ...d, portofel: 'api', dece: 'date de clienți' } };

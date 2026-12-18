@@ -3,7 +3,7 @@
 import { dinServer, loc, t as T, tn } from './i18n.mjs';
 
 const SVG = 'http://www.w3.org/2000/svg', GB = 1073741824, MB = 1048576;
-const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.flat(Infinity).filter((x) => x != null && x !== false)); return e; };
+const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p ?? {})) { if (k.startsWith('aria-') || k.startsWith('data-') || k === 'role' || k === 'for') { if (v != null) e.setAttribute(k, v); } else e[k] = v; } e.append(...copii.flat(Infinity).filter((x) => x != null && x !== false)); return e; }; // aria-* și role ca atribute (QA X2)
 const s = (tag, atribute = {}, ...copii) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(atribute)) e.setAttribute(k, v); e.append(...copii.filter((x) => x != null)); return e; };
 const titlu = (t) => { const e = s('title'); e.textContent = t; return e; };
 

@@ -32,7 +32,13 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
 
   /* ---------- Piese ---------- */
   let nr = 0;
-  const rand = (titlu, nota, control, extra) => { const id = 'set-' + ++nr; if (control && !control.id) control.id = id; return h('div', { className: 'set-rand' + (extra ? ' ' + extra : '') }, h('div', { className: 'set-text' }, h('label', { for: control?.id, textContent: titlu }), nota ? h('p', { className: 'nota', textContent: nota }) : null), control ? h('div', { className: 'set-control' }, control) : null); };
+  // Eticheta se leagă de câmpul adevărat: la glisoare și la alte învelitori, de input-ul din ele, nu de div (QA X1). Grupurile de butoane primesc aria-labelledby.
+  const rand = (titlu, nota, control, extra) => {
+    const id = 'set-' + ++nr, camp = control?.matches?.('input,select,textarea') ? control : control?.querySelector?.('input,select,textarea') ?? null;
+    if (camp && !camp.id) camp.id = id;
+    const eticheta = h('label', { for: camp?.id, textContent: titlu, id: id + '-e' });
+    if (!camp && control && !control.getAttribute?.('aria-label')) control.setAttribute?.('aria-labelledby', id + '-e');
+    return h('div', { className: 'set-rand' + (extra ? ' ' + extra : '') }, h('div', { className: 'set-text' }, eticheta, nota ? h('p', { className: 'nota', textContent: nota }) : null), control ? h('div', { className: 'set-control' }, control) : null); };
   const alegere = (valoare, optiuni, laAles, eticheta) => h('div', { className: 'grup', role: 'group', 'aria-label': eticheta }, optiuni.map(([v, text, oprit]) => h('button', { type: 'button', textContent: text, ariaPressed: String(v === valoare), disabled: !!oprit, onclick: () => v !== valoare && laAles(v) })));
   const comutator = (pornit, laSchimbare, oprit) => h('input', { type: 'checkbox', className: 'comutator', role: 'switch', checked: !!pornit, disabled: !!oprit, onchange: (e) => laSchimbare(e.target.checked) });
   const lista = (valoare, optiuni, laAles, oprit) => { const s = h('select', { disabled: !!oprit, onchange: (e) => laAles(e.target.value) }, optiuni.map(([v, text]) => h('option', { value: v, textContent: text }))); s.value = String(valoare); return s; };
@@ -98,6 +104,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
         claude ? semn(null, [d.api ? (d.areCredit ? t('s.plata.credit', Math.max(0, Math.round(d.plafon - d.cheltuit)), d.plafon) : t('s.plata.cheltuit', d.cheltuit.toFixed(2), d.plafon)) : t('s.plata.faracheie'), d.abonament ? t('s.plata.abonament.da') : t('s.plata.abonament.nu')].join(' ')) : null,
         claude && !d.areCredit ? doarPC(rand(t('s.plafon'), t('s.plafon.nota'), h('input', { type: 'number', min: 1, max: 1000, value: d.plafonLunar, onchange: (e) => pune(null, { plafonLunar: e.target.value }) }))) : null,
         claude ? rand(t('s.avertizare'), null, comutator(s.avertizare80, (x) => pune({ avertizare80: x }))) : null,
+        claude ? rand(t('s.curs'), t('s.curs.nota'), h('input', { type: 'number', min: 1, max: 20, step: 0.01, inputMode: 'decimal', value: s.cursLei ?? 4.6, onchange: (e) => pune({ cursLei: e.target.value }) })) : null,
       ];
     },
     acces: (s) => {

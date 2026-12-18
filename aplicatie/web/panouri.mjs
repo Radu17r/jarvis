@@ -2,7 +2,7 @@
 import { loc, t as T, tn } from './i18n.mjs';
 
 const $ = (s) => document.querySelector(s), foaie = $('#sertar');
-const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.flat(Infinity).filter((x) => x != null)); return e; };
+const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p ?? {})) { if (k.startsWith('aria-') || k.startsWith('data-') || k === 'role' || k === 'for') { if (v != null) e.setAttribute(k, v); } else e[k] = v; } e.append(...copii.flat(Infinity).filter((x) => x != null)); return e; }; // aria-* și role ca atribute (QA X2)
 const data = (d) => new Date(d).toLocaleDateString(loc(), { day: 'numeric', month: 'long', ...(new Date(d).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
 const nota = (t) => h('p', { className: 'nota', textContent: t });
 const inchide = () => foaie.close();

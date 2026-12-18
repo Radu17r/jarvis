@@ -94,6 +94,10 @@
         </service>
 
         <receiver android:name=".control.ReceptorAcord" android:exported="false" />
+        <!-- După o actualizare, Android poate opri Accesibilitatea: o notificare îi spune omului s-o pornească din nou. -->
+        <receiver android:name=".control.ReceptorActualizare" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
+        </receiver>
         <!-- Butoanele Da / Nu ale notificărilor de acord cerute de calculator. Doar aplicația îi poate trimite ceva. -->
         <receiver android:name=".control.ReceptorAcordPc" android:exported="false" />
         <!-- Widgetul de pe ecranul principal: vorbit, ultimul răspuns, lucrările în curs și cererile de acord. -->

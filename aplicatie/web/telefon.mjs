@@ -5,18 +5,23 @@ import { creeazaLegatura, esteImperecheat, imperecheaza, pregatesteSeif, uita } 
 const $ = (s) => document.querySelector(s), iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const instalata = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const mesaj = (s) => ({ conectat: '', 'pc-oprit': t('tel.pcoprit'), 'fara-internet': t('tel.faranet'), revocat: t('tel.revocat') })[s];
-const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii); return e; };
+const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p ?? {})) { if (k.startsWith('aria-') || k.startsWith('data-') || k === 'role' || k === 'for') { if (v != null) e.setAttribute(k, v); } else e[k] = v; } e.append(...copii); return e; }; // aria-* și role ca atribute (QA X2)
 
 /** M6: codul scurt al legăturii, de comparat cu cel de pe calculator, unde se confirmă. */
 function arataCodul(cod) {
   return new Promise((gata) => {
-    const ok = h('button', { className: 'buton plin', textContent: 'OK' }); ok.onclick = () => { $('#panou').hidden = true; gata(); };
+    const ok = h('button', { className: 'buton plin', textContent: 'OK' }); ok.onclick = () => { arataPanou(false); gata(); };
     $('#panou').replaceChildren(h('div', { className: 'foaie una' }, h('div', { className: 'pas' }, h('h2', { id: 'panou-titlu', textContent: cod }), h('p', { textContent: t('tel.cod.confirma', cod) }), h('div', { className: 'subsol' }, ok))));
-    $('#panou').hidden = false;
+    arataPanou(true);
   });
 }
 
 /** Cere codul de pe PC. Pe iPhone, aplicația pusă pe ecran are altă memorie decât Safari, deci codul se lipește în ea. */
+// Cât e deschis panoul (legarea, codul, deconectarea), restul paginii e inert și ascuns cititorului de ecran (QA A8).
+function arataPanou(da) {
+  const p = $('#panou'); p.hidden = !da;
+  for (const e of document.body.children) if (e !== p && e.tagName !== 'SCRIPT' && e.tagName !== 'DIALOG') { e.inert = da; if (da) e.setAttribute('aria-hidden', 'true'); else e.removeAttribute('aria-hidden'); }
+}
 function cereCodul(motiv) {
   return new Promise((gata) => {
     const camp = h('input', { id: 'cod', autocomplete: 'off', spellcheck: false, autocapitalize: 'off' }), gresit = h('p', { className: 'gresit', textContent: motiv ?? '' }), buton = h('button', { className: 'buton plin', textContent: t('tel.conecteaza') });
@@ -26,9 +31,9 @@ function cereCodul(motiv) {
       h('div', {}, h('label', { htmlFor: 'cod', textContent: t('tel.link') }), camp), gresit, h('div', { className: 'subsol' }, buton));
     f.onsubmit = async (e) => {
       e.preventDefault(); buton.disabled = true; gresit.textContent = '';
-      try { const cod = await imperecheaza(camp.value.trim()); $('#panou').hidden = true; if (cod) await arataCodul(cod); gata(); } catch (x) { gresit.textContent = x.message; } finally { buton.disabled = false; }
+      try { const cod = await imperecheaza(camp.value.trim()); arataPanou(false); if (cod) await arataCodul(cod); gata(); } catch (x) { gresit.textContent = x.message; } finally { buton.disabled = false; }
     };
-    $('#panou').replaceChildren(h('div', { className: 'foaie una' }, f)); $('#panou').hidden = false;
+    $('#panou').replaceChildren(h('div', { className: 'foaie una' }, f)); arataPanou(true);
   });
 }
 
@@ -53,6 +58,6 @@ export async function porneste({ laConectare }) {
     if (s === 'conectat') laConectare();
     if (s === 'revocat') { uita(); leg.inchide(); await cereCodul(mesaj('revocat')); location.reload(); }
   } });
-  setTimeout(laConectare);
+  setTimeout(() => laConectare({ initial: true })); // prima încărcare a stării, încă fără legătură sigură
   return leg;
 }

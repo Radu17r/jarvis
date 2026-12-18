@@ -60,15 +60,16 @@ export async function imperecheaza(cod) {
   let citit; try { citit = C.citesteCod(cod); } catch { throw new Error(T('tel.e.intreg')); } // cripto.mjs e comun cu calculatorul și nu știe de limbi
   const { canal, secret } = citit, ki = await C.cheiImperechere(canal, secret);
   // Secretul telefonului nu pleacă nicăieri: din el ies tokenul pentru releu și partea trimisă, criptat, PC-ului.
-  const local = C.aleator(32), tok = await C.token(local, 'token-tel'), st = await C.hkdf(local, new Uint8Array(0), 'secret-tel'), ec = await C.perecheEcdh();
+  // S-E1: numărul aleator al telefonului (nTel) pleacă acum doar ca angajament; îl arătăm abia după ce calculatorul și-l arată pe al lui.
+  const local = C.aleator(32), tok = await C.token(local, 'token-tel'), st = await C.hkdf(local, new Uint8Array(0), 'secret-tel'), ec = await C.perecheEcdh(), nTel = C.b64(C.aleator(32));
   let x;
-  try { x = await cere({ a: 'imperecheaza', canal, tokTel: tok, cheie: await C.sigileaza(ki.sprePc, canal, 'ip', 0, { pub: ec.public, t: C.b64(st), nume: numeAparat() }) }, ki.token); }
+  try { x = await cere({ a: 'imperecheaza', canal, tokTel: tok, cheie: await C.sigileaza(ki.sprePc, canal, 'ip', 0, { pub: ec.public, t: C.b64(st), nume: numeAparat(), c: await C.angajament(C.dinB64(nTel)) }) }, ki.token); }
   catch { throw new Error(T('tel.e.releu')); }
   if (x.cod === 403) throw new Error(T('tel.e.folosit'));
   if (x.cod === 429) throw new Error(T('tel.e.multe'));
   if (x.cod !== 200 || !x.r?.cheie) throw new Error(T('tel.e.raspuns'));
-  let k;
-  try { const pc = (await C.desigileaza(ki.spreTel, canal, 'it', x.r.cheie)).date; k = await C.cheiSesiune(canal, secret, await C.secretComun(ec.privat, pc.pub), st); }
+  let k, cPc;
+  try { const pc = (await C.desigileaza(ki.spreTel, canal, 'it', x.r.cheie)).date; if (typeof pc.c !== 'string') throw 0; cPc = pc.c; k = await C.cheiSesiune(canal, secret, await C.secretComun(ec.privat, pc.pub), st); }
   catch { throw new Error(T('tel.e.cod')); }
   // Gata abia când PC-ul răspunde cu cheia nouă: așa știm că exact el a primit secretul nostru.
   const s = { v: 1, canal, tok, kTP: k.tp, kPT: k.pt, nT: 0, nP: 0, id: 0, creat: Date.now() }, kP = await C.cheie(k.pt), pana = Date.now() + 2 * mediu.rabdare;
@@ -77,7 +78,18 @@ export async function imperecheaza(cod) {
     if (y.cod !== 200) break;
     for (const m of y.r?.mesaje ?? []) {
       s.id = Math.max(s.id, m.i);
-      try { const p = await C.desigileaza(kP, canal, 'pt', m.d); if (p.n > s.nP) { s.nP = p.n; if (p.date?.l?.some((e) => e.imp)) { const vechi = citeste(); mem().setItem(CHEIE, JSON.stringify(s)); scos = null; if (vechi && vechi.canal !== canal) cere({ a: 'sterge', canal: vechi.canal }, vechi.tok, 8000).catch(() => {}); return C.codScurt(s.kTP, s.kPT); } } } catch {}
+      let imp = null;
+      try { const p = await C.desigileaza(kP, canal, 'pt', m.d); if (p.n > s.nP) { s.nP = p.n; imp = p.date?.l?.find((e) => e?.imp) ?? null; } } catch {}
+      if (!imp) continue;
+      // Numărul calculatorului trebuie să fie exact cel la care s-a angajat; altfel cineva s-a pus la mijloc.
+      let bun = false; try { bun = typeof imp.n === 'string' && (await C.angajament(C.dinB64(imp.n))) === cPc; } catch {}
+      if (!bun) { cere({ a: 'sterge', canal }, tok, 8000).catch(() => {}); throw new Error(T('tel.e.cod')); }
+      const n = s.nT + 1; s.nT = n;
+      const plic = await C.sigileaza(await C.cheie(s.kTP), canal, 'tp', n, { c: C.b64(C.aleator(9)), nt: nTel });
+      let trimis = false; for (let i = 0; i < 4 && !trimis; i++) { try { trimis = (await cere({ a: 'schimb', canal, rol: 'tel', trimite: [plic], confirm: s.id }, tok, 15_000)).cod === 200; } catch {} if (!trimis) await pauza(1000 * (i + 1)); }
+      if (!trimis) break;
+      const vechi = citeste(); mem().setItem(CHEIE, JSON.stringify(s)); scos = null; if (vechi && vechi.canal !== canal) cere({ a: 'sterge', canal: vechi.canal }, vechi.tok, 8000).catch(() => {});
+      return C.codScurt(s.kTP, s.kPT, imp.n, nTel);
     }
   }
   cere({ a: 'sterge', canal }, tok, 8000).catch(() => {});

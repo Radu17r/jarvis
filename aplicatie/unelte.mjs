@@ -7,6 +7,7 @@ import { homedir } from 'node:os';
 import { unelteProprii } from './plata.mjs';
 import { ATRIBUIRE, locatiaSalvata, met, sursaVreme } from './vreme-met.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis');
 export const MEMORIE = join(PRIVAT, 'memorie.md');
 
@@ -34,13 +35,13 @@ export function prognozaTinuta(text) {
 /** Aduce dinainte prognoza ultimei localități cerute în ultimele 14 zile. Erorile se înghit: e doar o grăbire. */
 export async function vremeaDinainte() {
   const salvata = locatiaSalvata(); // localitatea din Setări are întâietate: e cea întrebată cel mai des
-  let u = null; if (!salvata) { try { u = JSON.parse(readFileSync(ULTIMA, 'utf8')); } catch { return null; } }
+  let u = null; if (!salvata) { try { u = parseJson(readFileSync(ULTIMA, 'utf8')); } catch { return null; } }
   const loc = salvata || (u?.loc && Date.now() - Date.parse(u.la) <= 14 * 864e5 ? u.loc : null); if (!loc) return null;
   try { await prognoza(loc, 3, { dinainte: true }); return loc; } catch { return null; }
 }
 /** Ultima localitate cerută la vreme (vreme-ultima.json), dacă e din ultimele 14 zile; altfel ''. */
 export function ultimaLocalitate() {
-  try { const u = JSON.parse(readFileSync(ULTIMA, 'utf8')); return u?.loc && Date.now() - Date.parse(u.la) <= 14 * 864e5 ? String(u.loc).slice(0, 60) : ''; } catch { return ''; }
+  try { const u = parseJson(readFileSync(ULTIMA, 'utf8')); return u?.loc && Date.now() - Date.parse(u.la) <= 14 * 864e5 ? String(u.loc).slice(0, 60) : ''; } catch { return ''; }
 }
 /** „46.2,21.3”: coordonate aproximative (de la telefon), folosite direct, fără căutarea după nume. */
 const COORD = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;

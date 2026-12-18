@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync,
 import { basename, isAbsolute, join } from 'node:path';
 import { PRIVAT } from './config.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const FISIER = join(PRIVAT, 'programate.json');
 export const ZILE = ['duminica', 'luni', 'marti', 'miercuri', 'joi', 'vineri', 'sambata'];
 export const FELURI = ['data', 'orar', 'export', 'fisier', 'mail'], ACTIUNI = ['reteta', 'cerere', 'anunt', 'transcrie'];
@@ -83,7 +84,7 @@ export function urmatoarea(d, dupa = Date.now()) {
 }
 
 /* ---------- Lista ---------- */
-const citeste = () => { try { const d = JSON.parse(readFileSync(FISIER, 'utf8')); return Array.isArray(d?.lista) ? d : { lista: [] }; } catch { return { lista: [] }; } };
+const citeste = () => { try { const d = parseJson(readFileSync(FISIER, 'utf8')); return Array.isArray(d?.lista) ? d : { lista: [] }; } catch { return { lista: [] }; } };
 const scrie = (d) => { mkdirSync(PRIVAT, { recursive: true }); writeFileSync(FISIER + '.nou', JSON.stringify(d, null, 1)); renameSync(FISIER + '.nou', FISIER); return d; };
 export const lista = () => citeste().lista;
 

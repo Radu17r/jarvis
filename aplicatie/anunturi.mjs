@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+import { parseJson } from './json-sigur.mjs';
 export const GRADE = ['urgent', 'azi', 'cand'];
 // Aplicațiile în care omul e de obicei într-un apel sau prezintă (numele procesului, fără .exe).
 export const APELURI = new Set(['teams', 'ms-teams', 'msteams', 'zoom', 'webex', 'ciscowebexstart', 'skype', 'discord', 'slack', 'whatsapp', 'signal', 'telegram', 'facetime']);
@@ -74,7 +75,7 @@ export function creeazaPoarta({ publica, ocupat = () => null, pornit = () => tru
 export const felAnunt = (extra = {}) => { const f = String(extra?.fel ?? extra?.panou ?? '').trim(); return /^[a-z0-9-]{2,40}$/.test(f) ? f : null; };
 export const PRAG_RESPINS = 3;
 export function creeazaRespingeri(fisier) {
-  const citeste = () => { try { const o = JSON.parse(readFileSync(fisier, 'utf8')); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+  const citeste = () => { try { const o = parseJson(readFileSync(fisier, 'utf8')); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
   const scrie = (o) => { mkdirSync(dirname(fisier), { recursive: true }); writeFileSync(fisier + '.nou', JSON.stringify(o)); renameSync(fisier + '.nou', fisier); };
   return {
     /** Încă o respingere. Întoarce { numar, intreaba }: `intreaba` e true o singură dată, la a treia. */

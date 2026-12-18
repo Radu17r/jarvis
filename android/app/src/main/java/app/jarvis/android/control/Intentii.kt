@@ -50,7 +50,17 @@ object Intentii {
             ?: toate.firstOrNull { Text.curat(it.nume).split(' ').contains(cautat) }
             ?: toate.firstOrNull { Text.curat(it.nume).contains(cautat) }
             ?: toate.firstOrNull { it.pachet.substringAfterLast('.').lowercase() == cautat.replace(" ", "") }
+            // Telefonul în engleză (sau modelul care traduce): „ceas” e „Clock”, „setări” e „Settings”.
+            ?: SINONIME[cautat]?.let { alt -> toate.firstOrNull { Text.curat(it.nume) == alt } ?: toate.firstOrNull { Text.curat(it.nume).startsWith(alt) } }
     }
+
+    private val SINONIME = mapOf(
+        "ceas" to "clock", "ceasul" to "clock", "setari" to "settings", "setarile" to "settings", "mesaje" to "messages", "mesajele" to "messages",
+        "telefon" to "phone", "contacte" to "contacts", "contactele" to "contacts", "poze" to "photos", "pozele" to "photos", "fotografii" to "photos",
+        "galerie" to "gallery", "galeria" to "gallery", "camera" to "camera", "fisiere" to "files", "fisierele" to "files", "harti" to "maps", "hartile" to "maps",
+        "calendar" to "calendar", "calculator" to "calculator", "vreme" to "weather", "vremea" to "weather", "magazin play" to "play store", "muzica" to "music",
+        "inregistrator" to "recorder", "reportofon" to "recorder", "note" to "notes", "notite" to "notes",
+    )
 
     /** Pornește o activitate din serviciul de accesibilitate, dacă e pornit: el are voie și când Jarvis nu e în față. */
     fun porneste(c: Context, i: Intent): Boolean {

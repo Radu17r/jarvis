@@ -2,7 +2,7 @@
 // Fereastra poate rămâne în spatele altor programe sau poate să nu se deschidă deloc; calea scrisă merge oricând.
 import { t } from './i18n.mjs';
 
-const el = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.flat(Infinity).filter((x) => x != null)); return e; };
+const el = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p ?? {})) { if (k.startsWith('aria-') || k.startsWith('data-') || k === 'role' || k === 'for') { if (v != null) e.setAttribute(k, v); } else e[k] = v; } e.append(...copii.flat(Infinity).filter((x) => x != null)); return e; }; // aria-* ca atribute (QA X2)
 
 /** Pentru butonul care deschide fereastra: spune întâi unde să o caute, apoi așteaptă răspunsul (cel mult 4 minute, pe server). */
 export const cuFereastra = (spune, f) => () => { spune(t('ac.deschisa')); return f(); };

@@ -10,6 +10,7 @@ import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path
 import { PRIVAT, config } from './config.mjs';
 import { setariMedia } from './media-setari.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const DOSAR = join(PRIVAT, 'previzualizari'), FISIER = join(DOSAR, 'lista.json'), PASTREZ = 12;
 export const LIMITE = { segment: 8 * 1048576, bucata: 96_000, nota: 2000, note: 400 };
 
@@ -62,7 +63,7 @@ export function timecod(sec, fps = 0) {
 
 /* ---------- Lista previzualizărilor ---------- */
 let lista = null;
-const incarca = () => { if (lista) return lista; try { const o = JSON.parse(readFileSync(FISIER, 'utf8')); lista = o?.v === 1 && Array.isArray(o.lista) ? o.lista : []; } catch { lista = []; } for (const p of lista) if (p.stare === 'lucru') { p.stare = 'esuat'; p.eroare = 'oprit'; } return lista; };
+const incarca = () => { if (lista) return lista; try { const o = parseJson(readFileSync(FISIER, 'utf8')); lista = o?.v === 1 && Array.isArray(o.lista) ? o.lista : []; } catch { lista = []; } for (const p of lista) if (p.stare === 'lucru') { p.stare = 'esuat'; p.eroare = 'oprit'; } return lista; };
 const salveaza = () => { mkdirSync(DOSAR, { recursive: true }); writeFileSync(FISIER + '.nou', JSON.stringify({ v: 1, lista })); renameSync(FISIER + '.nou', FISIER); };
 export const previzualizare = (id) => incarca().find((p) => p.id === id) ?? null;
 /** Ce află ecranul. Calea sursei și a fișierului de observații ajung doar la pagina de pe calculator. */

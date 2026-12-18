@@ -8,6 +8,7 @@ import { anteteAcces } from './acces-local.mjs';
 import { marcheazaText } from './eticheta-ai.mjs';
 import { dosarIesire, rezultate, setariNoapte, ziua } from './noapte.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const F_ULTIM = join(PRIVAT, 'noapte', 'brief.json');
 const curat = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
 const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`);
@@ -104,7 +105,7 @@ export function lucrurileDeAzi(b) {
 }
 
 /* ---------- Strângerea datelor, fișierul și ceasul ---------- */
-const citesteUltim = () => { try { const o = JSON.parse(readFileSync(F_ULTIM, 'utf8')); return o?.v === 1 ? o : null; } catch { return null; } };
+const citesteUltim = () => { try { const o = parseJson(readFileSync(F_ULTIM, 'utf8')); return o?.v === 1 ? o : null; } catch { return null; } };
 /** Ultimul briefing făcut: { zi, la, cale, scurt, text } sau null. */
 export const ultimulBrief = () => citesteUltim();
 

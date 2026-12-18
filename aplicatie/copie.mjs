@@ -8,13 +8,18 @@ import { fileURLToPath } from 'node:url';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { PRIVAT, config } from './config.mjs';
 
+import { eSecret } from './clase-actiuni.mjs';
+import { parseJson } from './json-sigur.mjs';
 const STARE = join(PRIVAT, 'copie.json'), IMPLICIT = join(PRIVAT, 'copii');
-const VERSIUNE = (() => { try { return JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'package.json'), 'utf8')).version; } catch { return '?'; } })();
+const VERSIUNE = (() => { try { return parseJson(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'package.json'), 'utf8')).version; } catch { return '?'; } })();
 export const PAROLA_MIN = 8, SAPTAMANA = 7 * 864e5, PASTREZ_AUTO = 8;
 const FISIER_MAX = 1024 ** 3; // un fișier mai mare de 1 GB nu intră în copie
-// Ce intră: fișierele lui Jarvis din folderul de date. Legătura cu telefonul, motoarele descărcate și conversațiile vechi importate nu intră: se refac pe calculatorul nou.
-const FISIERE = ['config.json', 'memorie.md', 'istoric.jsonl', 'consum.json', 'plan.json', 'liniste.json', 'coada.json', 'clienti.json', 'bugete.json', 'gust.json'], DOSARE = ['rezumate', 'raport'];
-const PERMIS = (n) => FISIERE.includes(n) || ['manifest.json', 'chei.json', 'proiecte/registru.md', 'proiecte/taskuri.md'].includes(n) || DOSARE.some((d) => n.startsWith(d + '/'));
+// Ce intră: tot folderul de date al lui Jarvis (QA D15: orele, notele, mementourile, rețetele, locurile, programările, vorbirea), în afară de
+// chei și legături (telefoane, releu, cheia paginii, cheile DPAPI), cache-uri, motoarele descărcate, conversațiile vechi importate, copiile însele
+// și fișierele de lucru (.nou, .stricat, jurnale). Toate acestea se refac pe calculatorul nou.
+const DOSARE_AFARA = new Set(['motoare', 'copii', 'inainte-de-restaurare', 'conversatii', 'voce-cache', 'cache', 'descarcari', 'claude', 'lucru', 'node_modules', 'tmp', 'temp']);
+const FISIER_AFARA = (n) => eSecret('\\' + n) || /(^|\/)(port\.txt|lacat|.*\.(nou|log|tmp|lock|bak)|.*\.stricat[^/]*|copie\.json)$/i.test(n);
+const PERMIS = (n) => ['manifest.json', 'chei.json', 'proiecte/registru.md', 'proiecte/taskuri.md'].includes(n) || (!DOSARE_AFARA.has(n.split('/')[0]) && !FISIER_AFARA(n));
 
 /* ---------- Zip cu AES-256 (AE-2) ---------- */
 const SEMN = { local: 0x04034b50, central: 0x02014b50, sfarsit: 0x06054b50 };
@@ -107,16 +112,17 @@ function deschidePlic(comentariu, parola) {
 
 /* ---------- Ce intră în copie ---------- */
 function dinDosar(baza, rel, lista) {
-  for (const e of readdirSync(join(baza, rel), { withFileTypes: true })) {
-    const r = rel + '/' + e.name;
-    if (e.isDirectory()) dinDosar(baza, r, lista); else if (e.isFile() && !e.name.endsWith('.nou') && statSync(join(baza, r)).size <= FISIER_MAX) lista.push({ nume: r, date: readFileSync(join(baza, r)) });
+  let intrari = []; try { intrari = readdirSync(rel ? join(baza, rel) : baza, { withFileTypes: true }); } catch { return; }
+  for (const e of intrari) {
+    const r = rel ? rel + '/' + e.name : e.name;
+    if (e.isDirectory()) { if (!(rel === '' && DOSARE_AFARA.has(e.name))) dinDosar(baza, r, lista); }
+    else if (e.isFile() && PERMIS(r) && !['manifest.json', 'chei.json'].includes(r)) { try { if (statSync(join(baza, r)).size <= FISIER_MAX) lista.push({ nume: r, date: readFileSync(join(baza, r)) }); } catch {} }
   }
 }
 /** Strânge fișierele. `chei`: { claude, chatgpt } în clar, doar dacă omul a bifat; ajung numai în zipul criptat. */
 export function aduna({ chei: cheiApi = null, dosar = PRIVAT, acum = new Date() } = {}) {
   const lista = [];
-  for (const f of FISIERE) { const c = join(dosar, f); if (existsSync(c) && statSync(c).size <= FISIER_MAX) lista.push({ nume: f, date: readFileSync(c) }); }
-  for (const d of DOSARE) if (existsSync(join(dosar, d))) dinDosar(dosar, d, lista);
+  dinDosar(dosar, '', lista);
   // Registrul de proiecte și lista de taskuri ale proprietarului stau în afara folderului de date; intră ca fișiere, ca să poată fi mutate.
   const p = config().personal ?? {};
   for (const [nume, cale] of [['proiecte/registru.md', p.proiecte], ['proiecte/taskuri.md', p.taskuri]]) if (cale && existsSync(cale) && statSync(cale).size <= FISIER_MAX) lista.push({ nume, date: readFileSync(cale) });
@@ -127,10 +133,20 @@ export function aduna({ chei: cheiApi = null, dosar = PRIVAT, acum = new Date() 
 }
 
 /* ---------- Starea și setările copiei (doar pe calculator) ---------- */
-const citeste = () => { try { return { folder: '', auto: true, ...JSON.parse(readFileSync(STARE, 'utf8')) }; } catch { return { folder: '', auto: true }; } };
+const citeste = () => { try { return { folder: '', auto: true, ...parseJson(readFileSync(STARE, 'utf8')) }; } catch { return { folder: '', auto: true }; } };
 const scrie = (s) => { writeFileSync(STARE + '.nou', JSON.stringify(s)); renameSync(STARE + '.nou', STARE); return s; };
 const folderul = (s = citeste()) => s.folder || IMPLICIT;
 const E_COPIE = /^jarvis-copie-(auto-)?\d{4}-\d\d-\d\d-\d{4,6}\.zip$/;
+/** Zipul e întreg: are sfârșitul, cuprinsul și fiecare intrare în marginile fișierului (o copie tăiată de un disc plin nu e). */
+function intreaga(fisier) {
+  try { const z = readFileSync(fisier), { intrari } = cuprins(z); return intrari.length > 0 && intrari.every((e) => e.loc + 30 <= z.length && z.readUInt32LE(e.loc) === SEMN.local && e.loc + 30 + z.readUInt16LE(e.loc + 26) + z.readUInt16LE(e.loc + 28) + e.stransa <= z.length); } catch { return false; }
+}
+/** Scrie copia, o redeschide și o verifică; o copie care nu se deschide întreagă se șterge și dă eroare. */
+function scrieVerificat(fisier, zip, parola, cate) {
+  writeFileSync(fisier + '.nou', zip);
+  try { if (citesteZip(readFileSync(fisier + '.nou'), parola).length !== cate) throw 0; renameSync(fisier + '.nou', fisier); }
+  catch { rmSync(fisier + '.nou', { force: true }); throw gresit('Copia nu s-a scris întreagă (poate discul e plin). Nu am păstrat-o; încearcă din nou sau alege alt folder.'); }
+}
 function copiile(folder) {
   try { return readdirSync(folder).filter((n) => E_COPIE.test(n)).map((n) => { const st = statSync(join(folder, n)); return { nume: n, la: st.mtimeMs, marime: st.size, auto: n.includes('-auto-') }; }).sort((a, b) => b.la - a.la); } catch { return []; }
 }
@@ -161,7 +177,7 @@ const numeFisier = (acum, auto) => `jarvis-copie-${auto ? 'auto-' : ''}${acum.to
 export function exporta({ parola, chei: cheiApi = null, acum = new Date() } = {}) {
   verificaParola(parola); const folder = folderul(); mkdirSync(folder, { recursive: true });
   const lista = aduna({ chei: cheiApi, acum }), fisier = join(folder, numeFisier(acum, false));
-  writeFileSync(fisier, faZip(lista, parola, { acum }));
+  scrieVerificat(fisier, faZip(lista, parola, { acum }), parola, lista.length);
   return { ...stareCopie(), fisier, fisiere: lista.length, cuChei: lista.some((x) => x.nume === 'chei.json') };
 }
 /** Copia automată: fără chei API, închisă cu o parolă făcută pe loc, pusă în plicul pe care îl deschide doar parola omului. Păstrează ultimele opt. */
@@ -169,14 +185,15 @@ export function exportaAuto({ acum = new Date() } = {}) {
   const s = citeste(); if (!s.pub) return null;
   const folder = folderul(s); mkdirSync(folder, { recursive: true });
   const { parolaZip, comentariu } = inchidePlic(s), fisier = join(folder, numeFisier(acum, true));
-  writeFileSync(fisier, faZip(aduna({ acum }), parolaZip, { comentariu, acum }));
-  for (const v of copiile(folder).filter((x) => x.auto).slice(PASTREZ_AUTO)) rmSync(join(folder, v.nume), { force: true });
+  const lista = aduna({ acum }); scrieVerificat(fisier, faZip(lista, parolaZip, { comentariu, acum }), parolaZip, lista.length);
+  // Doar copiile întregi se socotesc între cele opt păstrate: una tăiată nu împinge afară una bună.
+  for (const v of copiile(folder).filter((x) => x.auto && intreaga(join(folder, x.nume))).slice(PASTREZ_AUTO)) rmSync(join(folder, v.nume), { force: true });
   return fisier;
 }
 /** E timpul pentru copia săptămânii? */
 export function trebuieAuto(acum = Date.now()) {
   const s = citeste(); if (s.auto === false || !s.pub) return false;
-  const ultima = copiile(folderul(s)).find((x) => x.auto)?.la ?? 0;
+  const f = folderul(s), ultima = copiile(f).find((x) => x.auto && intreaga(join(f, x.nume)))?.la ?? 0;
   return acum - ultima >= SAPTAMANA;
 }
 export function pornesteCopie(jurnal = console.error) {
@@ -197,7 +214,7 @@ export async function restaureaza({ fisier, parola, scrieCheia = null, dupa = nu
   if (typeof parola !== 'string' || !parola) throw gresit('Scrie parola copiei.');
   const zip = readFileSync(cale), { comentariu } = cuprins(zip), intrari = citesteZip(zip, comentariu.startsWith(MARCA) ? deschidePlic(comentariu, parola) : parola);
   const dupaNume = new Map(intrari.map((x) => [x.nume, x.date]));
-  let manifest; try { manifest = JSON.parse(dupaNume.get('manifest.json').toString('utf8')); } catch { manifest = null; }
+  let manifest; try { manifest = parseJson(dupaNume.get('manifest.json')); } catch { manifest = null; }
   if (manifest?.aplicatie !== 'jarvis') throw gresit('Fișierul nu e o copie de siguranță Jarvis.');
   for (const n of dupaNume.keys()) if (!PERMIS(n) || n.includes('..') || n.includes('\\') || n.startsWith('/') || n.includes(':')) throw gresit('Copia are fișiere pe care nu le cunosc. Nu am atins nimic.');
 
@@ -208,9 +225,9 @@ export async function restaureaza({ fisier, parola, scrieCheia = null, dupa = nu
     mkdirSync(dirname(tinta), { recursive: true }); writeFileSync(tinta + '.nou', date); renameSync(tinta + '.nou', tinta);
   };
   // Configurarea: folderul de lucru rămâne cel din copie doar dacă poate exista și aici; registrele proprietarului care lipsesc aici se pun în folderul de date.
-  let cfg = null; try { cfg = JSON.parse(dupaNume.get('config.json').toString('utf8')); } catch {}
+  let cfg = null; try { cfg = parseJson(dupaNume.get('config.json')); } catch {}
   if (cfg && typeof cfg === 'object') {
-    const acumCfg = existsSync(join(dosar, 'config.json')) ? (() => { try { return JSON.parse(readFileSync(join(dosar, 'config.json'), 'utf8')); } catch { return {}; } })() : {};
+    const acumCfg = existsSync(join(dosar, 'config.json')) ? (() => { try { return parseJson(readFileSync(join(dosar, 'config.json'), 'utf8')); } catch { return {}; } })() : {};
     let folder = cfg.folder; try { if (!folder || !isAbsolute(folder)) throw 0; mkdirSync(folder, { recursive: true }); } catch { folder = acumCfg.folder ?? ''; }
     cfg.folder = folder;
     // O copie poate veni de la altcineva (M5): setările trec prin aceleași verificări ca din pagină; comanda de pornire a vocii, Autonom și partea „personal”

@@ -1,5 +1,5 @@
 import { creeazaGraf } from './graf.mjs';
-import { aplicaLimba, dinServer, limba, limbaAscultare, numeAgent, puneLimba, t as T } from './i18n.mjs';
+import { aplicaLimba, dinServer, inLei, limba, limbaAscultare, numeAgent, puneCurs, puneLimba, t as T } from './i18n.mjs';
 import { creeazaRaport } from './raport.mjs';
 import { asteptareTacere, curata, cheamaJarvis, corecteazaNumele, textRostit } from './router.mjs';
 import { scena } from './scena.mjs';
@@ -50,7 +50,7 @@ function aplicaTextele() {
   if (stareJ) { agentiPusi = ''; puneAgentii(stareJ.agenti); } graf.laLimba(); raport.laLimba(); activitate.laLimba(); urmeaza.deseneaza();
 }
 function aplicaSetari(nou) {
-  const veche = S.limba; S = { ...S, ...nou }; try { localStorage.setItem('jarvis-aspect', JSON.stringify({ limba: S.limba, tema: S.tema, text: S.text })); } catch {}
+  const veche = S.limba; S = { ...S, ...nou }; puneCurs(Number(S.cursLei)); try { localStorage.setItem('jarvis-aspect', JSON.stringify({ limba: S.limba, tema: S.tema, text: S.text })); } catch {}
   aplicaAspectul(); if (S.limba !== veche) aplicaTextele();
   if (S.voce.nume !== vocea) { vocea = S.voce.nume; marcheazaVocea(); }
   trezire?.prag?.(1 - S.voce.sensibilitate);
@@ -102,7 +102,7 @@ function incepe(t) { t.lucreaza = true; t.el.classList.add('lucreaza'); t.el.que
 function sursa(m) {
   if (!m?.model || !['gratuit', 'api', 'abonament', 'chatgpt', 'openai'].includes(m.portofel)) return '';
   const model = m.model === 'Local' ? T('model.local') + (m.modelLocal ? ' (' + m.modelLocal + ')' : '') : m.model === 'Fără model' ? T('model.faramodel') : m.model;
-  return [m.model === 'Fără model' ? '' : T('l.ai'), model, T('sursa.' + m.portofel), m.portofel === 'api' && m.cost > 0 ? '$' + (m.cost < 0.01 ? m.cost.toFixed(4) : m.cost.toFixed(2)) : ''].filter(Boolean).join(' · ');
+  return [m.model === 'Fără model' ? '' : T('l.ai'), model, T('sursa.' + m.portofel), m.portofel === 'api' && m.cost > 0 ? '$' + (m.cost < 0.01 ? m.cost.toFixed(4) : m.cost.toFixed(2)) + (m.cost >= 0.01 ? ' (' + inLei(m.cost) + ')' : '') : ''].filter(Boolean).join(' · ');
 }
 function incheie(t, text, eroare, meta) {
   scrieUmplutura(t, ''); t.viu?.remove(); Object.assign(t, { viu: null, curent: '', lucreaza: false, netrimisa: false }); t.el.classList.remove('lucreaza'); t.el.querySelectorAll('.acord, .alarma').forEach((x) => x.remove());
@@ -742,8 +742,9 @@ if (PC) {
   if (location.hash === '#raport') arataVederea('raport');
   if (location.hash === '#setari') arataVederea('setari');
 } else {
-  const { porneste } = await import('./telefon.mjs'); leg = await porneste({ laConectare: () => { arataStarea(); android?.laConectare(); urmeaza.incarca(); } });
-  pornesteTurul();
+  // Turul de bun venit apare doar după prima conectare reușită: nu peste formularul de legare sau peste mesajul „deconectat” (QA A5).
+  let turPornit = false;
+  const { porneste } = await import('./telefon.mjs'); leg = await porneste({ laConectare: (o) => { arataStarea(); android?.laConectare(); urmeaza.incarca(); if (!turPornit && !o?.initial) { turPornit = true; pornesteTurul(); } } });
   // În aplicația Jarvis pentru Android: pașii ceruți de Jarvis se execută pe telefon, iar la fiecare conectare pleacă starea telefonului și rezumatul săptămânii, dacă e unul netrimis.
   // În orice alt browser leagaAndroid întoarce null și pagina rămâne cum era.
   // Cardurile de acord devin notificări cu Da și Nu: în aplicația Android le arată ea, în browserul telefonului pagina.

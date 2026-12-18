@@ -95,5 +95,5 @@ export function propuneri(lista = null) {
 }
 export function catalog() {
   const st = setari().module, scosi = config().agentiScosi ?? [], toti = new Map(agenti().map((a) => [a.id, a])), propuse = new Set(propuneri());
-  return { propuse: [...propuse], liberi: MODULE.filter((m) => !m.setare && !m.nucleu && !pornit(m.id, st)).map((m) => ({ modul: m.id, depinde: m.depinde ?? [], cere: m.cere ?? [], propus: propuse.has(m.id) })).sort((a, b) => b.propus - a.propus), scosi: scosi.map((id) => ({ id, nume: toti.get(id)?.nume ?? id })) };
+  return { propuse: [...propuse], liberi: MODULE.filter((m) => !m.setare && !m.nucleu && !pornit(m.id, st)).map((m) => ({ modul: m.id, cost: m.cost ?? 'gratuit', depinde: m.depinde ?? [], cere: m.cere ?? [], propus: propuse.has(m.id) })).sort((a, b) => b.propus - a.propus), scosi: scosi.map((id) => ({ id, nume: toti.get(id)?.nume ?? id })) };
 }

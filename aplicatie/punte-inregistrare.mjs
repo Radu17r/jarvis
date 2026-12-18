@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PRIVAT } from './config.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const AICI = dirname(fileURLToPath(import.meta.url)), STARE = join(PRIVAT, 'punte', 'stare.json');
 const SEMN_HOOK = 'punte-hook.mjs', SEMN_MCP = 'punte-mcp.mjs', NUME_MCP = 'jarvis';
 const EVENIMENTE = { SessionStart: { ce: 'start', matcher: 'startup|resume|clear|compact' }, SessionEnd: { ce: 'sfarsit' } };
@@ -78,7 +79,7 @@ function scrieSetari(fisier, vechi, nou) {
 /* ---------- Serverul MCP ---------- */
 /** Ce scrie acum în fișierul lui Claude despre serverul „jarvis”. Doar citește. */
 export function stareMcp(cmd = comenzi(), loc = locuri()) {
-  let s = null; try { s = JSON.parse(readFileSync(loc.mcp, 'utf8')).mcpServers?.[NUME_MCP] ?? null; } catch {}
+  let s = null; try { s = parseJson(readFileSync(loc.mcp, 'utf8')).mcpServers?.[NUME_MCP] ?? null; } catch {}
   if (!s) return { pornit: false, strain: false, vechi: false };
   const alNostru = Array.isArray(s.args) && s.args.some((a) => String(a).includes(SEMN_MCP));
   const bun = alNostru && s.command === cmd.mcp.command && s.args.length === 1 && s.args[0] === cmd.mcp.args[0] && (s.env?.JARVIS_DATE ?? '') === (cmd.mcp.env.JARVIS_DATE ?? '');
@@ -91,7 +92,7 @@ export const ruleazaClaude = (exe) => (argumente) => new Promise((gata) => {
 });
 
 /* ---------- Pornit, oprit, stare ---------- */
-const citesteStare = () => { try { const o = JSON.parse(readFileSync(STARE, 'utf8')); return o?.v === 1 ? o : { v: 1, ales: null }; } catch { return { v: 1, ales: null }; } };
+const citesteStare = () => { try { const o = parseJson(readFileSync(STARE, 'utf8')); return o?.v === 1 ? o : { v: 1, ales: null }; } catch { return { v: 1, ales: null }; } };
 function scrieStare(o) { mkdirSync(dirname(STARE), { recursive: true }); writeFileSync(STARE + '.nou', JSON.stringify({ ...citesteStare(), ...o, v: 1 })); renameSync(STARE + '.nou', STARE); }
 
 /** Starea legăturii, fără să schimbe nimic. `ales`: 'pornit', 'oprit' sau null (nealeasă încă: la proprietar înseamnă pornit). */

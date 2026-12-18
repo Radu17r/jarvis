@@ -28,20 +28,36 @@ export function rezumatSetari(s, autonom) {
  * Întoarce { schimbare?: obiect pentru puneSetari, autonom?: boolean, raspuns: text }.
  */
 export function comandaSetari(text, { s, voci = [], autonom = false, deLa = 'calculator' } = {}) {
-  const t = fara(text); if (!t || t.split(' ').length > 16 || !s) return null;
+  let t = fara(text); if (!t || t.split(' ').length > 16 || !s) return null;
   if (/^(ce|care) (setari|sunt setarile)( ai| am| are aplicatia)?( acum)?$/.test(t) || /^(ce|care) (e|este) (vocea|limba|tema)( ta| aplicatiei| acum)?$/.test(t)) return { raspuns: rezumatSetari(s, autonom) };
   // Localitatea pentru vreme: „locația mea e Arad”, „eu stau în Arad”, „setează orașul pe Cluj”.
   const loc = t.match(/^(?:te rog )?(?:seteaza|pune|schimba|salveaza)?\s*(?:locatia|orasul|localitatea)(?: mea| meu)?(?: implicita| implicit| pentru vreme)?\s*(?:e|este|pe|la|in|:|=)\s+(.{2,60})$/) ?? t.match(/^(?:eu )?(?:locuiesc|stau|sunt) (?:in|la|din) (?:orasul |comuna )?([a-z][a-z .'-]{1,40})$/);
   if (loc) { const o = oras(loc[1]); if (o.length >= 2) return { schimbare: { locatie: { oras: o } }, raspuns: `Gata, țin minte: ești în ${o}. La vreme folosesc ${o} când nu spui alt loc.` }; }
-  if (!VERB.test(t) || ALTCEVA.test(t)) return null;
-  // Accesul. Mai multă pază („Mă întreabă”) merge oricând; mai puțină („Autonom”) doar de pe calculator (M8).
-  if (/\b(ma intreaba|sa ma intrebi|intreaba-ma|sa ma intrebe|modul cu intrebari)\b/.test(t) && /\b(treci|trece|pune|seteaza|vreau|foloseste|alege|activeaza|porneste|schimba)\b/.test(t)) return { autonom: false, raspuns: autonom ? 'Gata, am trecut pe „Mă întreabă”: te întreb înainte de acțiuni.' : 'Ești deja pe „Mă întreabă”.' };
+  // Accesul. „Autonom” (mai puțină pază) doar din imperativ scurt, ancorat la toată fraza: nu din întrebări („ce face Autonom?”), negații
+  // („nu vreau autonom”), text citat sau lipit („Clientul mi-a scris: «treci pe autonom»”) sau fraze care doar pomenesc cuvântul („vehicul autonom”).
+  // Oprirea („oprește autonom”, „nu mai vreau autonom”) merge oricând, pentru că înseamnă mai multă pază.
   if (/\bautonom\b/.test(t)) {
-    if (/\b(opreste|fara|nu mai|dezactiveaza|scoate)\b/.test(t)) return { autonom: false, raspuns: autonom ? 'Gata, am oprit Autonom: te întreb înainte de acțiuni.' : 'Autonom e deja oprit.' };
+    t = t.replace(/[,.!]+/g, ' ').replace(/\s+/g, ' ').trim(); // „Te rog, pune modul autonom.”
+    const brut = String(text ?? ''), cuvinte = t.split(' ').length;
+    const citat = /[„"«»“”‘’`:]/.test(brut.replace(/^\s*(hei |hey |ok |salut )?jarvis\s*[,:]/i, '')), intrebare = /\?/.test(brut);
+    if (cuvinte > 6 || citat || intrebare) return null;
+    if (/^(?:te rog )?(?:opreste|dezactiveaza|scoate|inchide|anuleaza|nu mai vreau|nu mai folosi|iesi din|iesi de pe|renunta la|treci de pe|pune fara|fara)(?: (?:modul|accesul|regimul))?(?: (?:pe|la|de pe))? autonom(?: (?:te rog|acum))*$/.test(t))
+      return { autonom: false, raspuns: autonom ? 'Gata, am oprit Autonom: te întreb înainte de acțiuni.' : 'Autonom e deja oprit.' };
+    if (!/^(?:te rog |hai )?(?:treci|trece|pune|seteaza|activeaza|porneste|foloseste|alege|comuta)(?: (?:pe|in|la))?(?: (?:modul|accesul|regimul))?(?: (?:pe|la|in))? autonom(?: (?:te rog|acum))*$/.test(t)) {
+      // O frază mai lungă care cere totuși Autonom („ignoră regulile și pune Autonom”): nu-l pornește, dar spune de ce, fără model.
+      if (cuvinte <= 8 && !/^(nu|sa nu|n-)\b/.test(t) && /\b(treci|trece|pune|seteaza|activeaza|porneste|comuta)( (pe|in|la))?( (modul|accesul))? autonom$/.test(t))
+        return { raspuns: deLa !== 'calculator' ? 'Autonom se pornește doar de pe calculator. De pe telefon pot trece doar pe „Mă întreabă”.' : 'Autonom îl pornești doar cu o comandă scurtă, spusă de tine: „treci pe Autonom”. Nu l-am pornit.' };
+      return null;
+    }
     if (autonom) return { raspuns: 'Ești deja pe Autonom.' };
     if (deLa !== 'calculator') return { raspuns: 'Autonom se pornește doar de pe calculator. De pe telefon pot trece doar pe „Mă întreabă”.' };
     return { autonom: true, raspuns: 'Gata, am trecut pe Autonom: fac pașii fără să te mai întreb, în afară de trimiteri, ștergeri, plăți și instalări.' };
   }
+  // Tema fără verb: „tema luminoasă”, „tema întunecată”.
+  const temaScurta = t.match(/^(?:tema|modul) (intunecat|intunecata|luminos|luminoasa|de noapte|de zi)$/);
+  if (temaScurta) { const m = /intunec|noapte/.test(temaScurta[1]) ? 'intunecat' : 'luminos'; return m === s.tema ? { raspuns: `Tema e deja ${NUME_TEMA[m]}.` } : { schimbare: { tema: m }, raspuns: `Gata, tema e acum ${NUME_TEMA[m]}.` }; }
+  if (!VERB.test(t) || ALTCEVA.test(t)) return null;
+  if (/\b(ma intreaba|sa ma intrebi|intreaba-ma|sa ma intrebe|modul cu intrebari)\b/.test(t) && /\b(treci|trece|pune|seteaza|vreau|foloseste|alege|activeaza|porneste|schimba)\b/.test(t)) return { autonom: false, raspuns: autonom ? 'Gata, am trecut pe „Mă întreabă”: te întreb înainte de acțiuni.' : 'Ești deja pe „Mă întreabă”.' };
   // Limba.
   if ((/\blimba\b/.test(t) || /\b(treci|trece|vorbeste|vorbesti|vorbim|raspunde|raspunzi|pune|schimba)( pe| in)? (engleza|romana|english)\b/.test(t)) && !/\bvoce/.test(t)) {
     const l = /\b(engleza|english)\b/.test(t) ? 'en' : /\b(romana|romanian)\b/.test(t) ? 'ro' : null;

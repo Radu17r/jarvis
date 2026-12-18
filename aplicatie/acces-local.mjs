@@ -5,19 +5,20 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { parseJson } from './json-sigur.mjs';
 export const FISIER_ACCES = 'acces.json';
 const BUNA = /^[0-9a-f]{64}$/;
 
 /** Cheia din dosar; dacă lipsește sau e stricată, se face una nouă. */
 export function cheieLocala(dosar) {
   const f = join(dosar, FISIER_ACCES);
-  try { const o = JSON.parse(readFileSync(f, 'utf8')); if (BUNA.test(o?.cheie)) return o.cheie; } catch {}
+  try { const o = parseJson(readFileSync(f, 'utf8')); if (BUNA.test(o?.cheie)) return o.cheie; } catch {}
   const cheie = randomBytes(32).toString('hex');
   writeFileSync(f + '.nou', JSON.stringify({ cheie }), { mode: 0o600 }); renameSync(f + '.nou', f);
   return cheie;
 }
 /** Cheia, doar citită (pentru procesele care nu o fac ele): null dacă Jarvis nu a pornit niciodată. */
-export function citesteCheia(dosar) { try { const o = JSON.parse(readFileSync(join(dosar, FISIER_ACCES), 'utf8')); return BUNA.test(o?.cheie) ? o.cheie : null; } catch { return null; } }
+export function citesteCheia(dosar) { try { const o = parseJson(readFileSync(join(dosar, FISIER_ACCES), 'utf8')); return BUNA.test(o?.cheie) ? o.cheie : null; } catch { return null; } }
 /** Antetele pentru o cerere de la un proces al lui Jarvis. */
 export const anteteAcces = (dosar) => { const k = citesteCheia(dosar); return { 'x-jarvis': '1', ...(k ? { 'x-jarvis-cheie': k } : {}) }; };
 

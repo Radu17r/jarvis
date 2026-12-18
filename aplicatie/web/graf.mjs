@@ -7,7 +7,7 @@ import { descriereAgent, limba, loc, numeAgent, t as T, tn } from './i18n.mjs';
 import { MODULE } from './module.mjs';
 
 const $ = (s) => document.querySelector(s);
-const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.flat(Infinity).filter((x) => x != null && x !== false)); return e; };
+const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p ?? {})) { if (k.startsWith('aria-') || k.startsWith('data-') || k === 'role' || k === 'for') { if (v != null) e.setAttribute(k, v); } else e[k] = v; } e.append(...copii.flat(Infinity).filter((x) => x != null && x !== false)); return e; }; // aria-* și role ca atribute (QA X2)
 // replaceChildren scrie „null” pentru golurile lăsate de condiții: le scoatem înainte.
 const pune = (el, ...copii) => el.replaceChildren(...copii.flat(Infinity).filter((x) => x != null && x !== false));
 const TEL = '@telefon', VOR = '@vorbire', CC = '@claude-code', CATALOG = '@catalog';
@@ -111,7 +111,8 @@ export function creeazaGraf({ leg, laSetari = null, laClaudeCode = null, laPagin
     const parti = [inapoi(a), h('div', { className: 'ec-cap' }, h('h2', { id: 'ec-titlu', tabIndex: -1, textContent: a.nume }), a.descriere ? nota(a.descriere) : null, h('p', { className: 'ec-stare', textContent: T('ec.st.' + st) }))];
     if (mesaj) parti.push(mesaj instanceof Node ? mesaj : nota(mesaj, 'nota ec-mesaj'));
     // Vorbește cu el: conversația principală, cu cererea îndreptată spre el.
-    if (a.fel !== 'functie' && !SPECIALI.has(a.id) && a.val !== 2 && !a.oprit) parti.push(h('div', { className: 'butoane' }, buton(T('ec.vorbeste', a.nume), () => laVorbeste?.(T('ec.vorbeste.prefix', a.nume)), 'buton plin')));
+    // Și funcțiile cu pagină proprie (Calendar, Jurnal de ieșiri…): se vorbește cu ele la fel (QA UX).
+    if ((a.fel !== 'functie' || a.modul) && !SPECIALI.has(a.id) && a.val !== 2 && !a.oprit) parti.push(h('div', { className: 'butoane' }, buton(T('ec.vorbeste', a.nume), () => laVorbeste?.(T('ec.vorbeste.prefix', a.nume)), 'buton plin')));
     if (a.val === 2) parti.push(nota(T('ec.neconectat')), h('div', { className: 'butoane' }, buton(T('ec.leaga'), () => laVorbeste?.(T('ec.leaga.fraza', a.nume)), 'buton plin')));
     // Ce poate face: paginile lui (aceleași foi ca peste tot, deschise doar pe partea lui).
     if (m?.pagini?.length) {
@@ -165,7 +166,7 @@ export function creeazaGraf({ leg, laSetari = null, laClaudeCode = null, laPagin
       if (t0 !== tura) return;
       pune(lista, ...(catalog.liberi.length ? catalog.liberi.map((x) => h('div', { className: 'ec-card ec-oferta' + (x.propus ? ' propus' : '') },
         h('b', { textContent: T('ag.' + x.modul) }), x.propus ? nota(T('cat.propus'), 'nota ec-propus') : null, h('p', { textContent: T('ag.' + x.modul + '.d') }),
-        nota(T('cat.exemplu', T('ag.' + x.modul + '.ex'))), nota(T('cat.acces', T('ag.' + x.modul + '.acces'))), nota(T('cat.cost', T('cat.cost.gratuit'))),
+        nota(T('cat.exemplu', T('ag.' + x.modul + '.ex'))), nota(T('cat.acces', T('ag.' + x.modul + '.acces'))), nota(T('cat.cost', T('cat.cost.' + (x.cost === 'model' ? 'model' : 'gratuit')))),
         x.cere.length ? nota(T('cat.cere', x.cere.map((c) => T('cat.cere.' + c)).join(', '))) : null,
         x.depinde.length ? nota(T('cat.depinde', x.depinde.map((d) => T('ag.' + d)).join(', '))) : null,
         h('div', { className: 'butoane' }, buton(T('cat.angajeaza'), async (e) => {

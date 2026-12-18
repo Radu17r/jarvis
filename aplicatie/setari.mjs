@@ -13,7 +13,7 @@ export const IMPLICITE = {
   limba: 'ro', tema: 'intunecat', text: 'normal',
   // `ro` și `en`: vocea aleasă pe limbă (gol = o alege Jarvis); `efect`: tratamentul ușor „Jarvis”; `invata`: învață din mers cum vorbești.
   voce: { nume: 'Emil', viteza: 1.05, sensibilitate: 0.5, tasta: '', intrerupere: false, ro: '', en: '', efect: false, invata: true, rapid: false, cuvinte: '', corectura: true },
-  mod: 'automat', plata: 'automat', avertizare80: true,
+  mod: 'automat', plata: 'automat', avertizare80: true, cursLei: 4.6, // cât face un dolar în lei, pentru costul arătat și în lei (aproximativ)
   // Piesele pentru lucrul fără internet. Adresele goale înseamnă „nu am așa ceva”; Ollama se caută singur la adresa lui obișnuită.
   local: { ollama: 'http://127.0.0.1:11434', model: '', stt: '', tts: '', pornesteVoce: '', pentruMici: false },
   aplicatiiBlocate: [],
@@ -35,7 +35,7 @@ export const IMPLICITE = {
 export const TASTE_PC = ['Ctrl+Alt+Esc', 'Ctrl+Alt+Pause', 'Ctrl+Alt+F12', 'Ctrl+Shift+F12', 'Ctrl+Alt+Q', ''];
 const ALEGERI = { limba: ['ro', 'en'], tema: ['intunecat', 'luminos', 'sistem'], text: ['mic', 'normal', 'mare'], mod: ['automat', 'internet', 'local'], plata: ['automat', 'api', 'abonament'] };
 // De pe telefon nu se pot schimba adresele și comenzile de pe calculator și nici ce ține de memoria de pe el.
-const DE_PE_TELEFON = new Set(['limba', 'tema', 'text', 'voce', 'mod', 'plata', 'avertizare80', 'aplicatiiBlocate', 'notificari', 'local.pentruMici', 'locatie', 'module', ...DE_PE_TELEFON_MICI, ...DE_PE_TELEFON_IDEI]);
+const DE_PE_TELEFON = new Set(['limba', 'tema', 'text', 'voce', 'mod', 'plata', 'avertizare80', 'cursLei', 'aplicatiiBlocate', 'notificari', 'local.pentruMici', 'locatie', 'module', ...DE_PE_TELEFON_MICI, ...DE_PE_TELEFON_IDEI]);
 
 export const ZILE_PRIMITE = [0, 7, 30, 90, 365];
 const eObiect = (x) => x && typeof x === 'object' && !Array.isArray(x);
@@ -71,6 +71,7 @@ export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {})
     if (k !== 'local') permis(k);
     if (ALEGERI[k]) { if (!ALEGERI[k].includes(v)) throw new Error(`„${String(v).slice(0, 30)}” nu e o alegere pentru ${k}.`); n[k] = v; }
     else if (k === 'avertizare80') n[k] = bool(v, 'Avertizarea la 80%');
+    else if (k === 'cursLei') { const x = Number(typeof v === 'string' ? v.replace(',', '.') : v); if (typeof v === 'boolean' || v === null || !Number.isFinite(x) || x < 1 || x > 20) throw new Error('Cursul dolarului se dă în lei, între 1 și 20.'); n[k] = Math.round(x * 100) / 100; }
     else if (k === 'aplicatiiBlocate') {
       if (!Array.isArray(v)) throw new Error('Aplicațiile blocate se dau ca listă.');
       n[k] = [...new Set(v.map((x) => String(x).replace(/[^\p{L}\p{N} .+_-]/gu, '').trim().toLowerCase().slice(0, 40)).filter((x) => x.length >= 2))].slice(0, 40);

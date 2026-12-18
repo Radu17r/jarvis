@@ -8,6 +8,7 @@ import { PRIVAT, config } from './config.mjs';
 import { setari } from './setari.mjs';
 import { dinCamp, numeDinDate, surseReale, vocabular as faVocabular } from './vocabular.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const simplu = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const cuvinte = (t) => String(t).match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? [];
 const COMUNE = new Set('si sau este sunt pentru care din cu la in pe nu da ca mai am ai are a fost fi sa se de un o cel cea ce cum cand unde acum aici the and is are for with from this that you your have not but what when where how can will be do yes no it of to on at by an eu tu el ea noi voi imi iti ma te il le va vor as ar fie tot foarte bine doar deja apoi dupa pana fara inca'.split(' '));
@@ -71,7 +72,7 @@ const GOL = () => ({ v: 1, corectii: [], cuvinte: {}, pauze: [], taiate: [], mes
  */
 export function creeazaVorbire({ fisier, personale = () => [], pornit = () => true, acum = () => Date.now(), vocab = () => ({ manual: [], nume: [] }) }) {
   let d = null, ultima = null; // ultimul mesaj spus cu vocea: rămâne doar în memorie, două minute
-  const citeste = () => { if (d) return d; try { d = existsSync(fisier) ? { ...GOL(), ...JSON.parse(readFileSync(fisier, 'utf8')) } : GOL(); } catch { d = GOL(); } return d; };
+  const citeste = () => { if (d) return d; try { d = existsSync(fisier) ? { ...GOL(), ...parseJson(readFileSync(fisier, 'utf8')) } : GOL(); } catch { d = GOL(); } return d; };
   const scrie = () => { d.la = new Date(acum()).toISOString(); try { writeFileSync(fisier + '.nou', JSON.stringify(d)); renameSync(fisier + '.nou', fisier); } catch (e) { console.error('Nu am putut scrie ce am învățat despre vorbire:', e.message); } };
   const cheie = (g) => simplu(g).replace(/\s+/g, ' ').trim();
   const sigura = (c) => c.sursa !== 'invatat' || (c.vazut >= 2 && c.vazut > 2 * (c.respins ?? 0));

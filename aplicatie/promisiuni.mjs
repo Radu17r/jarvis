@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+import { parseJson } from './json-sigur.mjs';
 const ZI = 86_400_000;
 const simplu = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 const ziua = (ms) => new Date(ms).toLocaleDateString('sv-SE');
@@ -69,7 +70,7 @@ export function promisiuneDirecta(text, { acum = Date.now(), clienti = [] } = {}
 
 /* ---------- Mementourile fără client: un fișier mic al lui Jarvis ---------- */
 export function creeazaPromisiuni(fisier) {
-  const citeste = () => { try { const d = JSON.parse(readFileSync(fisier, 'utf8')); return Array.isArray(d.lista) ? d : { lista: [] }; } catch { return { lista: [] }; } };
+  const citeste = () => { try { const d = parseJson(readFileSync(fisier, 'utf8')); return Array.isArray(d.lista) ? d : { lista: [] }; } catch { return { lista: [] }; } };
   const scrie = (d) => { mkdirSync(dirname(fisier), { recursive: true }); writeFileSync(fisier + '.nou', JSON.stringify(d)); renameSync(fisier + '.nou', fisier); };
   return {
     lista: () => citeste().lista,

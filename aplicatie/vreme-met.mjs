@@ -6,8 +6,9 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { parseJson } from './json-sigur.mjs';
 const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis'); // și procesul uneltelor îl folosește, fără config.mjs
-const PACHET = (() => { try { return JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'package.json'), 'utf8')); } catch { return {}; } })();
+const PACHET = (() => { try { return parseJson(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'package.json'), 'utf8')); } catch { return {}; } })();
 /** MET Norway cere un User-Agent care spune ce aplicație e și unde se află. */
 export const AGENT = `Jarvis/${PACHET.version ?? '1'} ${PACHET.homepage ?? ''}`.trim();
 export const ATRIBUIRE = { 'open-meteo': 'Open-Meteo.com (CC BY 4.0)', 'met-norway': 'MET Norway (CC BY 4.0), localitatea: © OpenStreetMap (ODbL)' };
@@ -16,19 +17,19 @@ const KN = 1.943844; // m/s → noduri
 
 /** Sursa aleasă în Setări (citită din config.json la fiecare cerere: procesul uneltelor nu are setările în memorie). */
 export function sursaVreme(dosar = PRIVAT) {
-  try { return JSON.parse(readFileSync(join(dosar, 'config.json'), 'utf8'))?.setari?.legal?.vreme === 'met-norway' ? 'met-norway' : 'open-meteo'; } catch { return 'open-meteo'; }
+  try { return parseJson(readFileSync(join(dosar, 'config.json'), 'utf8'))?.setari?.legal?.vreme === 'met-norway' ? 'met-norway' : 'open-meteo'; } catch { return 'open-meteo'; }
 }
 
 /** Localitatea salvată a utilizatorului (Setări › General), pentru vreme când nu spune unde; '' dacă nu e pusă. Doar orașul, fără coordonate. */
 export function locatiaSalvata(dosar = PRIVAT) {
-  try { return String(JSON.parse(readFileSync(join(dosar, 'config.json'), 'utf8'))?.setari?.locatie?.oras ?? '').trim(); } catch { return ''; }
+  try { return String(parseJson(readFileSync(join(dosar, 'config.json'), 'utf8'))?.setari?.locatie?.oras ?? '').trim(); } catch { return ''; }
 }
 
 /** @param {{cere?: Function, dosar?: string}} o `cere` e fetch-ul (altul doar la teste) */
 export function creeazaMet({ cere = globalThis.fetch, dosar = PRIVAT } = {}) {
   const ia = async (u) => { const r = await cere(u, { headers: { 'user-agent': AGENT, accept: 'application/json' }, signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error(`${new URL(u).hostname} a răspuns ${r.status}`); return r.json(); };
   const fLocuri = join(dosar, 'vreme-locuri.json');
-  const locuri = () => { try { return JSON.parse(readFileSync(fLocuri, 'utf8')); } catch { return {}; } };
+  const locuri = () => { try { return parseJson(readFileSync(fLocuri, 'utf8')); } catch { return {}; } };
   /** Localitatea: o singură cerere la Nominatim pe nume, apoi din fișier (politica Nominatim: puține cereri, cu identificare). */
   async function gaseste(loc) {
     const cheie = String(loc).trim().toLowerCase(), tinut = locuri()[cheie]; if (tinut) return tinut;

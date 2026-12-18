@@ -4,11 +4,12 @@ import { closeSync, fstatSync, openSync, readFileSync, readSync, renameSync, wri
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+import { parseJson } from './json-sigur.mjs';
 const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis');
 const PLAN = join(PRIVAT, 'plan.json'), CONSUM = join(PRIVAT, 'consum.json'), CONFIG = join(PRIVAT, 'config.json'), ISTORIC = join(PRIVAT, 'istoric.jsonl');
-const citeste = (f) => { try { const o = JSON.parse(readFileSync(f, 'utf8')); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+const citeste = (f) => { try { const o = parseJson(readFileSync(f, 'utf8')); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
 const scrie = (f, o) => { writeFileSync(f + '.nou', JSON.stringify(o)); renameSync(f + '.nou', f); };
-export const VERSIUNE = (() => { try { return JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version; } catch { return '?'; } })();
+export const VERSIUNE = (() => { try { return parseJson(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version; } catch { return '?'; } })();
 export const NUME_PLATA = { automat: 'Automat', api: 'Credit API', abonament: 'Abonament' };
 export const NUME_PORTOFEL = { api: 'credit API', abonament: 'abonament', gratuit: 'fără cost', chatgpt: 'cont ChatGPT', openai: 'cheie OpenAI' };
 

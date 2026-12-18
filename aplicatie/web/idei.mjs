@@ -5,7 +5,7 @@ import { loc, t } from './i18n.mjs';
 import { paragrafe } from './text.mjs';
 import './texte-idei.mjs';
 
-const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.flat(Infinity).filter((x) => x != null && x !== false)); return e; };
+const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p ?? {})) { if (k.startsWith('aria-') || k.startsWith('data-') || k === 'role' || k === 'for') { if (v != null) e.setAttribute(k, v); } else e[k] = v; } e.append(...copii.flat(Infinity).filter((x) => x != null && x !== false)); return e; }; // aria-* și role ca atribute (QA X2)
 const buton = (text, onclick, cls = 'buton mic') => h('button', { type: 'button', className: cls, textContent: text, onclick });
 const nota = (text, cls = '') => h('p', { className: 'nota' + (cls ? ' ' + cls : ''), textContent: text });
 const SURSE = ['web', 'cautare', 'mail', 'document', 'ecran', 'telefon', 'clienti', 'fisier'];

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dinGrupe, grupeDinMediu, unelte } from './unelte.mjs';
 import { pazesteRezultat } from './carantina.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const proprii = !!process.env.JARVIS_CONVERSATII; let cai = {}; try { cai = JSON.parse(process.env.JARVIS_REGISTRE || '{}'); } catch {}
 // JARVIS_UNELTE: grupele de unelte ale cererii (unelte.mjs). Ordinea rămâne cea a listei întregi.
 // Uneltele funcțiilor oprite din Setări › Funcții nu ajung la Jarvis (module.mjs).
@@ -13,7 +14,7 @@ const lista = dinGrupe(unelte(JSON.parse(process.env.JARVIS_SITEURI || '[]'), pr
 async function telefon() { let t; try { t = JSON.parse(process.env.JARVIS_TELEFON || 'null'); } catch { t = null; } return t?.port && t.cheie && t.lucrare ? [(await import('./telefon-pc.mjs')).unealtaTelefon(t)] : []; }
 // La fel unealta pc, pentru lucrul pe ecranul calculatorului.
 async function pc() { let t; try { t = JSON.parse(process.env.JARVIS_PC || 'null'); } catch { t = null; } return t?.port && t.cheie && t.lucrare ? [(await import('./pc-control.mjs')).unealtaPC(t)] : []; }
-const VERSIUNE = (() => { try { return JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version; } catch { return '0'; } })();
+const VERSIUNE = (() => { try { return parseJson(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version; } catch { return '0'; } })();
 const scrie = (o) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\n');
 
 createInterface({ input: process.stdin }).on('line', async (l) => {

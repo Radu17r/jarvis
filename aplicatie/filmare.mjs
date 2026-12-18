@@ -8,9 +8,10 @@ import { vremePeScurt } from './brief.mjs';
 import { PRIVAT } from './config.mjs';
 import { setariMedia } from './media-setari.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const FISIER = join(PRIVAT, 'filmare.json'), ORA = 3600e3, ZI = 864e5;
 const curat = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const citeste = () => { try { const o = JSON.parse(readFileSync(FISIER, 'utf8')); return { trimise: {}, bife: {}, vreme: {}, ...o }; } catch { return { trimise: {}, bife: {}, vreme: {} }; } };
+const citeste = () => { try { const o = parseJson(readFileSync(FISIER, 'utf8')); return { trimise: {}, bife: {}, vreme: {}, ...o }; } catch { return { trimise: {}, bife: {}, vreme: {} }; } };
 const scrie = (o) => { try { writeFileSync(FISIER + '.nou', JSON.stringify(o)); renameSync(FISIER + '.nou', FISIER); } catch (e) { console.error(e); } };
 
 /* ---------- Filmările din calendar ---------- */

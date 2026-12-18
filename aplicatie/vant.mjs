@@ -14,10 +14,11 @@ import { PRIVAT } from './config.mjs';
 import { prognoza } from './unelte.mjs';
 import { sursaVreme } from './vreme-met.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const F_JURNAL = join(PRIVAT, 'jurnal-iesiri.json'), F_ANUNTATE = join(PRIVAT, 'vreme-anuntate.json'), ZI = 864e5;
 const PUNCTE = ['N', 'NE', 'E', 'SE', 'S', 'SV', 'V', 'NV'];
 export const directie = (grade) => (Number.isFinite(grade) ? PUNCTE[Math.round(grade / 45) % 8] : '');
-const citesteJson = (f, altfel) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return altfel; } };
+const citesteJson = (f, altfel) => { try { return parseJson(readFileSync(f, 'utf8')); } catch { return altfel; } };
 const scrieJson = (f, o) => { writeFileSync(f + '.nou', JSON.stringify(o)); renameSync(f + '.nou', f); };
 
 /* ---------- Sursele ---------- */

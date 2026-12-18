@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { adresaIntrare, areAcces, cheieLocala, intra } from './acces-local.mjs';
 import { agenti } from './agenti.mjs';
 import * as colector from './colector.mjs';
-import { PRIVAT, cheieDisc, config, dinInterfata, pregateste, ps, puneCheia, stergeCheia } from './config.mjs';
+import { MESAJ_STRICATA, PRIVAT, cheieDisc, config, configStricata, dinInterfata, pregateste, ps, puneCheia, stergeCheia } from './config.mjs';
 import { curataPrimite } from './fisiere.mjs';
 import { alegeDosar, alegeFisier } from './alegeri-native.mjs';
 import { potrivesteModule } from './module.mjs';
@@ -40,7 +40,8 @@ import { vorbire } from './vorbire.mjs';
 import { detaliiAgent, grafAgenti, schimbaEchipa } from './graf.mjs';
 import { acord, actiuneRaport, anunta, confirma, retrage, istoric, leagaFluxul, lucrareProprie, mesajVechi, opresteLucrare, opresteTot, pasPC, pasTelefon, puneAgent, puneAutonom, schimbaSetari, semnaleaza, sesiune, stareTelefon, telefon, trimite, urmareste, intreabaSiFa } from './sesiune.mjs';
 
-const AICI = dirname(fileURLToPath(import.meta.url)), PACHET = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')), VERSIUNE = PACHET.version;
+import { parseJson } from './json-sigur.mjs';
+const AICI = dirname(fileURLToPath(import.meta.url)), PACHET = parseJson(readFileSync(join(AICI, 'package.json'), 'utf8')), VERSIUNE = PACHET.version;
 const TIPURI = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
 const WEB = new Set(['index.html', 'app.mjs', 'android.mjs', 'raport.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'voce-jarvis.mjs', 'intrerupere.mjs', 'acorduri-telefon.mjs', 'setari-voce.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs', 'noaptea.mjs', 'module.mjs', 'activitate.mjs', 'cauta.mjs', 'alege-cale.mjs', 'texte-locuri.mjs', 'flux.mjs', 'texte-flux.mjs',
   // Funcțiile mici (inelul, sunetele, costurile, „nu deranja”, copia de siguranță, fișierele trase în chat).
@@ -90,10 +91,11 @@ const fluxul = creeazaFlux({ lucrari, lucrareProprie, opresteLucrare, semnaleaza
 leagaFluxul({ prinde: fluxul.prinde, laAcord: fluxul.laAcord });
 
 // `proprii`: ce panouri are rost să arate pagina.
-const stareCompleta = async () => ({ versiune: VERSIUNE, proprii: { proiecte: !!config().personal?.proiecte, conversatii: !!conv }, raportNou: R.areNou(), ...(await stare()), setari: setari(), online: online(), local: await stareLocal(), areVoce: (await voce.voci()).length > 0, vorbire: vorbire.pentruClient() });
+const stareCompleta = async () => ({ versiune: VERSIUNE, ...(configStricata() ? { configStricata: MESAJ_STRICATA } : {}), proprii: { proiecte: !!config().personal?.proiecte, conversatii: !!conv }, raportNou: R.areNou(), ...(await stare()), setari: setari(), online: online(), local: await stareLocal(), areVoce: (await voce.voci()).length > 0, vorbire: vorbire.pentruClient() });
 
 /* ---------- Setările, internetul și coada ---------- */
 leagaAnunturile((t) => anunta(t));
+if (configStricata()) anunta(MESAJ_STRICATA, { urgent: true });
 pornesteMici({ semnaleaza, anunta }); // „nu deranja” după program și calendar
 pornesteMedia({ semnaleaza, anunta, intreabaSiFa }); // Studio: randările, previzualizarea, discurile, modul filmare
 pornesteTeren({ semnaleaza, anunta, intreabaSiFa }); // Teren: cardurile, notele de filmare, orele, vremea, modul cască, telecomanda
@@ -187,11 +189,11 @@ function paginaVorbire({ sterge, adauga }) { if (sterge) vorbire.sterge(sterge);
 function bucataRaport(c) { const r = R.primesteBucata(c); if (r.complet) semnaleaza({ tip: 'raport-telefon', raport: r.raport ?? null }); }
 // R5: invitația releului e a fiecărei instalări (releu.json în datele ei); pachetul dat altcuiva are doar adresa, iar fără invitație releul nu pornește.
 // Invitația venită o dată cu pachetul personal se mută în datele instalării, ca actualizările fără invitație să nu rupă legătura.
-try { const p = JSON.parse(readFileSync(join(AICI, 'releu.json'), 'utf8')); if (p.invitatie && !existsSync(join(PRIVAT, 'releu.json'))) writeFileSync(join(PRIVAT, 'releu.json'), JSON.stringify(p), { mode: 0o600 }); } catch {}
-const fisiereReleu = [join(PRIVAT, 'releu.json'), join(AICI, 'releu.json')], areCamp = (f, k) => { try { return !!JSON.parse(readFileSync(f, 'utf8'))[k]; } catch { return false; } };
+try { const p = parseJson(readFileSync(join(AICI, 'releu.json'), 'utf8')); if (p.invitatie && !existsSync(join(PRIVAT, 'releu.json'))) writeFileSync(join(PRIVAT, 'releu.json'), JSON.stringify(p), { mode: 0o600 }); } catch {}
+const fisiereReleu = [join(PRIVAT, 'releu.json'), join(AICI, 'releu.json')], areCamp = (f, k) => { try { return !!parseJson(readFileSync(f, 'utf8'))[k]; } catch { return false; } };
 // Telefoanele deja legate merg și fără invitație (ea trebuie doar la o legare nouă), ca o actualizare cu pachetul obișnuit să nu le rupă.
 const fisierReleu = fisiereReleu.find((f) => areCamp(f, 'invitatie')) ?? (existsSync(join(PRIVAT, 'telefoane.json')) ? fisiereReleu.find((f) => areCamp(f, 'url')) : undefined);
-const releu = fisierReleu ? creeazaReleu({ dosar: PRIVAT, cheieDisc: await cheieDisc('telefoane'), ...JSON.parse(readFileSync(fisierReleu, 'utf8')), laSchimbare: () => {}, gestioneaza: async (c, emite, semnal) => {
+const releu = fisierReleu ? creeazaReleu({ dosar: PRIVAT, cheieDisc: await cheieDisc('telefoane'), ...parseJson(readFileSync(fisierReleu, 'utf8')), laSchimbare: () => {}, gestioneaza: async (c, emite, semnal) => {
   // De pe telefon se poate doar vorbi cu Jarvis. Configurarea, cheile și telefoanele se schimbă numai de pe calculator.
   if (c.tip === 'stare') return emite({ tip: 'stare', ...(await stareCompleta()) });
   if (c.tip === 'sesiune') return emite(sesiune());

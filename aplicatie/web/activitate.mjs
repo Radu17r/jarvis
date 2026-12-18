@@ -1,17 +1,17 @@
 // Activitate: tot ce face Jarvis singur, într-un singur loc, separat de conversație.
 // Sus ce așteaptă răspunsul tău, apoi ce e programat (cu Pauză și Șterge), apoi ce s-a lucrat. Costul lunii e o singură cifră, cu avertisment de la 80%.
 // „Oprește tot ce lucrează” e aici la vedere, nu doar în antet.
-import { loc, t as T, tn } from './i18n.mjs';
+import { inLei, loc, t as T, tn } from './i18n.mjs';
 
 const $ = (s) => document.querySelector(s);
-const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.flat(Infinity).filter((x) => x != null && x !== false)); return e; };
+const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p ?? {})) { if (k.startsWith('aria-') || k.startsWith('data-') || k === 'role' || k === 'for') { if (v != null) e.setAttribute(k, v); } else e[k] = v; } e.append(...copii.flat(Infinity).filter((x) => x != null && x !== false)); return e; }; // aria-* și role ca atribute (QA X2)
 // replaceChildren scrie „null” pentru golurile lăsate de condiții: le scoatem înainte.
 const pune = (el, ...copii) => el.replaceChildren(...copii.flat(Infinity).filter((x) => x != null && x !== false));
 const nota = (text, cls = 'nota') => h('p', { className: cls, textContent: text });
 const buton = (text, f, cls = 'buton') => h('button', { type: 'button', className: cls, textContent: text, onclick: f });
 const scurt = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' '); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
 const cand = (la) => { const d = new Date(la), azi = new Date().toDateString() === d.toDateString(); return (azi ? T('azi') : d.toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' })) + ', ' + d.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' }); };
-const dolari = (x) => '$' + (Number(x) || 0).toLocaleString(loc(), { maximumFractionDigits: 2 });
+const dolari = (x) => '$' + (Number(x) || 0).toLocaleString(loc(), { maximumFractionDigits: 2 }) + (Number(x) >= 0.01 ? ' (' + inLei(x) + ')' : '');
 
 /**
  * `calendar(ce, date)`: cererile Calendarului (programate.mjs, prin Atelier); `istoric()`: ultimele schimburi; `costuri()`: costurile lunii;

@@ -125,7 +125,7 @@ async function lume({ limite, invitatie = INVITATIE } = {}) {
   return w;
 }
 async function pereche(o) {
-  const w = await lume(o); w.imp = await w.pc.imperechere('Telefon de test'); w.cod = await imperecheaza(w.imp.link); await w.pc.confirma(w.imp.id, true);
+  const w = await lume(o); w.imp = await w.pc.imperechere('Telefon de test'); w.cod = await imperecheaza(w.imp.link); await pana(() => w.pc.deConfirmat().length, 5000, 'codul pe calculator'); await w.pc.confirma(w.imp.id, true);
   w.leg = creeazaLegatura({ laStare: (s) => w.stari.push(s) });
   return w;
 }
@@ -162,7 +162,7 @@ test('împerechere: codul stă doar în fragment, apoi cheia se schimbă', async
   const w = await lume(), { id, link, expira } = await w.pc.imperechere('Telefonul meu'), cod = link.split('#')[1];
   assert.ok(link.startsWith(w.url + '/#')); assert.equal(cod.length, 32); assert.ok(expira - Date.now() > 9 * 60_000 && expira - Date.now() <= 10 * 60_000);
   assert.deepEqual(w.pc.dispozitive(), [], 'înainte de telefon nu apare niciun dispozitiv');
-  assert.equal(esteImperecheat(), false); const scurt = await imperecheaza(link); assert.equal(esteImperecheat(), true);
+  assert.equal(esteImperecheat(), false); const scurt = await imperecheaza(link); assert.equal(esteImperecheat(), true); await pana(() => w.pc.deConfirmat().length, 5000, 'codul pe calculator');
   // M6: până la confirmarea pe calculator telefonul nu poate cere nimic; calculatorul arată același cod scurt ca telefonul.
   assert.match(scurt, /^\d{3} \d{3}$/); assert.deepEqual(w.pc.dispozitive(), []); assert.deepEqual(w.pc.deConfirmat().map((x) => [x.id, x.cod]), [[id, scurt]]);
   { const leg = creeazaLegatura({ laStare: () => {} }); w.gest = async (c, emite) => emite({ tip: 'stare', versiune: 'nu trebuia' }); await assert.rejects(leg.stare(), (e) => e.message.includes('Confirmă legătura pe calculator') && e.message.includes(scurt)); leg.inchide(); }
@@ -494,6 +494,39 @@ test('aplicația Android: un telefon scos de pe calculator nu mai poate trimite 
   for (const [i, cerere] of [{ tip: 'telefon-rezultat', id: 'x', date: '{}' }, { tip: 'telefon-stare', info: '{}' }, { tip: 'telefon-raport', id: 'g', parte: 0, din: 1, date: '{}' }].entries())
     assert.equal((await w.brut({ a: 'schimb', canal: s.canal, rol: 'tel', trimite: [await C.sigileaza(await C.cheie(s.kTP), s.canal, 'tp', Date.now() + 900 + i, { c: 'r' + i, cerere })] }, s.tok)).cod, 403);
   await pauza(500); assert.equal(w.apeluri.filter((c, i) => i >= inainte && c.tip.startsWith('telefon-')).length, 0);
+});
+
+/* ---------- S-E1 (QA): codul scurt cu angajament ---------- */
+test('S-E1: codul scurt depinde de numerele aleatoare ale ambelor părți, nu doar de chei', async () => {
+  const a = C.b64(C.aleator(32)), b = C.b64(C.aleator(32)), n1 = C.b64(C.aleator(32)), n2 = C.b64(C.aleator(32)), n3 = C.b64(C.aleator(32));
+  const c = await C.codScurt(a, b, n1, n2); assert.match(c, /^\d{3} \d{3}$/);
+  // Pe 50 de numere ale telefonului, codul nu rămâne același (deci nu se poate potrivi doar din chei).
+  const coduri = new Set(); for (let i = 0; i < 50; i++) coduri.add(await C.codScurt(a, b, n1, C.b64(C.aleator(32)))); assert.ok(coduri.size > 40);
+  assert.notEqual(await C.codScurt(a, b, n1, n3), c); assert.notEqual(await C.codScurt(a, b, n3, n2), c);
+  assert.equal(await C.angajament(C.dinB64(n1)), await C.angajament(C.dinB64(n1))); assert.notEqual(await C.angajament(C.dinB64(n1)), await C.angajament(C.dinB64(n2)));
+});
+test('S-E1: un telefon fără angajament (sau un om-la-mijloc care îl scoate) nu ajunge la confirmare pe calculator', async () => {
+  const w = await lume(), imp = await w.pc.imperechere('T'), { canal, secret } = C.citesteCod(imp.link), ki = await C.cheiImperechere(canal, secret);
+  const ec = await C.perecheEcdh(), x = await w.brut({ a: 'imperecheaza', canal, tokTel: await C.token(C.aleator(32), 'token-tel'), cheie: await C.sigileaza(ki.sprePc, canal, 'ip', 0, { pub: ec.public, t: C.b64(C.aleator(32)), nume: 'Vechi' }) }, ki.token);
+  assert.equal(x.cod, 200); await pauza(1500); assert.deepEqual(w.pc.deConfirmat(), [], 'fără angajament nu apare niciun cod de confirmat');
+});
+test('S-E1: dacă numărul arătat de calculator nu e cel promis în angajament, telefonul refuză legătura', async () => {
+  const w = await lume(), imp = await w.pc.imperechere('T'), { canal, secret } = C.citesteCod(imp.link), ki = await C.cheiImperechere(canal, secret);
+  // Releul (atacatorul) înlocuiește angajamentul calculatorului din răspunsul spre telefon cu unul al lui.
+  w.telefon({ fetch: async (u, o) => {
+    const r = await w.fetchTel(u, o), c = JSON.parse(o.body); if (c.a !== 'imperecheaza') return r;
+    const j = await r.json(), d = (await C.desigileaza(ki.spreTel, canal, 'it', j.cheie)).date; j.cheie = await C.sigileaza(ki.spreTel, canal, 'it', 0, { ...d, c: await C.angajament(C.aleator(32)) });
+    return new Response(JSON.stringify(j), { status: 200 });
+  } });
+  await assert.rejects(imperecheaza(imp.link), /nu se potrivește/); assert.equal(esteImperecheat(), false); await pauza(500); assert.deepEqual(w.pc.deConfirmat(), []);
+});
+test('S-E1: un număr al telefonului care nu se potrivește cu angajamentul lui strică legătura pe calculator', async () => {
+  const w = await lume(), imp = await w.pc.imperechere('T'), { canal, secret } = C.citesteCod(imp.link), ki = await C.cheiImperechere(canal, secret);
+  const ec = await C.perecheEcdh(), st = C.aleator(32), tok = await C.token(C.aleator(32), 'token-tel');
+  const x = await w.brut({ a: 'imperecheaza', canal, tokTel: tok, cheie: await C.sigileaza(ki.sprePc, canal, 'ip', 0, { pub: ec.public, t: C.b64(st), nume: 'T', c: await C.angajament(C.aleator(32)) }) }, ki.token);
+  const pc = (await C.desigileaza(ki.spreTel, canal, 'it', x.r.cheie)).date, k = await C.cheiSesiune(canal, secret, await C.secretComun(ec.privat, pc.pub), st);
+  await pauza(800); await w.brut({ a: 'schimb', canal, rol: 'tel', trimite: [await C.sigileaza(await C.cheie(k.tp), canal, 'tp', 1, { c: 'dezvaluire', nt: C.b64(C.aleator(32)) })] }, tok);
+  await pana(() => w.fisier().telefoane.length === 0, 5000, 'legătura să fie scoasă'); assert.deepEqual(w.pc.deConfirmat(), []);
 });
 
 /* ---------- Rularea ---------- */

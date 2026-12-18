@@ -5,11 +5,12 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rea
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+import { parseJson } from './json-sigur.mjs';
 const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis'), DOSAR = join(PRIVAT, 'conversatii'), STARE = join(DOSAR, 'import-auto.json');
 const DESCARCARI = () => process.env.JARVIS_DESCARCARI || join(homedir(), 'Downloads'); // variabila e pentru teste
 const MAX_ZIP = 4 * 2 ** 30, PROASPAT = 20_000, VECHI = 60 * 86_400_000;
 
-function citeste() { try { const o = JSON.parse(readFileSync(STARE, 'utf8')); return o?.v === 1 ? o : { v: 1, vazute: {}, ultimul: null }; } catch { return { v: 1, vazute: {}, ultimul: null }; } }
+function citeste() { try { const o = parseJson(readFileSync(STARE, 'utf8')); return o?.v === 1 ? o : { v: 1, vazute: {}, ultimul: null }; } catch { return { v: 1, vazute: {}, ultimul: null }; } }
 function scrie(o) { mkdirSync(DOSAR, { recursive: true }); writeFileSync(STARE + '.nou', JSON.stringify(o)); renameSync(STARE + '.nou', STARE); }
 
 /** Când s-a adus ultima dată un export și câte conversații avea. */

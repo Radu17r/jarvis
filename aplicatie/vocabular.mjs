@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { parseJson } from './json-sigur.mjs';
 export const MAX_CUVINTE = 40, MAX_LITERE = 400;
 const simplu = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 // Cuvinte de zi cu zi pe care recunoașterea le scrie oricum bine: nu au ce căuta în listă.
@@ -38,7 +39,7 @@ export async function numeDinDate({ agenti = () => [], clienti = () => [], locur
 
 /** Sursele reale ale acestui Jarvis (citite pe loc, ieftin). */
 export function surseReale(PRIVAT) {
-  const json = (f) => { try { return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; } catch { return null; } };
+  const json = (f) => { try { return existsSync(f) ? parseJson(readFileSync(f, 'utf8')) : null; } catch { return null; } };
   return {
     agenti: async () => (await import('./agenti.mjs')).agentiActivi().filter((a) => a.fel !== 'grup').map((a) => a.nume),
     clienti: () => { const d = json(join(PRIVAT, 'clienti.json')); return (d?.clienti ?? []).flatMap((c) => [c.nume, ...(c.proiecte ?? []).map((p) => p.titlu)]); },

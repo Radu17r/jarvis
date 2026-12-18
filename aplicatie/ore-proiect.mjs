@@ -9,9 +9,10 @@ import { PRIVAT } from './config.mjs';
 import { citeste as citesteClienti, simplu } from './clienti.mjs';
 import { citesteZi } from './colector.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const FISIER = join(PRIVAT, 'ore.json'), ZI = 864e5, ORA = 3600e3;
 const gol = () => ({ v: 1, cronometru: null, intrari: [] });
-const citeste = () => { try { const o = JSON.parse(readFileSync(FISIER, 'utf8')); return o?.v === 1 && Array.isArray(o.intrari) ? { ...gol(), ...o } : gol(); } catch { return gol(); } };
+const citeste = () => { try { const o = parseJson(readFileSync(FISIER, 'utf8')); return o?.v === 1 && Array.isArray(o.intrari) ? { ...gol(), ...o } : gol(); } catch { return gol(); } };
 const scrie = (d) => { writeFileSync(FISIER + '.nou', JSON.stringify(d)); renameSync(FISIER + '.nou', FISIER); return d; };
 const ziua = (ms) => new Date(ms).toLocaleDateString('sv-SE');
 

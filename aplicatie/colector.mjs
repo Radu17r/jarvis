@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFile
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+import { parseJson } from './json-sigur.mjs';
 const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis');
 export const DOSAR_RAPORT = join(PRIVAT, 'raport'), DOSAR_ZILE = join(DOSAR_RAPORT, 'utilizare');
 export const INTERVAL = 30, PLECAT = 300; // secunde între măsurători; după atâtea secunde fără tastatură și mouse, timpul nu se mai socotește
@@ -20,7 +21,7 @@ export const ziGoala = (zi) => ({ v: 1, zi, nuclee: 1, activ: gol24(), urmarit: 
 const fisierZi = (zi, dosar = DOSAR_ZILE) => join(dosar, zi + '.json');
 /** O zi de pe disc, sau null. Fișierele stricate se ignoră. */
 export function citesteZi(zi, dosar = DOSAR_ZILE) {
-  try { const o = JSON.parse(readFileSync(fisierZi(zi, dosar), 'utf8')); return o?.v === 1 && o.zi === zi && o.apl ? { ...ziGoala(zi), ...o } : null; } catch { return null; }
+  try { const o = parseJson(readFileSync(fisierZi(zi, dosar), 'utf8')); return o?.v === 1 && o.zi === zi && o.apl ? { ...ziGoala(zi), ...o } : null; } catch { return null; }
 }
 export const zileleCuDate = (dosar = DOSAR_ZILE) => { try { return readdirSync(dosar).map((f) => f.match(/^(\d{4}-\d\d-\d\d)\.json$/)?.[1]).filter(Boolean).sort(); } catch { return []; } };
 

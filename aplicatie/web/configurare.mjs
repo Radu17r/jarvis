@@ -61,6 +61,8 @@ const ECRANE = [
       parte.push(p(T('c.chatgpt.nota'), 'nota'), h('div', {}, b), ...cuCheie('https://platform.openai.com/api-keys', T('c.cheie.openai')));
     }
     if (m.instalat && !gata && ales === 'claude') parte.push(...cuCheie('https://platform.claude.com/settings/keys', T('c.cheie.claude')));
+    // Un om nou poate sări peste descărcarea mare (~330 MB): Jarvis pornește cu răspunsurile locale, iar motorul îl descarcă mai târziu, din Setări (QA UX).
+    if (!gata && !m.instalat) parte.push(h('p', { className: 'nota' }, h('button', { type: 'button', className: 'legatura', textContent: T('c.motor.mai.tarziu'), onclick: () => arata(pas + 1) })));
     if (ales === 'claude' && !c.propriu && m.instalat) parte.push(camp('c-plafon', T('c.plafon'), { type: 'number', min: 1, max: 1000, value: c.plafonLunar }));
     Object.assign(st, foaie(T('c.motor.titlu'), parte, { inainte: async () => {
       if (!conectat(ales)) throw new Error(m.instalat ? T('c.motor.conecteaza', m.nume) : T('c.motor.descarca', m.nume));

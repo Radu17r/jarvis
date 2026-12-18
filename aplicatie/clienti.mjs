@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { extname, join } from 'node:path';
 
+import { parseJson } from './json-sigur.mjs';
 const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis');
 export const FISIER = join(PRIVAT, 'clienti.json');
 export const RUNDE_INCLUSE = 3; // oferta include trei runde de revizie; a patra se dă doar motivat
@@ -47,7 +48,7 @@ const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`);
 const gol = () => ({ v: 1, clienti: [], anuntate: {} });
 export function citeste() {
   if (!existsSync(FISIER)) return gol();
-  try { const o = JSON.parse(readFileSync(FISIER, 'utf8')); if (o?.v === 1 && Array.isArray(o.clienti)) return { ...gol(), ...o }; } catch {}
+  try { const o = parseJson(readFileSync(FISIER, 'utf8')); if (o?.v === 1 && Array.isArray(o.clienti)) return { ...gol(), ...o }; } catch {}
   // Un fișier stricat nu se pierde: rămâne alături, ca omul să-l poată repara de mână.
   try { copyFileSync(FISIER, join(PRIVAT, 'clienti.stricat.json')); } catch {}
   return gol();
@@ -227,7 +228,7 @@ export function raspunsDirect(text, acum = Date.now()) {
 }
 
 /* ---------- Ciornele de mesaje: doar text, de copiat. Jarvis nu trimite nimic. ---------- */
-const semnatura = () => { try { return curat(JSON.parse(readFileSync(join(PRIVAT, 'config.json'), 'utf8')).nume, 40); } catch { return ''; } };
+const semnatura = () => { try { return curat(parseJson(readFileSync(join(PRIVAT, 'config.json'), 'utf8')).nume, 40); } catch { return ''; } };
 /** Ciorna unui mesaj către client. `fel`: factura (reamintire de plată), oferta (urmărire), runde (câte au rămas), aprobare (varianta e gata, se aprobă din butonul „Aprob”). */
 export function ciorna({ fel, client, proiect, factura, limba = 'ro' }, acum = Date.now()) {
   if (!CIORNE.includes(fel)) throw new Error('Ciornă necunoscută.');

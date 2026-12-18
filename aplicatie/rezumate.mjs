@@ -6,12 +6,13 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { cauta, fise, mesajeleDin, potrivitor } from './conversatii.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis'), DOSAR = join(PRIVAT, 'rezumate'), FISIER = join(DOSAR, 'rezumate.json');
 export const PLAFON_NOAPTE = 0.30; // dolari; după el se oprește până în noaptea următoare
 const LOT_CARACTERE = 36_000, LOT_CONVERSATII = 6, MAX_CONVERSATIE = 14_000, ORA = 3, ACTIVA = 20 * 60;
 
 const gol = () => ({ v: 1, noaptea: '', costNoapte: 0, ultima: null, conv: {} });
-function citeste() { try { const o = JSON.parse(readFileSync(FISIER, 'utf8')); return o?.v === 1 && o.conv ? o : gol(); } catch { return gol(); } }
+function citeste() { try { const o = parseJson(readFileSync(FISIER, 'utf8')); return o?.v === 1 && o.conv ? o : gol(); } catch { return gol(); } }
 function scrie(o) { mkdirSync(DOSAR, { recursive: true }); writeFileSync(FISIER + '.nou', JSON.stringify(o)); renameSync(FISIER + '.nou', FISIER); }
 const noaptea = (acum) => new Date(acum - ORA * 3_600_000).toLocaleDateString('sv-SE');
 const curat = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };

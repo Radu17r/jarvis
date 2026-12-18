@@ -112,7 +112,7 @@ const PE_ECRAN = [
 // Întrebări la care Jarvis doar se uită la ecran și răspunde („ce e pe ecran?”, „ce scrie în fereastra asta?”): un singur pas, fără apăsat și fără scris.
 const DOAR_PRIVIT = /\bce (e|este|vezi|scrie|apare|am) (pe ecran|aici|in fata)\b|\bce e gresit aici\b|\buita.te (pe|la) (ecran|fereastra|ce)\b|\bunde e (mouse|cursor)|\bce (e|este|vezi|scrie|apare) (in|pe|din) (fereastra|ecranul|desktop|monitor)/;
 // Calculatorul numit în cerere: locul („pe calculator”, „pe PC”) sau o aplicație care există doar pe calculator („în Premiere”).
-const SPUNE_PC = /\b(pe|de pe|din|in|la) (calculator(ul)?|pc(-ul|ul)?|laptop(ul)?|desktop|monitor(ul)?|windows)\b|\b(premiere|premier pro|after effects|davinci|resolve|blender|topaz|photoshop|lightroom|notepad|explorer|powershell|terminal)\b/;
+const SPUNE_PC = /\b(pe|de pe|din|in|la) (calculator(ul)?|pc(-ul|ul)?|laptop(ul)?|desktop|monitor(ul)?|windows)\b|\b(calculatorului|laptopului|pc-ului)\b|\b(premiere|premier pro|after effects|davinci|resolve|blender|topaz|photoshop|lightroom|notepad|explorer|powershell|terminal)\b/;
 // Ce se face pe un aparat, nu cu o căutare: un gest la început („deschide…”, „apasă…”) sau un lucru care ține de aparat (alarme, notificări, ecran, lanternă).
 const LA_TELEFON = /^(te rog )?(deschide|porneste|inchide|apasa|da (click|clic)|fa (click|clic)|click|clic|deruleaza|tasteaza|seteaza|aprinde|stinge|suna|mareste|micsoreaza|activeaza|dezactiveaza|intra in|mergi (la|in))\b|\b(alarm(a|e|ele|ei)|ceas(ul)? (desteptator|cu alarma)|notificar(e|i|ile)|ecran(ul)?|aplicati(a|ile)|lantern(a|ei)|volum(ul)?|nu deranja|cronometr(u|ul)|wi-?fi|bluetooth|luminozitate(a)?)\b/;
 // De pe calculator, telefonul pomenit nu ajunge: trebuie și un gest pe el („verifică”, „citește”, „ce am pe…”). Întrebările despre telefoane (știri, prețuri, modele) nu țin de telefonul lui.
@@ -121,11 +121,16 @@ const DESPRE_TELEFOANE = /\b(telefoane(le)?|smartphone|cost(a|ul)?|pret(ul)?|cum
 const PARERE_DESPRE_EL = /\b(esti|vorbesti|raspunzi|te porti)\b[^.?!]*\b(prea|deloc|nu prea|ciudat|altfel|la fel)\b|\bmi se pare ca (esti|vorbesti|raspunzi|nu s.?a schimbat)\b|\b(umorul|felul) (tau|din vorbirea ta|in care vorbesti|cum vorbesti)\b/;
 const SCHIMBA_CEVA = /\b(apasa|click|clic|deruleaza|tasteaza|bifeaza|debifeaza|muta|misca|deschide|inchide|porneste|completeaza|lipeste|selecteaza|trimite|sterge|salveaza|rezolva|repara|corecteaza|schimba|modifica|instaleaza)\b|(?<!\bce )\bscrie (in|pe)\b|\b(apoi|dupa aceea|si dupa|iar la final)\b/;
 
+// Ora și data calculatorului doar când asta e toată întrebarea („ce oră e?”, „ce zi e azi?”); „ce oră e la New York”, „ce zi e mâine”,
+// „la ce oră am filmarea” cer altceva și merg mai departe (QA R2).
+const CEAS = /^(?:te rog,? )?(?:(?:imi (?:spui|zici)|spune(?:-mi)?|zi(?:-mi)?|stii|poti sa(?:-mi)? (?:spui|zici))\s+)?(?:cat e ceasul|cat este ceasul|ce ora e|ce ora este|ce ora avem|cat e ora|ce data e|ce data este|ce data avem|ce zi e|ce zi este|ce zi avem|in ce zi suntem|in ce data suntem|a cata e azi)(?: (?:azi|acum|astazi|acuma|in momentul asta))?(?:,? te rog)?[\s?!.]*$/;
+const T_VREME_SCURTA = 'întrebare scurtă despre vreme'; // la fel ca srv.vreme.scurta (i18n.mjs), tradus de dinServer()
+const GENERALE_WINDOWS = new Set(['deschide', 'porneste', 'inchide', 'instaleaza', 'proces']);
 const REGULI = [
   { nivel: 5, motiv: 'lucrare lungă, cu mulți pași', chei: ['de la zero', 'montaj complet', 'tot montajul', 'videoclipul intreg', 'tot videoclipul', 'construieste', 'pipeline', 'tot proiectul', 'aplicatie noua', 'site nou', 'refa tot'] },
   { nivel: 4, motiv: 'cere analiză și verificări', chei: ['analizeaza', 'strategie', 'de ce nu merge', 'nu merge', 'nu porneste', 'nu functioneaza', 'depaneaza', 'audit', 'planific', 'plan pentru', 'optimizeaza', 'compara toate', 'arhitectura', 'verifica tot'] },
-  { nivel: 3, motiv: 'lucru în aplicație, câțiva pași', chei: ['monteaza', 'taie', 'color', 'grade', 'sincron', 'subtitr', 'editeaza', 'contract', 'oferta', 'modifica', 'repara', 'configureaza', 'secvent', 'retuseaza', 'pune', 'schimba', 'seteaza'] },
-  { nivel: 2, motiv: 'redactare sau căutare obișnuită', chei: ['rezum', 'scrie', 'raspunde la', 'cauta', 'gaseste', 'compara', 'tradu', 'descriere', 'verifica', 'posteaza', 'sorteaza', 'organizeaza', 'instaleaza', 'conecteaza'] },
+  { nivel: 3, motiv: 'lucru în aplicație, câțiva pași', chei: ['monteaza', 'taie', 'color', 'grade', 'sincron', 'subtitr', 'editeaza', 'contract', 'oferta', 'modifica', 'repara', 'configureaza', 'secvent', 'retuseaza', 'pune', 'schimba', 'seteaza', 'importa', 'exporta', 'export', 'randeaz', 'render', 'aplica presetul', 'preset', 'upscale', 'backup'] },
+  { nivel: 2, motiv: 'redactare sau căutare obișnuită', chei: ['raport', 'caption', 'rezum', 'scrie', 'raspunde la', 'cauta', 'gaseste', 'compara', 'tradu', 'descriere', 'verifica', 'posteaza', 'sorteaza', 'organizeaza', 'instaleaza', 'conecteaza'] },
   { nivel: 1, motiv: 'întrebare scurtă', chei: ['ce e ', 'ce inseamna', 'cat e', 'cat costa', 'cati ', 'cate ', 'cat am ', 'cat mai am', 'cine', 'cand', 'unde', 'cum e', 'cum va fi', 'am mail', 'ce mai am', 'bate vantul', 'ploua', 'status', 'in ce stadiu', 'lista'] },
 ];
 
@@ -135,14 +140,30 @@ const REGULI = [
  * altfel întoarce `intreaba` (copiii între care trebuie ales, cu o întrebare de un rând). Agenții „după conectare” (val 2) nu primesc cereri singuri.
  */
 export function alegeInEchipa(t, lista) {
-  const scor = (a) => Math.max(0, ...(a.chei ?? []).filter((c) => are(t, c)).map((c) => c.length));
+  // Grupurile (Mail, Video și foto…) se potrivesc doar pe cuvânt întreg: „videografi” sau „Filmarea a început” nu cer alegerea unui agent video (QA R22).
+  const intreg = (c) => new RegExp('(^|[^a-z0-9])' + c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(ul|ului|uri|urile|urilor|le|lor|ri|rile|a|e|i)?($|[^a-z0-9])').test(t); // „mailurile” da, „videografi” nu
+  // Un agent neconectat (val 2) pomenit doar ca destinație laterală („… pentru Instagram”) nu trage cererea la el (QA R7/R8): scorul lui contează doar dacă
+  // nu se potrivește niciun alt agent. Numit direct („postează pe Instagram”), rămâne al lui, iar creierul spune că nu e conectat.
+  const lateral = (a, c) => a.val === 2 && new RegExp('(^|[^a-z0-9])pentru (?:un |o |pe )?' + c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(t);
+  // Verbele generale ale agentului Windows („deschide”, „pornește”) valorează puțin: „deschide Premiere și importă…” e a lui Premiere (QA R9).
+  const lung = (a, c) => (a.id === 'windows' && GENERALE_WINDOWS.has(c) ? 1 : c.length);
+  const scorBrut = (a) => Math.max(0, ...(a.chei ?? []).filter((c) => (a.fel === 'grup' ? intreg(c) : are(t, c))).map((c) => lung(a, c)));
+  const scorLat = (a) => Math.max(0, ...(a.chei ?? []).filter((c) => are(t, c) && !lateral(a, c)).map((c) => lung(a, c)));
+  let faraLaterale = true;
+  const scor = (a) => (faraLaterale ? (a.fel === 'grup' ? scorBrut(a) : scorLat(a)) : scorBrut(a));
   const ids = new Set(lista.map((x) => x.id)), copii = (id) => lista.filter((x) => (id === null ? !x.parinte || !ids.has(x.parinte) : x.parinte === id));
   // Valoarea unei ramuri: potrivirea agentului plus cea mai bună potrivire de sub el (un drum cu mai multe cuvinte potrivite bate unul cu mai puține).
-  const memo = new Map(), val = (a) => { if (!memo.has(a.id)) { memo.set(a.id, 0); memo.set(a.id, scor(a) + Math.max(0, ...copii(a.id).map(val))); } return memo.get(a.id); };
+  let memo = new Map(); const val = (a) => { if (!memo.has(a.id)) { memo.set(a.id, 0); memo.set(a.id, scor(a) + Math.max(0, ...copii(a.id).map(val))); } return memo.get(a.id); };
+  // Fără nicio potrivire în afara celor laterale, se iau și ele în seamă (agentul neconectat e singurul pomenit).
+  if (!copii(null).some((x) => val(x) > 0)) { faraLaterale = false; memo = new Map(); }
   const activ = (x) => x.val !== 2 && x.fel !== 'functie';
   let agent = null;
   for (let pas = 0; pas < 10; pas++) {
-    const c = copii(agent?.id ?? null).map((x) => [val(x), x]).filter(([s, x]) => s > 0 && (activ(x) || scor(x) > 0)).sort((p, q) => q[0] - p[0]);
+    let c = copii(agent?.id ?? null).map((x) => [val(x), x]).filter(([s, x]) => s > 0 && (activ(x) || scor(x) > 0)).sort((p, q) => q[0] - p[0]);
+    // Un agent neconectat (val 2) nu câștigă în fața unuia care lucrează doar pentru că are cuvântul mai lung („exportă … pentru Instagram”, QA R7/R8).
+    // Un grup potrivit doar pe numele lui (niciun copil potrivit) nu bate un agent anume potrivit în cerere („o ofertă … filmare de eveniment” → Documente).
+    const grupGol = ([s, x]) => x.fel === 'grup' && s === scor(x);
+    if (c.some((p) => !grupGol(p)) && c.some(grupGol)) c = c.filter((p) => !grupGol(p));
     if (c.length && (c.length === 1 || c[0][0] > c[1][0])) { agent = c[0][1]; continue; }
     if (c.length > 1) { if (!agent) { agent = c.map(([, x]) => x).sort((p, q) => scor(q) - scor(p))[0]; continue; } break; } // la egalitate rămâne la părinte
     if (!agent || agent.fel !== 'grup') break;
@@ -152,13 +173,15 @@ export function alegeInEchipa(t, lista) {
     break;
   }
   if (agent?.fel === 'grup') return { agent, intreaba: copii(agent.id).filter(activ).map((x) => x.nume) };
-  return { agent, intreaba: null };
+  return { agent, intreaba: null, ...(agent?.val === 2 && !faraLaterale ? { lateral: true } : {}) };
 }
 
 /** @param {string} text @param {{agenti?: object[], ore5?: number|null, creditApi?: number|null, zileRamase?: number|null}} [stare] */
 export function ruteaza(text, stare = {}) {
   const AGENTI = stare.agenti ?? [];
-  const t = curata(text).replace(/^(hei |hey |ok |salut )?jarvis[ ,.!?]*/, '');
+  // „Te rog,” în față și „, te rog” / „, Jarvis” la coadă nu schimbă drumul cererii (QA R12: „Te rog, deschide Premiere”).
+  const t = curata(text).replace(/^(hei |hey |ok |salut )?jarvis[ ,.!?]*/, '').replace(/^te rog[ ,]+/, '').replace(/[ ,]+(te rog|jarvis)[.!?]*$/, '').trim()
+    .replace(/^(?:rd|re|r|dd)(deschide|porneste|inchide)\b/, '$1'); // „rdeschide ceasul”, „redeschide” (dictare, QA A3) = „deschide”
   const cuvinte = t.split(' ').filter(Boolean).length;
   let nivel = null, motiv = '', sigur = true, efort = null;
 
@@ -177,7 +200,7 @@ export function ruteaza(text, stare = {}) {
 
   // 2. Agentul potrivit: cheia cea mai lungă câștigă, apoi se coboară în echipă până la cel mai adânc sub-agent sigur (alegeInEchipa).
   const ales = alegeInEchipa(t, AGENTI);
-  let agent = ales.agent, intreabaPe = ales.intreaba;
+  let agent = ales.agent, intreabaPe = ales.intreaba; const agentLateral = !!ales.lateral;
 
   // „Pentru <agent>: …” (butonul „Vorbește cu …” din Echipa): cererea merge la agentul numit, ca și cum l-ai fi ales.
   const pentru = t.match(/^(?:pentru|for) ([^:]{1,80}):/), numit = pentru ? AGENTI.find((x) => curata(x.nume ?? '') === pentru[1].trim()) : null;
@@ -185,7 +208,10 @@ export function ruteaza(text, stare = {}) {
   if (stare.agentFix) { agent = AGENTI.find((a) => a.id === stare.agentFix) ?? agent; intreabaPe = null; }
 
   // Întrebările despre ce s-a lucrat sau s-a vorbit țin de memorie, nu de agentul aplicației pomenite.
-  const amintire = areUna(t, ['unde am ramas', 'am ramas', 'am hotarat', 'am decis', 'am stabilit', 'ce prefer', 'ce am vorbit', 'am vorbit', 'ti-am spus', 'ce am facut', 'ce am lucrat', 'conversati', 'proiectele', 'proiect', 'taskuri', 'task-uri', 'ce am de facut', 'ce mai am de']) && !areUna(t, ['premiere', 'lightroom', 'prproj']);
+  // „proiect”, „conversații”, „taskuri” sunt de memorie doar într-o întrebare („ce proiecte am?”), nu în „exportă clipurile din proiect” (QA R10).
+  const intrebareMemorie = /^(ce|care|cum|unde|cat|cate|in ce|spune|zi|arata|da-mi|lista)\b/.test(t) || /\?$/.test(t);
+  const amintire = (areUna(t, ['unde am ramas', 'am ramas', 'am hotarat', 'am decis', 'am stabilit', 'ce prefer', 'ce am vorbit', 'am vorbit', 'ti-am spus', 'ce am facut', 'ce am lucrat', 'ce am de facut', 'ce mai am de'])
+    || (intrebareMemorie && areUna(t, ['conversati', 'proiectele', 'proiect', 'taskuri', 'task-uri']))) && !areUna(t, ['premiere', 'lightroom', 'prproj']);
   if (amintire && !stare.agentFix) agent = null;
 
   // Lucrul pe telefon („deschide setările pe telefon”) îl face Jarvis însuși, cu unealta telefon: nu agentul Windows și nu o aplicație de pe calculator.
@@ -193,17 +219,22 @@ export function ruteaza(text, stare = {}) {
   // Aparatul implicit e cel de pe care vine cererea: de pe telefon, „deschide ceasul” sau „ce scrie pe ecran” se fac pe telefon;
   // calculatorul doar când o spune („pe calculator”, „pe PC”, „în Premiere”). De pe calculator, invers: telefonul doar când spune „pe telefon”.
   // Un agent anume (mailul, vremea, documentele) nu ține de ecranul telefonului; cuvintele generale ale agentului Windows („deschide”) nu contează.
-  const spuneTelefon = /\b(pe|de pe|din|in|la) telefon(ul)?\b|\btelefonul(ui)? meu\b/.test(t);
+  const spuneTelefon = /\b(pe|de pe|din|in|la) telefon(ul)?\b|\btelefonul(ui)? meu\b|\b(ecran(ul)?|bateria|setarile|notificarile|aplicatiile|galeria|lanterna|volumul|alarmele) telefonului\b/.test(t);
+  // „pe telefon deschide WhatsApp”: gestul vine după locul numit, deci se verifică și fără el la început (QA R5). „Pe telefon am văzut…” e o amintire, nu un gest.
+  const faraLoc = t.replace(/^(?:te rog,? )?(?:pe|de pe|din|in|la) telefon(?:ul)?(?: meu)?[,:]?\s*/, '').replace(/,? te rog$/, '');
+  const amintireTelefon = /\b(pe|de pe|din|in) telefon(ul)?( meu)? (am|ai|mi-a|mi-au|a|au) (vazut|primit|citit|gasit|auzit|venit|aparut)\b|\bam (vazut|primit|citit|gasit) (pe|in) telefon/.test(t);
   const spunePC = SPUNE_PC.test(t);
   const deTelefon = stare.deLa === 'telefon' && !spunePC && !(agent && agent.id !== 'windows') && (LA_TELEFON.test(t) || PE_ECRAN.some((r) => r.test(t)));
-  const ceruTelefon = spuneTelefon && !DESPRE_TELEFOANE.test(t) && (stare.deLa === 'telefon' || LA_TELEFON.test(t) || PE_ECRAN.some((r) => r.test(t)) || GEST_TELEFON.test(t));
+  const ceruTelefon = spuneTelefon && !amintireTelefon && !DESPRE_TELEFOANE.test(t) && (stare.deLa === 'telefon' || LA_TELEFON.test(t) || LA_TELEFON.test(faraLoc) || PE_ECRAN.some((r) => r.test(t)) || GEST_TELEFON.test(t));
   const peTelefon = (ceruTelefon || (deTelefon && !DESPRE_TELEFOANE.test(t))) && !/\b(cat am stat|cat timp|am folosit|folosesc|raport|rezumat)/.test(t);
   if (peTelefon && (!stare.agentFix || agent?.id === 'windows')) agent = null;
 
   // Lucrul pe ecranul calculatorului („apasă pe…”, „ce e pe ecran”, „scrie în Notepad…”) îl face tot Jarvis, cu unealta pc.
   // `stare.doarPrivit`: cererea vine din butonul „Ce e pe ecran”, cu captura atașată și regula „doar privești” în text.
   // De pe telefon, ecranul calculatorului doar când îl numește.
-  const pePC = !peTelefon && (stare.doarPrivit === true || ((stare.deLa !== 'telefon' || spunePC) && PE_ECRAN.some((r) => r.test(t))));
+  // „Deschide Premiere pe calculator”: o comandă scurtă de pornit o aplicație, nu lucru pe ecran (QA R9).
+  const deschideScurt = !peTelefon && stare.deLa !== 'telefon' && /^(deschide|porneste|inchide) (aplicatia )?[^ ]+( pe (calculator|calculatorul|pc|laptop|laptopul))?$/.test(t) && !!areUna(t, APLICATII);
+  const pePC = !peTelefon && !deschideScurt && (stare.doarPrivit === true || ((stare.deLa !== 'telefon' || spunePC) && PE_ECRAN.some((r) => r.test(t))));
   const doarPrivit = pePC && (stare.doarPrivit === true || (cuvinte <= 30 && DOAR_PRIVIT.test(t) && !SCHIMBA_CEVA.test(t)));
   if (pePC && !stare.agentFix) agent = null;
 
@@ -213,7 +244,7 @@ export function ruteaza(text, stare = {}) {
   // 3. Comenzi care nu au nevoie de niciun model.
   const deschide = !peTelefon && !pePC && /^(te rog )?(deschide|porneste|inchide)\b/.test(t) && cuvinte <= 6 && areUna(t, APLICATII);
   if (nivel === null) {
-    if (/\b(cat e ceasul|ce ora|ce data|ce zi)\b/.test(t)) { nivel = 0; motiv = 'se răspunde local, fără model'; agent = null; }
+    if (CEAS.test(t)) { nivel = 0; motiv = 'se răspunde local, fără model'; agent = null; }
     else if (deschide) { nivel = 0; motiv = 'comandă directă pentru Windows'; agent = AGENTI.find((a) => a.id === 'windows') ?? null; }
     else if (cuvinte <= 4 && /^(salut|buna|hei|multumesc|mersi|ok|bine|perfect|super|gata|da|nu)\b/.test(t)) { nivel = 1; motiv = 'replică scurtă'; agent = null; }
     // O părere despre felul lui Jarvis („ești prea serios”, „mi se pare că vorbești ciudat”): un răspuns de o frază, pe modelul mic, nu lucru cu pași.
@@ -224,7 +255,8 @@ export function ruteaza(text, stare = {}) {
   if (nivel === null) {
     const r = REGULI.find((x) => areUna(t, x.chei));
     // Întrebările de memorie („unde am rămas cu…”) merg pe modelul mic, cu efort mediu: unealta ce_stiu_despre adună singură, modelul doar spune rezultatul.
-    if (amintire && !(r?.nivel > 2)) { nivel = 1; motiv = 'caută în ce știe despre lucrul tău'; efort = 'medium'; }
+    if (amintire && !(r?.nivel >= 2) && cuvinte <= 12) { nivel = 1; motiv = 'caută în ce știe despre lucrul tău'; efort = 'medium'; }
+    else if (r && agent?.id === 'vreme' && r.nivel >= 3 && cuvinte <= 8) { nivel = 1; motiv = T_VREME_SCURTA; } // „câte grade sunt afară” nu e „color grade”
     else if (r) { nivel = r.nivel; motiv = r.motiv; }
     else if (agent && cuvinte <= 8) { nivel = 1; motiv = 'întrebare scurtă'; }
     else { nivel = 2; motiv = 'neclar din reguli, decide Haiku'; sigur = false; }
@@ -259,6 +291,6 @@ export function ruteaza(text, stare = {}) {
   else { dece = 'lucrare mare, ar consuma repede creditul'; }
 
   if (!agent) intreabaPe = null;
-  return { ...TREPTE[nivel], ...(efort && nivel === 1 ? { effort: efort } : {}), nivel, motiv, sigur, agent: agent?.id ?? null, ...(intreabaPe?.length ? { intreabaPe } : {}), pasi, portofel, dece, doarAbonament: !!doarAbonament, ...(peTelefon ? { telefon: true } : {}), ...(pePC ? { pc: true } : {}),
-    aplicatie: nivel === 0 && deschide ? deschide : null, actiune: /^(te rog )?inchide/.test(t) ? 'inchide' : 'deschide', intrebare: /\b(ce data|ce zi)\b/.test(t) ? 'data' : 'ora' };
+  return { ...TREPTE[nivel], ...(efort && nivel === 1 ? { effort: efort } : {}), nivel, motiv, sigur, agent: agent?.id ?? null, ...(intreabaPe?.length ? { intreabaPe } : {}), pasi, portofel, dece, doarAbonament: !!doarAbonament, ...(agentLateral && agent?.val === 2 ? { agentLateral: true } : {}), ...(peTelefon ? { telefon: true } : {}), ...(pePC ? { pc: true } : {}),
+    aplicatie: nivel === 0 && deschide ? deschide : null, actiune: /^(te rog )?inchide/.test(t) ? 'inchide' : 'deschide', intrebare: /\b(ce data|ce zi|in ce zi|a cata)\b/.test(t) ? 'data' : 'ora' };
 }

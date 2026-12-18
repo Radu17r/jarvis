@@ -68,7 +68,7 @@ const CUVINTE = [
   ['initiativa', /\b(initiativa|initiative|proactivitate(?:a)?|proactivity)\b/],
 ];
 const NUME_SPUS = { vorbareata: 'cât vorbesc', umor: 'umorul', sinceritate: 'sinceritatea', initiativa: 'inițiativa' };
-const INAINTE = /^(?:(?:hei|hey|ok)\s+)?(?:jarvis\s*)?(?:te rog\s+)?(?:pune|seteaza|regleaza|da|fa|set|put)?\s*/;
+const INAINTE = /^(?:(?:hei|hey|ok)\s+)?(?:jarvis\s*)?(?:te rog\s+)?(?:(?:pune|seteaza|regleaza|da|fa|set|put)\b)?\s*/;
 /**
  * O frază scurtă care schimbă reglajele: „Jarvis, umor la 30%”, „sinceritate 80 la sută”, „mod mut”, „ieși din modul mut”, „cum îți sunt reglajele?”.
  * Întoarce { schimbare, raspuns } sau null dacă fraza nu e una de felul ăsta. Nu ghicește: o frază lungă sau cu alt subiect nu se atinge.
@@ -76,14 +76,14 @@ const INAINTE = /^(?:(?:hei|hey|ok)\s+)?(?:jarvis\s*)?(?:te rog\s+)?(?:pune|sete
 export function comandaCaracter(text, acum = IMPLICITE_IDEI.caracter) {
   const pr = parereDespreCaracter(text, acum); if (pr) return pr;
   const t = simplu(text); if (!t || t.length > 70) return null;
-  const rest = t.replace(INAINTE, '').trim();
-  if (/^(?:(?:porneste|activeaza|intra in|treci pe|treci in)\s+)?(?:mod(?:ul)? mut|raspuns(?:uri)?(?:le)? mute?|silent mode|mute mode)(?:\s+(?:pornit|on))?$/.test(rest) || /^(?:taci si executa|doar executa|fara voce)$/.test(rest)) return { schimbare: { caracter: { mut: true } }, raspuns: 'Gata. Răspund doar scris și cu un sunet scurt.' };
+  const rest = t.replace(INAINTE, '').replace(/\s+(?:te rog|jarvis|mersi)$/, '').trim(); // „mod mut, te rog” (QA R12)
+  if (/^(?:(?:porneste|activeaza|intra in|treci pe|treci in)\s+)?(?:mod(?:ul)? mut|raspuns(?:uri)?(?:le)? mute?|silent mode|mute mode)(?:\s+(?:pornit|on))?$/.test(rest) || /^(?:taci si executa|doar executa|fara voce|vorbeste mai putin deloc|fara sunet)$/.test(rest)) return { schimbare: { caracter: { mut: true } }, raspuns: 'Gata. Răspund doar scris și cu un sunet scurt.' };
   if (/^(?:(?:opreste|dezactiveaza|iesi din|scoate)\s+(?:mod(?:ul)? mut|raspuns(?:uri)?(?:le)? mute?|silent mode|mute mode)|(?:mod(?:ul)? mut|silent mode)\s+(?:oprit|off)|vorbeste (?:din nou|iar)|poti vorbi|speak again|talk again)$/.test(rest)) return { schimbare: { caracter: { mut: false } }, raspuns: 'Bine, vorbesc din nou.' };
   if (/^(?:cum (?:iti )?sunt (?:setate )?(?:reglajele|butoanele)(?: tale)?|ce reglaje ai|reglajele tale|cat umor ai)$/.test(rest)) return { schimbare: null, raspuns: textReglaje(acum) };
   for (const [cheie, re] of CUVINTE) {
-    const m = rest.match(new RegExp(`^${re.source}\\s*(?:la|pe|to|at|=|:)?\\s*(\\d{1,3})\\s*(?:%|la suta|procente|procent|percent)?$`)) ?? rest.match(new RegExp(`^(\\d{1,3})\\s*(?:%|la suta|procente|percent)\\s*(?:de |of )?${re.source}$`));
+    const m = rest.match(new RegExp(`^${re.source}\\s*(?:la|pe|to|at|=|:)?\\s*(-?\\d{1,5})\\s*(?:%|la suta|procente|procent|percent)?$`)) ?? rest.match(new RegExp(`^(-?\\d{1,5})\\s*(?:%|la suta|procente|percent)\\s*(?:de |of )?${re.source}$`));
     if (!m) continue;
-    const n = Number(m.slice(1).find((x) => /^\d{1,3}$/.test(x ?? '')));
+    const n = Number(m.slice(1).find((x) => /^-?\d{1,5}$/.test(x ?? '')));
     if (!(n >= 0 && n <= 100)) return { schimbare: null, raspuns: 'Reglajele merg între 0 și 100%.' };
     const spus = NUME_SPUS[cheie];
     return { schimbare: { caracter: { [cheie]: n } }, raspuns: `${spus[0].toUpperCase() + spus.slice(1)}: ${n}%.${cheie === 'umor' && n >= 90 ? ' Îmi pregătesc glumele.' : ''}` };
@@ -98,13 +98,16 @@ const DESPRE_EL = /\b(esti|vorbesti|raspunzi|raspunsurile tale|raspunsurile|felu
 const PARERI = [
   ['umor', +1, /\b(prea serios|esti serios|nu ai umor|n ai umor|fara umor|nu esti (deloc )?amuzant|fii mai (amuzant|glumet|relaxat)|mai mult umor|mai multe glume|umorul[^.]*(nu s a schimbat|nu se simte|nu se vede|lipseste|nu exista)|nu s a schimbat nimic[^.]*(felul (in care|cum) (vorbesti|raspunzi)|vorbirea ta))\b/],
   ['umor', -1, /\b(prea (glumet|amuzant|caraghios)|prea multe glume|lasa glumele|fara glume|mai putin umor|fii (mai )?serios)\b/],
-  ['vorbareata', -1, /\b(vorbesti prea mult|prea lung|prea lungi|prea vorbaret|mai pe scurt|mai scurt)\b/],
-  ['vorbareata', +1, /\b(prea scurt|prea scurte|vorbesti prea putin|prea sec)\b/],
+  ['vorbareata', -1, /\b(vorbesti prea mult|prea lung|prea lungi|prea vorbaret|mai pe scurt|mai scurt|vorbeste mai putin|mai putine cuvinte)\b/],
+  ['vorbareata', +1, /\b(prea scurt|prea scurte|vorbesti prea putin|prea sec|vorbeste mai mult|explica mai mult|raspunde mai pe larg|mai detaliat)\b/],
   ['sinceritate', -1, /\b(prea dur|prea direct|prea taios|prea critic)\b/],
   ['sinceritate', +1, /\b(fii (mai )?direct|fii (mai )?sincer|prea diplomat|prea politicos)\b/],
 ];
 export function parereDespreCaracter(text, acum = IMPLICITE_IDEI.caracter) {
-  const t = simplu(text).replace(/-/g, ' '); if (!t || t.length > 260 || !DESPRE_EL.test(t)) return null;
+  const t = simplu(text).replace(/-/g, ' ').replace(/[?!.]+$/, '').replace(/,? (te rog|jarvis)$/, '').replace(/^(jarvis|te rog),? /, '');
+  // Și imperativele scurte către el („vorbește mai puțin”, „răspunde mai scurt”, „fii mai serios”, „lasă glumele”), nu doar „ești…”/„vorbești…” (QA R4).
+  const catreEl = t.split(' ').length <= 6 && /^(vorbeste|raspunde|raspunde mi|fii|vreau|lasa|renunta la|zi|spune|explica) /.test(t);
+  if (!t || t.length > 260 || !(DESPRE_EL.test(t) || catreEl)) return null;
   if (/\b(scrie|trimite|deschide|cauta|fa mi|rezuma|tradu|document|mail|oferta|text(ul)?|postare|premiere)\b/.test(t)) return null; // o cerere de lucru, nu o părere despre el
   const p = PARERI.find(([, , re]) => re.test(t)); if (!p) return null;
   const [cheie, sens] = p, c = { ...IMPLICITE_IDEI.caracter, ...(acum ?? {}) }, era = c[cheie];

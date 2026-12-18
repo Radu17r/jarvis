@@ -11,6 +11,7 @@ import { PRIVAT } from './config.mjs';
 import { program } from './previzualizare.mjs';
 import * as IM from './imagine-masuri.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 export const DOSAR = join(PRIVAT, 'triere');
 export const FOTO = /\.(jpe?g|png|tiff?|webp|heic|heif|cr2|cr3|nef|nrw|arw|srf|sr2|dng|raf|orf|rw2|pef|srw|3fr|iiq|x3f)$/i;
 /** RAW-uri proprietare: Lightroom citește notele lor din fișierul .xmp de lângă. JPEG, DNG, TIFF și HEIC își țin notele în ele, deci nu primesc .xmp. */
@@ -18,7 +19,7 @@ export const RAW = /\.(cr2|cr3|nef|nrw|arw|srf|sr2|raf|orf|rw2|pef|srw|3fr|iiq|x
 export const MAX_POZE = 3000;
 const AICI = dirname(fileURLToPath(import.meta.url));
 const scrieJson = (f, o) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f + '.nou', JSON.stringify(o)); renameSync(f + '.nou', f); };
-const citesteJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
+const citesteJson = (f) => { try { return parseJson(readFileSync(f, 'utf8')); } catch { return null; } };
 /** Paza discului cu material: orice fișier scris de triere e în PRIVAT\triere, în afară de .xmp-urile noi de lângă RAW-uri. */
 const inDosarulMeu = (f) => resolve(f).toLowerCase().startsWith(resolve(DOSAR).toLowerCase() + sep);
 

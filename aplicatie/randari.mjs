@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { PRIVAT } from './config.mjs';
 import { setariMedia } from './media-setari.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const FISIER = join(PRIVAT, 'randari.json'), PASTREZ = 60;
 // Ce socotim export: clipuri și sunet. Bucățile de lucru ale programelor (m4v + aac la Media Encoder, .tmp, .part, .crdownload) nu intră.
 export const EXTENSII = ['mp4', 'mov', 'mxf', 'mkv', 'avi', 'webm', 'wav', 'mp3', 'flac', 'gif'];
@@ -81,7 +82,7 @@ export function hotaraste(a, proba, { acum, exportActiv = false, stabilSec = 20,
 
 /* ---------- Lista „Randări” ---------- */
 let lista = null;
-const incarca = () => { if (lista) return lista; try { const o = JSON.parse(readFileSync(FISIER, 'utf8')); lista = o?.v === 1 && Array.isArray(o.lista) ? o.lista : []; } catch { lista = []; } return lista; };
+const incarca = () => { if (lista) return lista; try { const o = parseJson(readFileSync(FISIER, 'utf8')); lista = o?.v === 1 && Array.isArray(o.lista) ? o.lista : []; } catch { lista = []; } return lista; };
 const salveaza = () => { try { writeFileSync(FISIER + '.nou', JSON.stringify({ v: 1, lista })); renameSync(FISIER + '.nou', FISIER); } catch (e) { console.error(e); } };
 const rand = (cale) => incarca().find((r) => r.cale === cale && ['lucru', 'blocat'].includes(r.stare));
 function noteaza(a, schimbari) {

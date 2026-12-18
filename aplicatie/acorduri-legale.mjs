@@ -4,13 +4,14 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, join } from 'node:path';
 import { PRIVAT } from './config.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 export const FELURI = ['date', 'microfon', 'ecran', 'notificari'];
 // Crește când se schimbă textul unui acord: acordul vechi nu mai ține și omul îl vede din nou.
 export const VERSIUNE_TEXTE = 1;
 
 /** @param {{fisier?: string, acum?: () => number}} o */
 export function creeazaAcorduri({ fisier = join(PRIVAT, 'acorduri.json'), acum = () => Date.now() } = {}) {
-  const citeste = () => { try { const o = JSON.parse(readFileSync(fisier, 'utf8')); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+  const citeste = () => { try { const o = parseJson(readFileSync(fisier, 'utf8')); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
   const scrie = (o) => { mkdirSync(dirname(fisier), { recursive: true }); writeFileSync(fisier + '.nou', JSON.stringify(o, null, 1)); renameSync(fisier + '.nou', fisier); };
   const verifica = (fel) => { if (!FELURI.includes(fel)) throw new Error('Acord necunoscut.'); return fel; };
   return {

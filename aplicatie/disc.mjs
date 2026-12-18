@@ -7,6 +7,7 @@ import { join, parse } from 'node:path';
 import { PRIVAT } from './config.mjs';
 import { setariMedia } from './media-setari.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const GB = 1073741824, F_SCAN = join(PRIVAT, 'disc-propuneri.json'), F_NIVEL = join(PRIVAT, 'disc-nivel.json');
 const SISTEM = () => parse(process.env.SystemRoot || 'C:\\Windows').root.slice(0, 2).toUpperCase();
 
@@ -42,7 +43,7 @@ export function schimbari(vechi, stare) {
   for (const d of stare.discuri) { noi[d.disc] = d.nivel; if (RANG[d.nivel] > RANG[vechi?.[d.disc] ?? 'ok']) deAnuntat.push(d); }
   return { noi, deAnuntat };
 }
-const citeste = (f, altfel) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return altfel; } };
+const citeste = (f, altfel) => { try { return parseJson(readFileSync(f, 'utf8')); } catch { return altfel; } };
 const scrie = (f, o) => { try { writeFileSync(f + '.nou', JSON.stringify(o)); renameSync(f + '.nou', f); } catch (e) { console.error(e); } };
 
 /* ---------- Ce s-ar putea muta ---------- */

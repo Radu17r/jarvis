@@ -8,6 +8,7 @@ import { PRIVAT } from './config.mjs';
 import { citesteData, proiecteleClientilor, simplu, ziua } from './clienti.mjs';
 import { proiecte } from './proiecte.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 export const FISIER = join(PRIVAT, 'bugete.json');
 export const PRAG = 80; // la cât la sută din buget vine avertizarea
 const rotunjit = (n) => Math.round(n * 1e4) / 1e4;
@@ -17,7 +18,7 @@ const scurt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 export function citeste() {
   let d = null;
-  if (existsSync(FISIER)) { try { d = JSON.parse(readFileSync(FISIER, 'utf8')); } catch { try { copyFileSync(FISIER, join(PRIVAT, 'bugete.stricat.json')); } catch { /* rămâne cum e */ } } }
+  if (existsSync(FISIER)) { try { d = parseJson(readFileSync(FISIER, 'utf8')); } catch { try { copyFileSync(FISIER, join(PRIVAT, 'bugete.stricat.json')); } catch { /* rămâne cum e */ } } }
   return { v: 1, bugete: d?.bugete && typeof d.bugete === 'object' ? d.bugete : {}, externe: Array.isArray(d?.externe) ? d.externe : [], anuntate: d?.anuntate && typeof d.anuntate === 'object' ? d.anuntate : {} };
 }
 function scrie(d) { mkdirSync(PRIVAT, { recursive: true }); writeFileSync(FISIER + '.nou', JSON.stringify(d, null, 1)); renameSync(FISIER + '.nou', FISIER); return d; }

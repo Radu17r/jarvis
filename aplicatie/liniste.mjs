@@ -6,8 +6,9 @@ import { isAbsolute, join } from 'node:path';
 import { PRIVAT } from './config.mjs';
 import { setari } from './setari.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const FISIER = join(PRIVAT, 'liniste.json'), CUVINTE = 'filmare, filmări, filmari, shoot, shooting, sedinta foto, ședință foto';
-const citeste = () => { try { return { calendar: '', cuvinte: CUVINTE, ...JSON.parse(readFileSync(FISIER, 'utf8')) }; } catch { return { calendar: '', cuvinte: CUVINTE }; } };
+const citeste = () => { try { return { calendar: '', cuvinte: CUVINTE, ...parseJson(readFileSync(FISIER, 'utf8')) }; } catch { return { calendar: '', cuvinte: CUVINTE }; } };
 const curat = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /* ---------- Calendarul (iCalendar, RFC 5545: doar ce trebuie aici) ---------- */

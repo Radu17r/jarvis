@@ -8,11 +8,12 @@ import { basename, join } from 'node:path';
 import { PRIVAT, config } from './config.mjs';
 import { listeaza } from './card.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const FISIER = join(PRIVAT, 'note-filmare.json'), MAX = 3000;
 export const CLIPURI = /\.(mp4|mov|mxf|mts|m2ts|avi|mkv|braw|r3d|crm|insv|360|lrf|wav)$/i;
 
 /* ---------- Notele ---------- */
-const citeste = () => { try { const o = JSON.parse(readFileSync(FISIER, 'utf8')); return Array.isArray(o) ? o : []; } catch { return []; } };
+const citeste = () => { try { const o = parseJson(readFileSync(FISIER, 'utf8')); return Array.isArray(o) ? o : []; } catch { return []; } };
 const scrie = (l) => { writeFileSync(FISIER + '.nou', JSON.stringify(l)); renameSync(FISIER + '.nou', FISIER); };
 /** Toate notele, cele mai noi întâi. */
 export const note = () => citeste().sort((a, b) => Date.parse(b.la) - Date.parse(a.la));

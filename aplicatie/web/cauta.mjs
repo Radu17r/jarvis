@@ -4,7 +4,7 @@
 import { t as T, tn } from './i18n.mjs';
 
 const $ = (s) => document.querySelector(s);
-const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.flat(Infinity).filter((x) => x != null && x !== false)); return e; };
+const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p ?? {})) { if (k.startsWith('aria-') || k.startsWith('data-') || k === 'role' || k === 'for') { if (v != null) e.setAttribute(k, v); } else e[k] = v; } e.append(...copii.flat(Infinity).filter((x) => x != null && x !== false)); return e; }; // aria-* și role ca atribute (QA X2)
 // replaceChildren scrie „null” pentru golurile lăsate de condiții: le scoatem înainte.
 const pune = (el, ...copii) => el.replaceChildren(...copii.flat(Infinity).filter((x) => x != null && x !== false));
 const simplu = (x) => String(x ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -57,6 +57,8 @@ export function creeazaCautare({ tinte, intreaba }) {
     });
     fereastra.addEventListener('close', () => { fereastra.remove(); fereastra = null; inapoi?.focus?.({ preventScroll: true }); });
     fereastra.addEventListener('click', (e) => { if (e.target === fereastra) inchide(); });
+    // Același lucru de la tastatură: Esc închide fereastra și întoarce focusul de unde a plecat (QA: clicul pe fundal nu era singura cale).
+    fereastra.addEventListener('cancel', (e) => { e.preventDefault(); inchide(); });
     fereastra.showModal(); camp.focus();
   }
   const inchide = () => fereastra?.close();

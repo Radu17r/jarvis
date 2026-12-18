@@ -56,10 +56,13 @@ const PORTOFEL = { api: 'din creditul API', abonament: 'din abonament', gratuit:
  */
 // „Ce versiune ai?” în orice formă: toate cuvintele sunt din lista asta și unul e „versiune”/„version”. „Care e ultima versiune de iPhone?” nu e.
 const CUV_VERSIUNE = new Set('ce care e este versiune versiunea versiunii de a al jarvis asta aceasta esti ai rulezi folosesti aplicatiei aplicatia aplicatie are pe telefon telefonul calculator calculatorul pc acum ta instalata ruleaza am mi what version is this are you running of the app which on phone do have'.split(' '));
-export const eVersiune = (t) => { const c = String(t ?? '').split(' ').filter(Boolean); return c.length > 0 && c.length <= 10 && c.some((x) => /^(versiun|version)/.test(x)) && c.every((x) => CUV_VERSIUNE.has(x)); };
+// Greșelile de dictare sau de tastare la „telefon” („telefoul”, „telfonul”) se citesc tot ca telefon (QA A1).
+const TELEFON_SCRIS_GRESIT = /^tel[ef]{1,2}o?n?u?l?$|^telefo\w{0,3}$/;
+export const eVersiune = (t) => { const c = String(t ?? '').split(' ').filter(Boolean).map((x) => (TELEFON_SCRIS_GRESIT.test(x) ? 'telefon' : x)); return c.length > 0 && c.length <= 10 && c.some((x) => /^(versiun|version)/.test(x)) && c.every((x) => CUV_VERSIUNE.has(x)); };
 /** Răspunsul la „ce versiune”: de pe telefon (sau când întrebarea pomenește telefonul) spune ambele; versiunea telefonului vine din starea trimisă de aplicație. */
 export const versiuneCeruta = (text) => eVersiune(fara(text));
 export function textVersiune(versiune, { deLa = 'calculator', telefon = null, t = '' } = {}) {
+  t = String(t ?? '').split(' ').map((x) => (TELEFON_SCRIS_GRESIT.test(x) ? 'telefon' : x)).join(' ');
   if (deLa !== 'telefon' && !/\b(telefon|telefonul|phone)\b/.test(t)) return `Rulez versiunea ${versiune} a aplicației Jarvis.`;
   const tel = telefon?.versiune ? `aplicația ${telefon.versiune}${Number.isInteger(telefon.cod) ? ` (build ${telefon.cod})` : ''}` : 'nu știu încă versiunea aplicației, nu mi-a trimis-o';
   return `Pe telefon: ${tel}. Pe calculator: Jarvis ${versiune}.`;

@@ -44,10 +44,14 @@ export async function cheiSesiune(canal, secret, comun, secretTel) {
   return { tp: b64(o.subarray(0, 32)), pt: b64(o.subarray(32)) };
 }
 
-// M6: codul scurt al legăturii, din cheile de sesiune. Apare pe telefon și pe calculator; omul îl confirmă pe calculator.
-// Cine a furat codul QR și s-a legat primul vede alt cod pe telefonul lui decât nimic pe al tău: nu ai ce confirma.
-export async function codScurt(kTP, kPT) {
-  const h = new Uint8Array(await s.digest('SHA-256', te.encode(`${VERSIUNE}|cod|${kTP}|${kPT}`))), n = new DataView(h.buffer).getUint32(0) % 1_000_000, t = String(n).padStart(6, '0');
+// Angajamentul la un număr aleator (S-E1): fiecare parte își fixează numărul înainte să-l vadă pe al celeilalte și îl arată abia după.
+export const angajament = async (nonce) => b64(new Uint8Array(await s.digest('SHA-256', lipeste(te.encode(`${VERSIUNE}|angajament|`), nonce))));
+// M6: codul scurt al legăturii, din cheile de sesiune și din numerele aleatoare ale ambelor părți. Apare pe telefon și pe calculator; omul îl confirmă pe calculator.
+// S-E1: înainte codul era doar un hash al cheilor, iar cine vedea QR-ul și ținea releul putea încerca chei până ieșea același cod pe ambele ecrane.
+// Acum calculatorul se angajează la numărul lui (nPc) înainte ca telefonul să trimită ceva, iar telefonul la al lui (nTel) înainte să-l primească pe cel al
+// calculatorului; numerele se arată abia după. Un om-la-mijloc trebuie să-și aleagă cheile înainte să afle ce cod iese, deci are o șansă la un milion.
+export async function codScurt(kTP, kPT, nPc = '', nTel = '') {
+  const h = new Uint8Array(await s.digest('SHA-256', te.encode(`${VERSIUNE}|cod|${kTP}|${kPT}|${nPc}|${nTel}`))), n = new DataView(h.buffer).getUint32(0) % 1_000_000, t = String(n).padStart(6, '0');
   return t.slice(0, 3) + ' ' + t.slice(3);
 }
 

@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSyn
 import { isAbsolute, join } from 'node:path';
 import { PRIVAT } from './config.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 export const FISIER = join(PRIVAT, 'atelier.json');
 export const TIPURI_MASCA = ['iban', 'card', 'cnp', 'telefon', 'email', 'parola'];
 export const IMPLICITE = {
@@ -22,7 +23,7 @@ let cache = null;
 
 export function setariAtelier() {
   if (cache) return copie(cache);
-  let d = {}; try { if (existsSync(FISIER)) d = JSON.parse(readFileSync(FISIER, 'utf8')) ?? {}; } catch { d = {}; }
+  let d = {}; try { if (existsSync(FISIER)) d = parseJson(readFileSync(FISIER, 'utf8')) ?? {}; } catch { d = {}; }
   const r = copie(IMPLICITE);
   for (const k of Object.keys(r)) if (eObiect(d[k])) for (const [c, v] of Object.entries(d[k])) if (c in r[k]) r[k][c] = eObiect(r[k][c]) && eObiect(v) ? { ...r[k][c], ...v } : v;
   cache = r; return copie(r);

@@ -57,7 +57,7 @@ test('M3: „ține minte” cere card (Claude și modelul local); notele puse di
 test('R5: pachetul dat altcuiva nu duce invitația releului proprietarului; serverul fără invitație nu pornește releul', () => {
   const b = readFileSync(join(AICI, '..', '..', 'construire', 'construieste.mjs'), 'utf8'), sv = readFileSync(join(AICI, '..', 'server.mjs'), 'utf8');
   assert.doesNotMatch(b, /cpSync\(releu, join\(PACHET/, 'releu.json nu se mai copiază întreg');
-  assert.match(b, /AL_MEU \? DATE_RELEU : \{ url: DATE_RELEU\.url \}/); assert.match(b, /process\.argv\.includes\('--al-meu'\) \|\| LOCAL\.pachetPersonal === true/);
+  assert.match(b, /if \(AL_MEU\) writeFileSync\(join\(PACHET, 'releu\.json'\), JSON\.stringify\(DATE_RELEU\)\); else rmSync/, 'QA I1: pachetul pentru alții nu are deloc releu.json'); assert.match(b, /process\.argv\.includes\('--al-meu'\) \|\| LOCAL\.pachetPersonal === true/);
   assert.match(sv, /fisiereReleu\.find\(\(f\) => areCamp\(f, 'invitatie'\)\) \?\? \(existsSync\(join\(PRIVAT, 'telefoane\.json'\)\)/, 'fără invitație: doar telefoanele deja legate');
 });
 

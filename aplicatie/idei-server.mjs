@@ -22,6 +22,7 @@ import { cronologieProiect, proiecteCuActivitate } from './cronologie-proiect.mj
 import { lucrari } from './lucrari.mjs';
 import { coada as coadaNoapte } from './noapte.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const ins = () => setari().insotitor, car = () => setari().caracter;
 const promisiuni = creeazaPromisiuni(join(PRIVAT, 'idei', 'promisiuni.json'));
 const pregatite = creeazaPregatite(join(PRIVAT, 'pregatite'));
@@ -137,7 +138,7 @@ export const eComandaIdei = (text) => { try { return !!(comandaCaracter(text, ca
 const F_PREDARE = join(PRIVAT, 'idei', 'predare.json');
 let intrebat = null; // { proiect, la }: după „gata pe azi” fără text, următoarea frază „mâine: …” (în 20 de minute) e răspunsul
 const intrebatMaine = () => !!intrebat && Date.now() - intrebat.la < 20 * 60_000;
-export const ultimaPredareSeara = () => { try { return JSON.parse(readFileSync(F_PREDARE, 'utf8')); } catch { return null; } };
+export const ultimaPredareSeara = () => { try { return parseJson(readFileSync(F_PREDARE, 'utf8')); } catch { return null; } };
 function predaSeara(proiect, ramane) {
   const n = notaPredare({ proiect, ramane, istoric: ultimele(80), cronologie: D.cronologie });
   try { adaugaCronologie({ proiect, sursa: 'predare', titlu: n.titlu, text: n.text, deschise: n.deschise }); } catch (e) { console.error(e); }

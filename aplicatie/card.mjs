@@ -11,6 +11,7 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { PRIVAT } from './config.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const ISTORIC = join(PRIVAT, 'card-copieri.json'), F_SANATATE = join(PRIVAT, 'disc-sanatate.json'), GB = 1073741824, TB = 1e12;
 // Dosarele de la rădăcina unui card după care îl recunoaștem: DCIM (foto, GoPro, DJI, telefoane), PRIVATE/M4ROOT (Sony), CLIP/XDROOT (Sony XDCAM), CONTENTS (Canon Cinema), AVCHD, MP_ROOT.
 export const SEMNE_CARD = ['DCIM', 'PRIVATE', 'AVCHD', 'M4ROOT', 'CLIP', 'XDROOT', 'MP_ROOT', 'CONTENTS', 'BPAV'];
@@ -134,7 +135,7 @@ export function textRaport(r) {
 }
 
 /* ---------- Istoricul copierilor ---------- */
-const citesteIstoric = () => { try { const o = JSON.parse(readFileSync(ISTORIC, 'utf8')); return Array.isArray(o) ? o : []; } catch { return []; } };
+const citesteIstoric = () => { try { const o = parseJson(readFileSync(ISTORIC, 'utf8')); return Array.isArray(o) ? o : []; } catch { return []; } };
 function noteaza(r) { try { const l = [{ ...r, probleme: r.probleme.slice(0, 50) }, ...citesteIstoric()].slice(0, 40); writeFileSync(ISTORIC + '.nou', JSON.stringify(l)); renameSync(ISTORIC + '.nou', ISTORIC); } catch (e) { console.error(e); } }
 export const copieri = () => citesteIstoric();
 
@@ -166,7 +167,7 @@ export async function citesteSanatatea(ps, acum = Date.now()) {
   const o = { la: acum, discuri }; try { writeFileSync(F_SANATATE + '.nou', JSON.stringify(o)); renameSync(F_SANATATE + '.nou', F_SANATATE); } catch {}
   return { ...o, schimbate };
 }
-export const ultimaSanatate = () => { try { return JSON.parse(readFileSync(F_SANATATE, 'utf8')); } catch { return null; } };
+export const ultimaSanatate = () => { try { return parseJson(readFileSync(F_SANATATE, 'utf8')); } catch { return null; } };
 
 /* ---------- Planul pentru discurile fără a doua copie ---------- */
 // Mărimi obișnuite de discuri externe, în TB. Planul doar spune ce mărime ar ajunge; Jarvis nu cumpără și nu recomandă un magazin.

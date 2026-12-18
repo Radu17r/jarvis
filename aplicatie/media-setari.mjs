@@ -4,6 +4,7 @@ import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'n
 import { isAbsolute, join, parse, resolve } from 'node:path';
 import { PRIVAT, config } from './config.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const FISIER = join(PRIVAT, 'media.json');
 // Lista de echipament de la care pornește omul; rândurile cu „#” sunt titluri de grup. O schimbă din Studio › Filmare.
 export const LISTA_IMPLICITA = ['# Cu o seară înainte', 'Bateriile camerei, încărcate', 'Bateriile de rezervă, încărcate', 'Cardurile, golite și formatate în cameră', 'Telefonul și bateria externă, încărcate',
@@ -26,7 +27,7 @@ export const IMPLICITE_MEDIA = {
 };
 
 const eObiect = (x) => x && typeof x === 'object' && !Array.isArray(x);
-const citeste = () => { try { const o = JSON.parse(readFileSync(FISIER, 'utf8')); return eObiect(o) ? o : {}; } catch { return {}; } };
+const citeste = () => { try { const o = parseJson(readFileSync(FISIER, 'utf8')); return eObiect(o) ? o : {}; } catch { return {}; } };
 /** Setările de acum, completate cu valorile implicite. */
 export function setariMedia() {
   const f = citeste(), r = {};

@@ -5,15 +5,16 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PRIVAT, areCheie, config } from './config.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const AICI = dirname(fileURLToPath(import.meta.url)), UNDE = join(PRIVAT, 'motoare');
 const M = {
   claude: { nume: 'Claude', pachet: '@anthropic-ai/claude-agent-sdk', mb: 330, exe: ['@anthropic-ai', 'claude-agent-sdk-win32-x64', 'claude.exe'] },
   chatgpt: { nume: 'ChatGPT', pachet: '@openai/codex-sdk', mb: 470, exe: ['@openai', 'codex-win32-x64', 'vendor', 'x86_64-pc-windows-msvc', 'bin', 'codex.exe'] },
 };
 export const exe = (m) => join(UNDE, m, 'node_modules', ...M[m].exe);
-const versiuneCeruta = (m) => JSON.parse(readFileSync(join(AICI, 'motoare', m, 'package.json'), 'utf8')).dependencies[M[m].pachet];
+const versiuneCeruta = (m) => parseJson(readFileSync(join(AICI, 'motoare', m, 'package.json'), 'utf8')).dependencies[M[m].pachet];
 export function instalat(m) {
-  try { return existsSync(exe(m)) && JSON.parse(readFileSync(join(UNDE, m, 'package.json'), 'utf8')).dependencies[M[m].pachet] === versiuneCeruta(m); } catch { return false; }
+  try { return existsSync(exe(m)) && parseJson(readFileSync(join(UNDE, m, 'package.json'), 'utf8')).dependencies[M[m].pachet] === versiuneCeruta(m); } catch { return false; }
 }
 export const incarca = (m) => import(pathToFileURL(join(UNDE, m, 'incarca.mjs')).href);
 

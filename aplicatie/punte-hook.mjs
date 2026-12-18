@@ -6,6 +6,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, readSync, renameSync, fst
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 
+import { parseJson } from './json-sigur.mjs';
 export const MAXIM = 1500;
 const norm = (t) => String(t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const cuvinte = (t) => ' ' + (norm(t).match(/[a-z0-9]+/g) ?? []).join(' ') + ' ';
@@ -73,7 +74,7 @@ async function program() {
   let intrare = {}; try { intrare = JSON.parse(brut || '{}'); } catch {}
   if (ce === 'sfarsit' || ce === 'stop') { punInCoada(privat, intrare, ce); return; }
   if (ce !== 'start') return;
-  let context = null; try { context = JSON.parse(readFileSync(join(privat, 'punte', 'context.json'), 'utf8')); } catch { return; }
+  let context = null; try { context = parseJson(readFileSync(join(privat, 'punte', 'context.json'), 'utf8')); } catch { return; }
   const text = compune(context, { cwd: intrare.cwd, titlu: intrare.source === 'startup' ? '' : titlulDin(String(intrare.transcript_path ?? '')) });
   if (text) await new Promise((gata) => process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } }), gata));
 }

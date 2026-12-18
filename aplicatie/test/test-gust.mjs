@@ -170,7 +170,7 @@ test('uneltele și serverul: gust / gust_noteaza la ambele motoare; foaia pe cal
   await dePeTelefon({ tip: 'gust', ce: 'confirma', date: { cheie: ev[0].reguli.at(-1).cheie } }, emite); assert.equal(ev[1].reguli.filter((x) => x.stare === 'confirmata').length, 1);
   await dePeTelefon({ tip: 'gust', ce: 'fisier-pune', date: { cale: GUST } }, emite); assert.deepEqual(ev[2], { tip: 'eroare', mesaj: 'Fișierul de gust se alege doar de pe calculator.' });
   await dePeTelefon({ tip: 'gust', ce: 'noteaza', date: { text: 'Culori calde la apus', domeniu: 'foto', explicit: false } }, emite); assert.equal(ev[3].reguli.find((x) => x.text === 'Culori calde la apus').incredere, 'explicit', 'ce scrie omul în foaie e spus explicit');
-  assert.match(sursa('copie.mjs'), /'gust\.json'/);
+  assert.ok(await (async () => { const d = mkdtempSync(join(tmpdir(), 'jarvis-cp-')); writeFileSync(join(d, 'gust.json'), '{}'); const n = (await import('../copie.mjs')).aduna({ dosar: d }).map((x) => x.nume); rmSync(d, { recursive: true, force: true }); return n.includes('gust.json'); })(), 'gust.json intră în copia de siguranță');
   writeFileSync(G.FISIER, '{ stricat'); assert.deepEqual(G.citeste().decizii, []); assert.equal(readFileSync(join(D, 'gust.stricat.json'), 'utf8'), '{ stricat');
 });
 

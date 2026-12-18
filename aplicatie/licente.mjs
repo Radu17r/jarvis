@@ -4,13 +4,14 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { parseJson } from './json-sigur.mjs';
 const AICI = dirname(fileURLToPath(import.meta.url));
 export const UNDE = ['pachet', 'descarcat', 'serviciu', 'local', 'telefon', 'referinta'];
 export const COMERCIAL = ['da', 'nu', 'conditii', 'neclar'];
 let tinut = null;
 /** Lista întreagă, citită o dată. */
 export function licente() {
-  if (!tinut) tinut = JSON.parse(readFileSync(join(AICI, 'licente.json'), 'utf8'));
+  if (!tinut) tinut = parseJson(readFileSync(join(AICI, 'licente.json'), 'utf8'));
   return tinut;
 }
 /** Componentele care interzic sau nu permit sigur uzul comercial: de înlocuit înainte de orice vânzare. */

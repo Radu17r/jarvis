@@ -7,6 +7,7 @@ import { DOSAR_RAPORT, DOSAR_ZILE, adunaPC, citesteZi, zileIntre, zileleCuDate, 
 import { ps } from './config.mjs';
 import { curata, verifica } from './verificari.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 export const PLAFON_RAPORT = 0.20; // dolari pentru partea scrisă de model, pe un raport
 const SAPT = join(DOSAR_RAPORT, 'saptamani'), STARE = join(DOSAR_RAPORT, 'stare.json'), TELEFON = join(DOSAR_RAPORT, 'telefon.json');
 const ZI = 86_400_000, GB = 1073741824, MB = 1048576;
@@ -16,7 +17,7 @@ const curat = (t, n = 200) => String(t ?? '').replace(/[\u0000-\u001f<>]/g, ' ')
 const numar = (x, max = 1e15) => { x = Number(x); return Number.isFinite(x) && x > 0 ? Math.min(x, max) : 0; };
 const suma = (l) => l.reduce((a, b) => a + b, 0);
 const scrieJson = (f, o) => { mkdirSync(join(f, '..'), { recursive: true }); writeFileSync(f + '.nou', JSON.stringify(o)); renameSync(f + '.nou', f); };
-const citesteJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
+const citesteJson = (f) => { try { return parseJson(readFileSync(f, 'utf8')); } catch { return null; } };
 export const durata = (min) => { min = Math.round(min); const h = Math.floor(min / 60), m = min % 60; return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; };
 export const marime = (o) => (o >= GB ? (o / GB).toLocaleString('ro-RO', { maximumFractionDigits: o >= 10 * GB ? 0 : 1 }) + ' GB' : Math.max(1, Math.round(o / MB)) + ' MB');
 const ziScurta = (zi) => new Date(zi + 'T12:00:00').toLocaleDateString('ro-RO', { weekday: 'long' });

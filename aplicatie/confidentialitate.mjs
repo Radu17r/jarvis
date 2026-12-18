@@ -11,6 +11,7 @@ import { PRIVAT } from './config.mjs';
 import { marcheazaText } from './eticheta-ai.mjs';
 import { eSecret } from './clase-actiuni.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 /* ---------- Harta: ce pleacă de pe calculator, acum ---------- */
 /**
  * Rândurile ecranului, ca coduri: pagina le scrie în limba ei. Fiecare rând: { id, fel, bine } (bine = nu pleacă nimic sau pleacă doar criptat).
@@ -47,12 +48,15 @@ export function harta(o) {
  */
 export function aplicaPastrarea({ zile = 0, capturi = 'pastreaza', dosar = PRIVAT, acum = Date.now() } = {}) {
   const r = { conversatii: 0, capturi: 0 };
-  const ist = join(dosar, 'istoric.jsonl');
-  if (zile > 0 && existsSync(ist)) {
+  // Istoricul de acum și bucățile mutate în istoric-arhiva/ (QA P1) urmează aceeași regulă de păstrare.
+  const arhiva = join(dosar, 'istoric-arhiva');
+  const fisiere = [join(dosar, 'istoric.jsonl'), ...(() => { try { return readdirSync(arhiva).filter((n) => n.endsWith('.jsonl')).map((n) => join(arhiva, n)); } catch { return []; } })()];
+  for (const ist of fisiere) if (zile > 0 && existsSync(ist)) {
     const prag = acum - zile * 864e5, linii = readFileSync(ist, 'utf8').split('\n').filter((l) => l.trim());
     const raman = linii.filter((l) => { try { const x = JSON.parse(l), la = Date.parse(x.la); return !Number.isFinite(la) || la >= prag; } catch { return true; } });
-    r.conversatii = linii.length - raman.length;
-    if (r.conversatii) { writeFileSync(ist + '.nou', raman.length ? raman.join('\n') + '\n' : ''); renameSync(ist + '.nou', ist); }
+    const sterse = linii.length - raman.length; r.conversatii += sterse;
+    if (sterse && !raman.length && ist.startsWith(arhiva)) rmSync(ist, { force: true });
+    else if (sterse) { writeFileSync(ist + '.nou', raman.length ? raman.join('\n') + '\n' : ''); renameSync(ist + '.nou', ist); }
   }
   if (capturi === 'sterge') r.capturi = stergeCapturi({ dosar, acum });
   return r;
@@ -130,7 +134,7 @@ export function intrariExport({ dosar = PRIVAT, limba = 'ro', acum = new Date() 
     }
   })(dosar);
   // Variantele care se citesc fără Jarvis.
-  const json = (f) => { try { return JSON.parse(readFileSync(join(dosar, f), 'utf8')); } catch { return null; } };
+  const json = (f) => { try { return parseJson(readFileSync(join(dosar, f), 'utf8')); } catch { return null; } };
   const ist = (() => { try { return readFileSync(join(dosar, 'istoric.jsonl'), 'utf8').split('\n').flatMap((l) => { try { return l.trim() ? [JSON.parse(l)] : []; } catch { return []; } }); } catch { return []; } })();
   if (ist.length) { adauga('conversatii.md', Buffer.from(conversatiiMd(ist, limba)), acum); adauga('conversatii.json', Buffer.from(JSON.stringify(ist, null, 1)), acum); }
   const cl = json('clienti.json'); if (cl) adauga('clienti.csv', Buffer.from('﻿' + clientiCsv(cl)), acum); // cu semnul UTF-8, ca Excel să citească diacriticele

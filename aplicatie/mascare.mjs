@@ -73,6 +73,10 @@ export const curenta = () => cerere.getStore() ?? null;
 /**
  * Rulează `f(o)` cu o mască pentru cererea aceasta: evenimentele spre ecrane (`o.emite`) și intrările uneltelor aprobate (`o.cereAcord`) primesc valorile adevărate.
  */
+// Masca fiecărei lucrări în curs, după id: unealta telefon vine pe alt drum (un POST local), dar trebuie să trimită telefonului numărul adevărat (QA A2).
+const peLucrare = new Map();
+/** Valorile adevărate pentru lucrarea `id`, dacă a ascuns ceva; altfel `x` neschimbat. */
+export const arataPentru = (id, x) => peLucrare.get(id)?.aratAdanc(x) ?? x;
 export function cuMasca(o, f) {
   const tipuri = activ(); if (!tipuri.length) return f(o);
   // Ce s-a ascuns se spune o dată, chiar când pleacă cererea, înaintea oricărui text: doar tipurile și câte, niciodată valorile.
@@ -83,5 +87,8 @@ export function cuMasca(o, f) {
     o.emite(m.aratAdanc(e));
   };
   const cereAcord = o.cereAcord ? (unealta, intrare, x) => o.cereAcord(unealta, m.aratAdanc(intrare), x) : o.cereAcord;
-  return cerere.run(m, () => f({ ...o, emite, cereAcord }));
+  if (o.lucrare) peLucrare.set(o.lucrare, m);
+  const gata = () => { if (o.lucrare && peLucrare.get(o.lucrare) === m) peLucrare.delete(o.lucrare); };
+  let r; try { r = cerere.run(m, () => f({ ...o, emite, cereAcord })); } catch (e) { gata(); throw e; }
+  return r && typeof r.then === 'function' ? r.finally(gata) : (gata(), r);
 }

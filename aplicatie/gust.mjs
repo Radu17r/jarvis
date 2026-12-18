@@ -10,6 +10,7 @@ import { config, PRIVAT } from './config.mjs';
 import { simplu, ziua } from './clienti.mjs';
 import { ultimele } from './istoric.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 export const FISIER = join(PRIVAT, 'gust.json');
 export const DOMENII = ['video', 'foto', 'general'];
 export const INCREDERI = ['explicit', 'repetat', 'o-data'];
@@ -19,7 +20,7 @@ const scurt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 export function citeste() {
   let d = null;
-  if (existsSync(FISIER)) { try { d = JSON.parse(readFileSync(FISIER, 'utf8')); } catch { try { copyFileSync(FISIER, join(PRIVAT, 'gust.stricat.json')); } catch { /* rămâne cum e */ } } }
+  if (existsSync(FISIER)) { try { d = parseJson(readFileSync(FISIER, 'utf8')); } catch { try { copyFileSync(FISIER, join(PRIVAT, 'gust.stricat.json')); } catch { /* rămâne cum e */ } } }
   return { v: 1, fisier: typeof d?.fisier === 'string' ? d.fisier : '', decizii: Array.isArray(d?.decizii) ? d.decizii : [], stari: d?.stari && typeof d.stari === 'object' ? d.stari : {} };
 }
 function scrie(d) { mkdirSync(PRIVAT, { recursive: true }); writeFileSync(FISIER + '.nou', JSON.stringify(d, null, 1)); renameSync(FISIER + '.nou', FISIER); return d; }

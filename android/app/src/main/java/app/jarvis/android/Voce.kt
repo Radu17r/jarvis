@@ -65,9 +65,9 @@ class Voce(private val act: Activity, private val eveniment: (JSONObject) -> Uni
     private fun asr(id: Int, faza: String, text: String? = null, cod: String? = null) =
         eveniment(JSONObject().put("ev", "asr").put("id", id).put("faza", faza).also { if (text != null) it.put("text", text); if (cod != null) it.put("cod", cod) })
 
-    fun asculta(id: Int, limba: String, partial: Boolean) {
+    fun asculta(id: Int, limba: String, partial: Boolean, indicii: List<String> = emptyList()) {
         if (act.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            asteaptaPermisiunea = { asculta(id, limba, partial) }
+            asteaptaPermisiunea = { asculta(id, limba, partial, indicii) }
             act.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), CERERE_MICROFON)
             return
         }
@@ -103,11 +103,13 @@ class Voce(private val act: Activity, private val eveniment: (JSONObject) -> Uni
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, limba).putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, limba)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, partial).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             // Tăcerea după care telefonul încheie singur (unele servicii de voce o ignoră; pagina oprește oricum mai devreme, după sens: router.mjs).
-            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)
-            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 500L)
+            // Ca Int: serviciul de voce Google le citește cu getInt și ignoră un Long (văzut în jurnal pe Android 17).
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 700)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 500)
         if (Build.VERSION.SDK_INT >= 33) {
             // Numele „Jarvis” înaintea altor cuvinte asemănătoare („Charles”) și textul cu punctuație și majuscule, unde serviciul de voce le are.
-            cerere.putExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, arrayListOf("Jarvis", "Hei Jarvis", "Jarvis, ce vreme e"))
+            // Plus vocabularul personal din setările lui Jarvis (vorbire.hotwords), trimis de pagină. Serviciile care nu știu de indicii îi ignoră.
+            cerere.putExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(LinkedHashSet(listOf("Jarvis", "Hei Jarvis", "Jarvis, ce vreme e") + indicii)))
             cerere.putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_LATENCY)
         }
         r.startListening(cerere)
@@ -127,5 +129,14 @@ class Voce(private val act: Activity, private val eveniment: (JSONObject) -> Uni
 
     fun inchide() { inchideRec(); try { tts?.shutdown() } catch (_: Exception) {}; tts = null }
 
-    companion object { const val CERERE_MICROFON = 41 }
+    companion object {
+        const val CERERE_MICROFON = 41
+        /** Indiciile de vocabular venite de la pagină: doar texte scurte, cel mult 100. */
+        fun indicii(a: org.json.JSONArray?): List<String> {
+            if (a == null) return emptyList()
+            val r = ArrayList<String>()
+            for (i in 0 until minOf(a.length(), 100)) a.optString(i).trim().takeIf { it.isNotEmpty() && it.length <= 60 }?.let { r.add(it) }
+            return r.distinct()
+        }
+    }
 }

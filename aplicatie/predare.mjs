@@ -10,7 +10,7 @@ const cand = (la, acum) => { const d = acum - Date.parse(la); if (d < ORA) retur
 /** Fraza care cere rezumatul: „unde am rămas?”, „unde am rămas cu Site de prezentare?”, „predarea de tură”, „ce am lăsat neterminat”. Întoarce { proiect } sau null. */
 export function prindeUndeAmRamas(text) {
   const t = simplu(text).replace(/[?!.„”"]+/g, ' ').replace(/\s+/g, ' ').trim(); if (!t || t.length > 120) return null;
-  const r = t.replace(/^(?:(?:hei|hey|ok)\s+)?(?:jarvis\s*,?\s*)?/, '');
+  const r = t.replace(/^(?:(?:hei|hey|ok)\s+)?(?:jarvis\s*,?\s*)?(?:te rog\s*,?\s*)?/, '').replace(/\s*,?\s*(?:te rog|jarvis|mersi)\s*$/, '').replace(/,$/, '').trim();
   const m = r.match(/^(?:unde (?:am|ramasesem|am ramas|rămăsesem)(?: ramas)?|unde ramasesem|predarea(?: de tura)?|predare(?: de tura)?|ce am lasat (?:neterminat|deschis)|where (?:did|was) i(?: leave off| left off)?|where did we leave off)(?:\s+(?:cu|la|pe|with|on)\s+(.{2,80}))?$/);
   return m ? { proiect: (m[1] ?? '').trim() } : null;
 }
@@ -20,12 +20,15 @@ export function prindeUndeAmRamas(text) {
  * Întoarce { proiect, ramane } sau null. `ramane` e ce ai spus pentru mâine, dacă l-ai spus deja.
  */
 export function prindeGataPeAzi(text) {
-  const t = String(text ?? '').replace(/\s+/g, ' ').trim(); if (!t || t.length > 400) return null;
-  const s = simplu(t), m = s.match(/^(?:(?:hei|hey|ok|bun)\s+)?(?:jarvis\s*,?\s*)?(?:gata(?: (?:cu lucrul|de lucru))? pe (?:azi|ziua de azi|astazi)|am terminat pe (?:azi|astazi)|inchid (?:ziua|pe azi)|done for (?:today|the day)|that'?s it for today)(?:\s+(?:cu|la|pe|with|on)\s+([^,;:.]{2,80}))?\s*(?:[,;:.]\s*(?:iar\s+)?(?:pentru maine|maine|ramane(?: pentru maine)?|tomorrow|for tomorrow)\s*[:,-]?\s*(.*))?$/d);
+  let t = String(text ?? '').replace(/\s+/g, ' ').trim(); if (!t || t.length > 400) return null;
+  // Dictarea pune punct sau semn de exclamare; omul mai adaugă „mersi”, „te rog”, „Jarvis” la coadă (QA R3). Se taie din text, la aceeași lungime.
+  for (let i = 0; i < 4; i++) { const c = simplu(t).match(/(?:[\s.!?…]+|[\s,;]+(?:mersi|multumesc|merci|ms|te rog|jarvis|pa|noapte buna)[\s.!?…]*)$/); if (!c || !c[0].length) break; t = t.slice(0, t.length - c[0].length).trim(); }
+  if (!t) return null;
+  const s = simplu(t), m = s.match(/^(?:(?:hei|hey|ok|bun)\s+)?(?:jarvis\s*,?\s*)?(?:gata(?: (?:cu lucrul|de lucru))? pe (?:azi|ziua de azi|astazi)|am terminat pe (?:azi|astazi)|inchid (?:ziua|pe azi)|done for (?:today|the day)|that'?s it for today)(?:\s+(?:cu|la|with|on)\s+(?!maine\b)([^,;:.]{2,80}?)|\s+pe\s+(?!maine\b)([^,;:.]{2,80}?))??\s*(?:(?:[,;:.]\s*|\s+)(?:iar\s+)?(?:pentru maine|maine|ramane(?: pentru maine)?|tomorrow|for tomorrow)\s*[:,-]?\s*(.*))?$/d);
   if (!m) return null;
   // Numele și textul pentru mâine se iau din original (cu diacritice și majuscule), de la aceleași poziții.
   const din = (k) => (m[k] ? t.slice(...m.indices[k]).trim() : '');
-  return { proiect: din(1), ramane: din(2).replace(/[.!]+$/, '').slice(0, 300) };
+  return { proiect: din(1) || din(2), ramane: din(3).replace(/[.!]+$/, '').slice(0, 300) };
 }
 /** „Mâine: …”, „pentru mâine: …”, „rămâne: …”: răspunsul la întrebarea de seară. Întoarce textul sau null. */
 export function prindePentruMaine(text) {

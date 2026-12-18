@@ -79,7 +79,7 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
             "stare-pagina" -> act.starePagina(d.optString("stare"))
             "tts-spune" -> voce.spune(d.optInt("id"), d.optString("text"), d.optDouble("viteza", 1.0).toFloat())
             "tts-taci" -> voce.taci()
-            "asr-porneste" -> voce.asculta(d.optInt("id"), d.optString("limba", "ro-RO"), d.optBoolean("partial", true))
+            "asr-porneste" -> voce.asculta(d.optInt("id"), d.optString("limba", "ro-RO"), d.optBoolean("partial", true), Voce.indicii(d.optJSONArray("indicii")))
             "asr-opreste" -> voce.opresteAscultarea(d.optInt("id"))
             "asr-anuleaza" -> voce.anuleaza(d.optInt("id"))
             "coada-trimisa" -> act.coadaTrimisa(d.optString("id"))

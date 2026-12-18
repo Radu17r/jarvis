@@ -23,7 +23,7 @@ Oricare variantă e bună:
 
 Aplicația are memoria ei, separată de Chrome, deci telefonul se conectează o dată din nou.
 
-1. Pe calculator, în Jarvis: **Configurare**, **Telefon**, adaugă un telefon. Apare un cod QR și un link.
+1. Pe calculator, în Jarvis: **Setări**, **Cont și dispozitive**, **Adaugă un telefon**, **Arată codul pentru telefon**. Apare un cod QR și un link.
 2. Pe telefon, în Jarvis: **Scanează codul** (sau copiază linkul și apasă Conectează).
 3. La prima folosire a microfonului, apasă **Permite**.
 

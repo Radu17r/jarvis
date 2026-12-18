@@ -6,6 +6,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { PRIVAT } from './config.mjs';
 import { norm } from './punte.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 const FISIER = join(PRIVAT, 'flux', 'retete.json');
 /** Felurile de pași. `risc`: scrie pe disc, deci întreabă mereu. */
 export const FELURI = {
@@ -48,7 +49,7 @@ export const EXEMPLE = [
 ];
 
 /* ---------- Păstrarea ---------- */
-function citeste() { try { const o = JSON.parse(readFileSync(FISIER, 'utf8')); if (o?.v === 1 && Array.isArray(o.retete)) return { v: 1, retete: o.retete, ascunse: Array.isArray(o.ascunse) ? o.ascunse : [] }; } catch {} return { v: 1, retete: [], ascunse: [] }; }
+function citeste() { try { const o = parseJson(readFileSync(FISIER, 'utf8')); if (o?.v === 1 && Array.isArray(o.retete)) return { v: 1, retete: o.retete, ascunse: Array.isArray(o.ascunse) ? o.ascunse : [] }; } catch {} return { v: 1, retete: [], ascunse: [] }; }
 function scrie(o) { mkdirSync(dirname(FISIER), { recursive: true }); writeFileSync(FISIER + '.nou', JSON.stringify(o, null, 1)); renameSync(FISIER + '.nou', FISIER); }
 /** Toate rețetele: ale omului, apoi exemplele pe care nu le-a schimbat și nu le-a scos. `exemplu: true` = neatins. */
 export function lista() {

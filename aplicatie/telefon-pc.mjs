@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 
+import { parseJson } from './json-sigur.mjs';
 export const ACTIUNI = ['ecran.citeste', 'ecran.apasa', 'ecran.apasa-lung', 'ecran.scrie', 'ecran.tasta', 'ecran.asteapta', 'ecran.deruleaza', 'ecran.inapoi', 'ecran.acasa',
   'ecran.recente', 'ecran.notificari', 'ecran.setari-rapide', 'aplicatie.deschide', 'aplicatie.inchide', 'aplicatii.lista', 'notificari.citeste', 'notificare.raspunde',
   'notificare.inchide', 'alarma.pune', 'cronometru.pune', 'alarme.arata', 'setare.deschide', 'lanterna', 'volum', 'nu-deranja', 'apel', 'sms', 'telefon.info', 'verificare.deschide', 'locatie.aproximativa'];
@@ -152,7 +153,7 @@ function rezuma(o) {
 export function creeazaTelefon({ publica, fisier = null, acum = () => Date.now(), asteptare = ASTEPTARE }) {
   const cereri = new Map(), stiut = { ecran: null, campScris: '', textScris: '', notificari: new Map() };
   let stare = null, stareLa = 0, rand = Promise.resolve();
-  if (fisier) { try { const d = JSON.parse(readFileSync(fisier, 'utf8')); if (d?.v === 1 && d.stare && typeof d.stare === 'object' && Number.isFinite(d.la)) { stare = rezuma({ versiune: d.stare.versiune, cod: d.stare.cod, telefon: d.stare, acces: d.stare.acces, offline: d.stare.offline }); stareLa = d.la; } } catch {} }
+  if (fisier) { try { const d = parseJson(readFileSync(fisier, 'utf8')); if (d?.v === 1 && d.stare && typeof d.stare === 'object' && Number.isFinite(d.la)) { stare = rezuma({ versiune: d.stare.versiune, cod: d.stare.cod, telefon: d.stare, acces: d.stare.acces, offline: d.stare.offline }); stareLa = d.la; } } catch {} }
   const eViu = () => !!stare && acum() - stareLa < VIU;
 
   /** Trimite cererea la telefon și așteaptă rezultatul. Întoarce mereu un obiect { ok, ... }. */
@@ -217,14 +218,16 @@ export function creeazaTelefon({ publica, fisier = null, acum = () => Date.now()
         const intreaba = async (titlu, detalii) => (await l.cereAcord('telefon', { text: detalii }, { signal: l.semnal, intrebare: titlu })).behavior === 'allow';
         // Pe Autonom (implicit) calculatorul nu mai pune un al doilea card: pașii riscanți îi aprobă omul o singură dată, pe telefon (Risc.kt are aceleași reguli).
         // Pe „Mă întreabă” rămân amândouă rândurile de pază.
-        const a = l.autonom ? null : acordPentru(c, stiut);
+        // QA A2: SMS-ul și apelul pleacă spre telefon cu numărul (și textul) adevărat; modelul și jurnalul văd doar semnul [TELEFON_n].
+        const real = (c.actiune === 'sms' || c.actiune === 'apel') && typeof l.arata === 'function' ? l.arata(c) : c;
+        const a = l.autonom ? null : acordPentru(real, stiut);
         if (a) { if (!(await intreaba(a.titlu, a.detalii))) return refuz; }
         else if (!CITIRE.has(c.actiune) && !l.autonom && !l.telefon.permis) {
           if (!(await intreaba('Îmi dai voie să lucrez pe telefonul tău?', `Primul pas: ${descrie(c)}.\n\nPașii următori din cererea asta nu mai întreabă aici. Trimiterea, ștergerea, plata, apelurile și SMS-urile cer acord de fiecare dată.`))) return refuz;
           l.telefon.permis = true;
         }
         if (l.semnal?.aborted) return { ok: false, cod: 'oprit', mesaj: 'Oprit de utilizator.' };
-        const r = cerne(await cere(l.id, c, l.semnal)); tineMinte(c, r); return r;
+        const r = cerne(await cere(l.id, real, l.semnal)); tineMinte(c, r); return r;
       });
       rand = eu; return eu; // un singur pas odată, ca pe telefon
     },

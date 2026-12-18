@@ -177,13 +177,19 @@ test('cererile cu date de clienți sunt recunoscute după agent, cuvinte, adrese
   assert.equal(DC.atingeDateClienti('unde am rămas cu studio exemplu?', { clienti }), 'nume');
   for (const t of ['ce vreme e mâine?', 'deschide Premiere', 'alarmă la 7', 'cât e ceasul']) assert.equal(DC.atingeDateClienti(t, { clienti }), '', t);
 });
-test('cu setarea pornită, abonamentul devine cheie API; agenții doar-abonament rămân, cu motivul scris; fără cheie, eroare limpede', () => {
+test('cu setarea pornită, abonamentul devine cheie API; agenții doar-abonament nu mai primesc date de clienți (QA R22); fără cheie, eroare limpede', () => {
   const s = { api: true, abonament: true, creditApi: 40 }, d = { portofel: 'abonament', dece: 'lucrare mare' };
   assert.deepEqual(DC.aplicaDateClienti(d, s, { pornit: false, motiv: 'cuvant' }).d, d);
   assert.deepEqual(DC.aplicaDateClienti(d, s, { pornit: true, motiv: '' }).d, d);
   assert.deepEqual(DC.aplicaDateClienti(d, s, { pornit: true, motiv: 'cuvant' }).d, { portofel: 'api', dece: 'date de clienți' });
   assert.deepEqual(DC.aplicaDateClienti({ portofel: 'api' }, s, { pornit: true, motiv: 'cuvant' }).d, { portofel: 'api' });
-  assert.match(DC.aplicaDateClienti({ ...d, doarAbonament: true }, s, { pornit: true, motiv: 'agent', numeAgent: 'Gmail' }).d.dece, /^Gmail merge doar cu abonamentul/);
+  // QA R22: „ce facturi am neîncasate?” ajungea la Mail › Facturi, doar pe abonament. Acum o face Jarvis pe API, fără agentul acela; fără cheie, refuză limpede.
+  { const r = DC.aplicaDateClienti({ ...d, agent: 'gmail-facturi', doarAbonament: true }, s, { pornit: true, motiv: 'cuvant', numeAgent: 'Facturi' }).d;
+    assert.equal(r.portofel, 'api'); assert.equal(r.agent, null); assert.equal(r.doarAbonament, false); assert.match(r.dece, /^date de clienți: Facturi merge doar cu abonamentul/); }
+  assert.match(DC.aplicaDateClienti({ ...d, doarAbonament: true }, { ...s, api: false }, { pornit: true, motiv: 'cuvant', numeAgent: 'Facturi', text: 'ce facturi am neîncasate?' }).eroare, /Facturi merge doar cu abonamentul.*nicio cheie API/);
+  // Lucrul cu mailul însuși rămâne la contul de mail (merge doar prin claude.ai), cu motivul scris.
+  assert.match(DC.aplicaDateClienti({ ...d, doarAbonament: true }, s, { pornit: true, motiv: 'agent', numeAgent: 'Gmail', text: 'am mailuri noi?' }).d.dece, /^Gmail merge doar cu abonamentul/);
+  assert.match(DC.aplicaDateClienti({ ...d, doarAbonament: true }, s, { pornit: true, motiv: 'cuvant', numeAgent: 'Facturi', text: 'caută mailul cu factura de la hosting' }).d.dece, /^Facturi merge doar cu abonamentul/);
   assert.match(DC.aplicaDateClienti(d, { ...s, api: false }, { pornit: true, motiv: 'cuvant' }).eroare, /nicio cheie API/);
   assert.match(DC.aplicaDateClienti(d, { ...s, creditApi: 0 }, { pornit: true, motiv: 'cuvant' }).eroare, /plafon/);
   const cr = sursa('creier.mjs'); assert.match(cr, /S\.legal\?\.clientiDoarApi \? aplicaDateClienti\(d, s/); assert.match(cr, /s\.abonament && !setari\(\)\.legal\?\.clientiDoarApi \? 'abonament'/);

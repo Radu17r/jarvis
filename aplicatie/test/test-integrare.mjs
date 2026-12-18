@@ -144,11 +144,11 @@ test('uneltele Teren au grupa lor: nu încarcă promptul unei cereri care nu are
   assert.deepEqual(U.dinGrupe(lista, []).map((u) => u.nume), ['tine_minte']); assert.equal(U.dinGrupe(lista, ['teren']).length, 6);
 });
 
-test('pachetul: toate fișierele noi ale celor șapte ramuri sunt în lista de construire; Android 1.6.1 (10)', () => {
+test('pachetul: toate fișierele noi ale celor șapte ramuri sunt în lista de construire; Android 1.7.0 (11)', () => {
   const c = readFileSync(join(APP, '..', 'construire', 'construieste.mjs'), 'utf8');
   for (const f of ['acces-local.mjs', 'clase-actiuni.mjs', 'acorduri-legale.mjs', 'date-clienti.mjs', 'legal-server.mjs', 'idei-server.mjs', 'carantina.mjs', 'teren-server.mjs', 'teren-unelte.mjs', 'vant.mjs', 'atelier-server.mjs', 'mascare.mjs', 'dictare.mjs', 'programate.mjs', 'vreme-met.mjs']) assert.ok(c.includes(`'${f}'`), f);
-  const g = readFileSync(join(APP, '..', 'android', 'app', 'build.gradle.kts'), 'utf8'); assert.match(g, /versionCode = 10\b/); assert.match(g, /versionName = "1\.6\.1"/);
-  assert.equal(JSON.parse(sursa('package.json')).version, '2.0.8');
+  const g = readFileSync(join(APP, '..', 'android', 'app', 'build.gradle.kts'), 'utf8'); assert.match(g, /versionCode = 11\b/); assert.match(g, /versionName = "1\.7\.0"/);
+  assert.equal(JSON.parse(sursa('package.json')).version, '2.0.9');
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

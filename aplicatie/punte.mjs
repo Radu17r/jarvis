@@ -10,6 +10,7 @@ import { ultimele } from './istoric.mjs';
 import { proiecte } from './proiecte.mjs';
 import { stare as stareLegatura } from './punte-inregistrare.mjs';
 
+import { parseJson } from './json-sigur.mjs';
 export const DOSAR = join(PRIVAT, 'punte'), COADA = join(DOSAR, 'coada'), CRONO = join(DOSAR, 'cronologie.jsonl'), NOTE = join(DOSAR, 'note.jsonl'), CONTEXT = join(DOSAR, 'context.json'), PREDARI = join(DOSAR, 'predari');
 const ZI = 86_400_000, LINISTE_STOP = 20 * 60_000, LINISTE_SFARSIT = 15_000, LINISTE_INDEX = 30 * 60_000, INCERCARI = 3;
 
@@ -21,7 +22,7 @@ export const chei = (t) => [...new Set((norm(t).match(/[a-z0-9]+/g) ?? []).filte
 const peRand = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
 // Chei și parole nu au ce căuta într-o notă sau într-un context dat altei sesiuni.
 const ascunde = (t) => String(t).replace(/\b(?:sk-ant-[\w-]{8,}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,}|eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,})/g, '[ascuns]').replace(/\b(parol[aă]|password|token|secret)\b(\s*[:=]\s*)\S+/gi, '$1$2[ascuns]');
-const citesteJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
+const citesteJson = (f) => { try { return parseJson(readFileSync(f, 'utf8')); } catch { return null; } };
 function scrieJson(f, o) { mkdirSync(join(f, '..'), { recursive: true }); writeFileSync(f + '.nou', JSON.stringify(o)); renameSync(f + '.nou', f); }
 // Doar coada fișierului: cronologia crește, dar se citesc mereu rândurile noi.
 function randuri(f, maxOcteti = 1 << 20) {

@@ -20,6 +20,7 @@ import { citesteVoce, vorbire } from './vorbire.mjs';
 import { laIncheiere, leagaPoarta, metaPentru, observa } from './idei-server.mjs'; // anunțurile la pauze, urmele pentru analiză, promisiunile
 import { leagaUrme } from './urme.mjs';
 import { acordCuVocea } from './clase-actiuni.mjs';
+import * as Masca from './mascare.mjs';
 
 const epoca = randomUUID().slice(0, 8), PASTREZ = 3000, LOT = 60_000, RASPUNS = 30_000;
 const flux = [], treziri = new Set(), lucrari = new Map(), terminate = new Set(), acorduri = new Map();
@@ -227,7 +228,7 @@ export const telefon = creeazaTelefon({ publica, fisier: join(PRIVAT, 'telefon-s
 export async function pasTelefon(idLucrare, cerere) {
   const l = lucrari.get(lucrareReala(String(idLucrare ?? ''))); // un proces pornit dinainte are numărul lui
   if (!l?.cereAcord) return { ok: false, cod: 'eroare', mesaj: 'Cererea din care venea pasul acesta s-a încheiat.' };
-  return telefon.pas({ id: l.id, autonom: l.autonom, cereAcord: l.cereAcord, semnal: l.opreste.signal, telefon: l.telefon }, cerere);
+  return telefon.pas({ id: l.id, autonom: l.autonom, cereAcord: l.cereAcord, semnal: l.opreste.signal, telefon: l.telefon, arata: (x) => Masca.arataPentru(l.id, x) }, cerere);
 }
 /** telefon-stare: aplicația de pe telefon spune ce poate. Ecranele află doar dacă s-a schimbat ceva de arătat. */
 export function stareTelefon(info) { if (telefon.primesteStare(info)) publica(null, { tip: 'telefon-stare' }); }
