@@ -248,7 +248,7 @@ async function peCaleaRapida(text, d, { rap, emite, opreste, lucrare, deDecis, l
   try {
     const r = await raspundeRapid({ cheie: rap.cheie ?? await cheia('claude'), ...(rap.cere ? { cere: rap.cere } : {}), semnal: opreste.signal, emite: em,
       sistem: despre() + CAUTARE + ' Răspunzi în 1-3 propoziții.' + RAPID_FARA_PREAMBUL, unelte: cuPrognoza && pazit ? [pazit] : [], urca: deDecis ? ale : null,
-      mesaj: Masca.ascunde(cuContext(text, { acum: despreAcum(), cunostinte: av ? promptAgent(av) : '' }) + dinVreme) + (deDecis ? regulaUrca(ale) : ''), // datele sensibile pleacă doar ca semne
+      mesaj: Masca.ascunde(cuContext(text, { acum: despreAcum(), cunostinte: av ? promptAgent(av) : '' }) + dinVreme) + '\n\nNu pomenești dacă ai căutat sau nu și nici că știi sigur: spui doar răspunsul, iar sursa doar când ai căutat.' + (deDecis ? regulaUrca(ale) : ''), // datele sensibile pleacă doar ca semne
       observa: (x) => { try { afara(lucrare, { ...x, sursa: sursaUneltei(x.unealta) ?? x.sursa }); } catch (e) { console.error(e); } } });
     cheltuit(r.cost, r.cautari); return r;
   } catch (e) {
