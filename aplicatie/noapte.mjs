@@ -14,7 +14,9 @@ export const DOSAR = join(PRIVAT, 'noapte'), F_SETARI = join(DOSAR, 'setari.json
 const MODELE = { 'Haiku 5.5': 'claude-haiku-5-5', 'Sonnet 5.5': 'claude-sonnet-5-5', 'Opus 5.5': 'claude-opus-5-5' };
 // Prețuri API în dolari pe un milion de tokeni (intrare, ieșire), doar pentru estimare. Pe abonament lucrarea nu costă nimic în plus.
 export const PRETURI = { 'Haiku 5.5': [0.10, 0.50], 'Sonnet 5.5': [2, 10], 'Opus 5.5': [4, 20] };
-const FELURI = { documentare: { nume: 'documentare pe internet', tokeni: 150_000, model: 'Sonnet 5.5' }, citire: { nume: 'citit fișiere și rezumat', tokeni: 60_000, model: 'Haiku 5.5' }, redactare: { nume: 'ciornă de document', tokeni: 90_000, model: 'Sonnet 5.5' }, pregatire: { nume: 'pregătit prompturi sau un brief', tokeni: 50_000, model: 'Sonnet 5.5' } };
+const FELURI = { documentare: { nume: 'documentare pe internet', tokeni: 150_000, model: 'Sonnet 5.5' }, citire: { nume: 'citit fișiere și rezumat', tokeni: 60_000, model: 'Haiku 5.5' }, redactare: { nume: 'ciornă de document', tokeni: 90_000, model: 'Sonnet 5.5' }, pregatire: { nume: 'pregătit prompturi sau un brief', tokeni: 50_000, model: 'Sonnet 5.5' },
+  // Analiza materialului filmat rulează pe calculator, fără model: nu costă tokeni și nu are nevoie de Claude (analiza-material.mjs).
+  material: { nume: 'analiza materialului filmat (pe calculator)', tokeni: 0, model: 'local' } };
 const DURATA_MAX = 25 * 60_000, PAUZA_LIMITA = 30 * 60_000;
 
 const citesteJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
@@ -175,6 +177,7 @@ const coadaGoala = (zi) => ({ v: 1, zi, propusLa: null, taskuri: [] });
 let nrId = 0; const idNou = () => 'n' + Date.now().toString(36) + (nrId++ % 1296).toString(36);
 /** Estimarea unei lucrări: tokeni și cât ar costa pe API (pe abonament nu se plătește nimic în plus). */
 export function estimeaza(fel, model, tokeni) {
+  if (fel === 'material') return { model: 'local', tokeni: 0, cost: 0 };
   const f = FELURI[fel] ?? FELURI.citire, m = PRETURI[model] ? model : f.model, t = Math.min(2_000_000, Math.max(5000, Math.round(Number(tokeni) || f.tokeni))), [i, o] = PRETURI[m];
   return { model: m, tokeni: t, cost: Math.round((t * 0.85 * i + t * 0.15 * o) / 1e6 * 100) / 100 };
 }
@@ -199,14 +202,22 @@ export function rezultate(zi, acum = Date.now()) {
 }
 /** Adaugă o lucrare. `sursa`: 'tu' (aleasă de om, rulează sigur), 'propus' (de Jarvis) sau 'claude-code' (din altă sesiune); ultimele două rulează singure doar după setarea `auto`. */
 export function adaugaTask(o, { acum = Date.now(), sursa = 'tu' } = {}) {
-  const ce = curat(o?.ce, 300); if (ce.length < 5) throw new Error('Spune în câteva cuvinte ce să fac la noapte.');
+  // Analiza unui dosar de material: calea trebuie să fie a unui dosar care există; textul se face singur dacă lipsește.
+  const material = o?.fel === 'material' || !!o?.dosar, dosarMaterial = material ? dosarDeMaterial(o.dosar) : null;
+  const ce = curat(o?.ce || (material ? `Analizează materialul din ${parse(dosarMaterial).base || dosarMaterial}` : ''), 300); if (ce.length < 5) throw new Error('Spune în câteva cuvinte ce să fac la noapte.');
   const q = coada(acum); if (q.taskuri.length >= 30) throw new Error('Lista de la noapte e plină. Scoate ceva din ea.');
-  const fel = FELURI[o.fel] ? o.fel : /\b(caut\w*|documente\w*|cercete\w*|afl\w*|compar\w*|pret\w*|internet|web|stiri|noutat\w*)\b/.test(norm(ce)) ? 'documentare' : /\b(ciorn\w*|draft|redacte\w*|scrie|oferta|contract|mail)\b/.test(norm(ce)) ? 'redactare' : /\b(prompt\w*|brief\w*|pregat\w*)\b/.test(norm(ce)) ? 'pregatire' : 'citire';
-  const e = estimeaza(fel, o.model, o.tokeni), interzis = actiuneInterzisa(ce + ' ' + (o.rezultat ?? ''));
-  const t = { id: idNou(), ce, dece: curat(o.dece, 300), rezultat: curat(o.rezultat, 300) || 'un fișier cu rezultatul, în dosarul turei', fel, ...e, proiect: curat(o.proiect, 80),
-    risc: interzis ? `cere ${interzis.nume}: nu se face noaptea, rămâne propunere pentru dimineață` : fel === 'documentare' ? 'mic: citește pagini de pe internet, nu schimbă nimic' : 'mic: citește și scrie doar în dosarul turei',
+  const fel = material ? 'material' : FELURI[o.fel] ? o.fel : /\b(caut\w*|documente\w*|cercete\w*|afl\w*|compar\w*|pret\w*|internet|web|stiri|noutat\w*)\b/.test(norm(ce)) ? 'documentare' : /\b(ciorn\w*|draft|redacte\w*|scrie|oferta|contract|mail)\b/.test(norm(ce)) ? 'redactare' : /\b(prompt\w*|brief\w*|pregat\w*)\b/.test(norm(ce)) ? 'pregatire' : 'citire';
+  const e = estimeaza(fel, o.model, o.tokeni), interzis = material ? null : actiuneInterzisa(ce + ' ' + (o.rezultat ?? ''));
+  const t = { id: idNou(), ce, dece: curat(o.dece, 300), rezultat: curat(o.rezultat, 300) || (material ? 'un raport cu cadrele, timecode-urile și bucățile clare sau tremurate, în dosarul turei' : 'un fișier cu rezultatul, în dosarul turei'), fel, ...e, proiect: curat(o.proiect, 80),
+    ...(material ? { dosar: dosarMaterial } : {}),
+    risc: material ? 'mic: doar citește clipurile; raportul se scrie în dosarul turei, nu lângă ele' : interzis ? `cere ${interzis.nume}: nu se face noaptea, rămâne propunere pentru dimineață` : fel === 'documentare' ? 'mic: citește pagini de pe internet, nu schimbă nimic' : 'mic: citește și scrie doar în dosarul turei',
     sursa, ales: sursa === 'tu' ? true : null, stare: 'asteapta', pus: new Date(acum).toISOString(), ...(interzis ? { interzis: interzis.cod } : {}) };
   q.taskuri.push(t); scrieCoada(q); return t;
+}
+/** Dosarul unei analize de material: o cale completă, a unui dosar care există. */
+function dosarDeMaterial(d) {
+  const c = String(d ?? '').trim(); if (!c || !isAbsolute(c)) throw new Error('Pentru analiza materialului scrie calea completă a dosarului cu clipuri.');
+  let e = false; try { e = statSync(c).isDirectory(); } catch {} if (!e) throw new Error('Nu găsesc dosarul ' + c); return resolve(c);
 }
 /** Bifează, debifează sau schimbă textul unei lucrări care încă nu a rulat. */
 export function schimbaTask(id, o, acum = Date.now()) {
@@ -322,6 +333,23 @@ export async function ruleazaTask(t, { motor, dosar, nr = 1, portofel = 'aboname
   return { stare: 'gata', fisier, rezumat: curat(final, 1500), linkuri: linkuri(scris + '\n' + final), dimineata: propuneriDimineata(scris), ...comun };
 }
 
+/* ---------- Analiza materialului (fără model) ---------- */
+const FARA_MODEL = ['fara-claude', 'fara-abonament', 'limita'];
+const eLocala = (t) => t.fel === 'material';
+/**
+ * Rulează o analiză de material: citește clipurile din `t.dosar` și scrie raportul într-un subdosar al turei. Forma rezultatului e cea a lui ruleazaTask.
+ * `transcrie(cale)`: pune un clip cu sunet în coada de transcriere a Atelierului (rezultatele nu ajung lângă clipuri).
+ */
+export async function ruleazaMaterial(t, { dosar, nr = 1, semnal, transcrie = null, laProgres, analiza = null }) {
+  const t0 = Date.now(), comun = (o = {}) => ({ tokeni: { intrare: 0, iesire: 0 }, cost: 0, durataSec: Math.round((Date.now() - t0) / 1000), refuzate: [], portofel: 'local', ...o });
+  try {
+    const A = analiza ?? (await import('./analiza-material.mjs'));
+    const r = await A.analizeaza(t.dosar, { iesire: join(dosar, `${String(nr).padStart(2, '0')}-${slug(t.ce)}`), semnal, transcrie, laProgres });
+    const rez = A.rezumat(r);
+    return comun({ stare: 'gata', fisier: r.fisier, rezumat: curat(rez, 1500), linkuri: [], dimineata: r.transcriere ? [`Verifică transcrierile din Atelier (${r.transcriere} clipuri)`] : [] });
+  } catch (e) { return comun({ stare: 'esuat', eroare: curat(semnal?.aborted ? 'oprit' : e.message, 200) }); }
+}
+
 /* ---------- Tura ---------- */
 let inCurs = null;
 /**
@@ -341,15 +369,20 @@ export function ruleazaTura(deps, { acum = () => Date.now(), semnal } = {}) {
       let schimbat = false; for (const t of q.taskuri) if (t.stare === 'asteapta' && t.interzis && t.ales !== false) { t.stare = 'amanat'; t.motiv = t.risc; schimbat = true; } if (schimbat) scrieCoada(q);
       const rand = deRulat(q, s); if (!rand.length) break;
       if (semnal?.aborted) { oprit = 'oprit'; break; }
-      const d = poateRula({ acum: acum(), s, masurat: await deps.masoara(), cont: await deps.cont(), pauzaPana: st.pauzaPana, cheltuitApi: st.cheltuitApi });
+      const masurat = await deps.masoara(), d0 = poateRula({ acum: acum(), s, masurat, cont: await deps.cont(), pauzaPana: st.pauzaPana, cheltuitApi: st.cheltuitApi });
+      // Analiza materialului nu are nevoie de Claude: rulează și fără abonament sau cu limita plină, dacă restul condițiilor sunt bune.
+      // Și ea așteaptă priza, exportul și pauza ta de la calculator.
+      let t = rand[0], d = d0;
+      if (!d0.da && FARA_MODEL.includes(d0.cod) && rand.some(eLocala)) { const d1 = poateRula({ acum: acum(), s, masurat, cont: { claude: true, abonament: true }, pauzaPana: 0, cheltuitApi: 0 }); d = d1.da ? { ...d1, portofel: 'local' } : d1; if (d1.da) t = rand.find(eLocala); }
       if (!d.da) { oprit = d.cod; if (st.ultimulMotiv !== d.cod) { puneStare({ ultimulMotiv: d.cod }); scrieJurnal({ ce: 'asteapta', cod: d.cod, text: d.motiv }, acum()); } break; }
-      const motor = await deps.motorPentru(d.portofel); if (!motor) { oprit = 'fara-motor'; break; }
-      const t = rand[0], nr = q.taskuri.filter((x) => ['gata', 'esuat'].includes(x.stare)).length + 1, dosar = join(dosarIesire(s), zi);
+      const portofel = eLocala(t) ? 'local' : d.portofel, motor = eLocala(t) ? null : await deps.motorPentru(portofel); if (!eLocala(t) && !motor) { oprit = 'fara-motor'; break; }
+      const nr = q.taskuri.filter((x) => ['gata', 'esuat'].includes(x.stare)).length + 1, dosar = join(dosarIesire(s), zi);
       t.stare = 'ruleaza'; t.pornit = new Date(acum()).toISOString(); scrieCoada(q); puneStare({ ultimulMotiv: '' });
-      scrieJurnal({ ce: 'pornit', id: t.id, text: t.ce, model: t.model, portofel: d.portofel }, acum()); peTabla(t, 'ruleaza', t.model ?? '');
-      const r = await ruleazaTask(t, { motor, dosar, nr, portofel: d.portofel, buget: d.portofel === 'api' ? Math.max(0.05, s.plafonApi - st.cheltuitApi) : 0, foldere: deps.foldere?.() ?? [], semnal });
+      scrieJurnal({ ce: 'pornit', id: t.id, text: t.ce, model: t.model, portofel }, acum()); peTabla(t, 'ruleaza', t.model ?? '');
+      const r = eLocala(t) ? await ruleazaMaterial(t, { dosar, nr, semnal, transcrie: deps.transcrie, analiza: deps.analiza, laProgres: (i, n, nume) => peTabla(t, 'ruleaza', `${i + 1}/${n} ${nume}`) })
+        : await ruleazaTask(t, { motor, dosar, nr, portofel, buget: portofel === 'api' ? Math.max(0.05, s.plafonApi - st.cheltuitApi) : 0, foldere: deps.foldere?.() ?? [], semnal });
       const q2 = coada(acum(), s), t2 = q2.taskuri.find((x) => x.id === t.id) ?? t;
-      if (d.portofel === 'api' && r.cost) { puneStare({ cheltuitApi: Math.round((stare().cheltuitApi + r.cost) * 1e4) / 1e4 }); try { deps.noteazaApi?.(r.cost); } catch {} }
+      if (portofel === 'api' && r.cost) { puneStare({ cheltuitApi: Math.round((stare().cheltuitApi + r.cost) * 1e4) / 1e4 }); try { deps.noteazaApi?.(r.cost); } catch {} }
       if (r.stare === 'limita') {
         // Limita planului: lucrarea rămâne în listă și tura reia după ora la care se reface limita, dacă mai e noapte.
         t2.stare = 'asteapta'; delete t2.pornit; scrieCoada(q2); lucrari.scoate('noapte:' + t.id); const pana = r.pana > acum() ? r.pana : acum() + PAUZA_LIMITA; puneStare({ pauzaPana: pana });
@@ -402,7 +435,7 @@ export function textRezultate(zi, acum = Date.now()) {
 export const unelteNoapte = () => [
   { nume: 'noapte_lista', descriere: 'Lista de lucrări pentru tura de noapte: ce e bifat, ce rulează singur, cu model, tokeni estimați, cost și risc. Doar citește.', citeste: true, schema: { type: 'object', properties: {} }, ruleaza: () => textCoada() },
   { nume: 'noapte_adauga', descriere: 'Adaugă o lucrare în tura de noapte, când utilizatorul spune „la noapte fă…”, „pune la noapte…”. Noaptea se poate doar căuta, citi și scrie ciorne într-un dosar separat; restul rămâne propunere pentru dimineață.', citeste: false,
-    schema: { type: 'object', required: ['ce'], properties: { ce: { type: 'string', description: 'ce să facă, cu cuvintele lui' }, dece: { type: 'string' }, rezultat: { type: 'string' }, proiect: { type: 'string' } } },
+    schema: { type: 'object', required: ['ce'], properties: { ce: { type: 'string', description: 'ce să facă, cu cuvintele lui' }, dece: { type: 'string' }, rezultat: { type: 'string' }, proiect: { type: 'string' }, dosar: { type: 'string', description: 'doar pentru analiza materialului filmat: calea completă a dosarului cu clipuri (lista de cadre cu timecode, bucățile clare sau tremurate, transcrierile). Rulează pe calculator, fără model.' } } },
     ruleaza: (a) => { const t = adaugaTask(a, { sursa: 'tu' }); return t.interzis ? `Am notat, dar asta nu se face noaptea (${t.risc}). O găsești dimineață la propuneri.` : `Am pus-o în lista de la noapte: ${t.ce}. Estimare: ${t.model}, ~${mii(t.tokeni)} tokeni.`; } },
   { nume: 'noapte_alege', descriere: 'Bifează sau scoate o lucrare din tura de noapte, după id-ul din noapte_lista.', citeste: false, schema: { type: 'object', required: ['id', 'ales'], properties: { id: { type: 'string' }, ales: { type: 'boolean' } } },
     ruleaza: (a) => { const t = schimbaTask(a.id, { ales: a.ales === true }); return `${t.ales ? 'Bifată' : 'Scoasă'}: ${t.ce}.`; } },

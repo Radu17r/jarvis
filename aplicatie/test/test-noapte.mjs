@@ -228,5 +228,26 @@ test('raportul săptămânal primește opțiunile cu plată curate: fără acți
   const fara = await R.construieste({ panaLa: '2026-12-06', verificari, dosar: join(TEMP, 'zile-goale'), acum: la('2026-12-06', '20:00'), platite: async () => { throw new Error('x'); } }); assert.deepEqual(fara.propuneri.platite, []);
 });
 
+test('analiza materialului: lucrare fără model, rulează și fără Claude, dar tot doar la priză și cât nu ești la calculator', async () => {
+  const MAT = join(TEMP, 'material'); mkdirSync(MAT, { recursive: true }); const zi = N.ziuaTurei(NOAPTE, N.setariNoapte());
+  assert.throws(() => N.adaugaTask({ dosar: 'clipuri' }, { acum: NOAPTE }), /calea completă/); assert.throws(() => N.adaugaTask({ dosar: join(TEMP, 'nu-e') }, { acum: NOAPTE }), /Nu găsesc/);
+  const t = N.adaugaTask({ dosar: MAT, ce: 'Analizează materialul de azi; apoi trimite-l pe mail' }, { acum: NOAPTE });
+  assert.equal(t.fel, 'material'); assert.equal(t.model, 'local'); assert.equal(t.cost, 0); assert.equal(t.tokeni, 0); assert.equal(t.interzis, undefined, 'analiza locală nu trimite nimic, oricum ar fi scrisă'); assert.match(t.risc, /doar citește clipurile/); assert.equal(t.dosar, MAT);
+  assert.match(N.adaugaTask({ dosar: MAT }, { acum: NOAPTE }).ce, /Analizează materialul din material/); N.scoateTask(N.coada(NOAPTE).taskuri.at(-1).id, NOAPTE);
+  const apeluri = [], puse = []; let activ = true;
+  const analiza = { analizeaza: async (dosar, o) => { apeluri.push({ dosar, ...o }); assert.ok(!o.iesire.startsWith(MAT)); mkdirSync(o.iesire, { recursive: true }); const f = join(o.iesire, 'raport.md'); writeFileSync(f, '# raport'); o.laProgres?.(0, 1, 'a.mov'); return { fisier: f, transcriere: o.transcrie('a.mov'), clipuri: [] }; }, rezumat: () => '1 clipuri analizate: 3 cadre.' };
+  const deps = { motorPentru: async () => { throw new Error('analiza nu cere niciun motor'); }, cont: async () => ({ claude: false, abonament: false, api: false }), masoara: async () => ({ ...LINISTE, inactivSec: activ ? 30 : 3600 }), analiza, transcrie: (c) => (puse.push(c), 1) };
+  // Lucrările cu model rămân (nu e Claude); analiza așteaptă și ea pauza ta.
+  assert.equal((await N.ruleazaTura(deps, { acum: () => NOAPTE })).oprit, 'activ'); assert.equal(apeluri.length, 0);
+  activ = false; const r = await N.ruleazaTura(deps, { acum: () => NOAPTE });
+  assert.equal(r.rulate, 1); assert.equal(apeluri.length, 1); assert.equal(apeluri[0].dosar, MAT); assert.deepEqual(puse, ['a.mov']);
+  const x = N.coada(NOAPTE).taskuri.find((y) => y.id === t.id); assert.equal(x.stare, 'gata'); assert.equal(x.portofel, 'local'); assert.equal(x.costReal, 0); assert.match(x.rezumat, /3 cadre/);
+  assert.ok(x.fisier.startsWith(join(LUCRU, 'Noaptea', zi)), 'raportul stă în dosarul turei'); assert.deepEqual(x.dimineata, ['Verifică transcrierile din Atelier (1 clipuri)']);
+  // O analiză care cade nu oprește tura.
+  const t2 = N.adaugaTask({ dosar: MAT }, { acum: NOAPTE }); await N.ruleazaTura({ ...deps, analiza: { ...analiza, analizeaza: async () => { throw new Error('ffmpeg lipsește'); } } }, { acum: () => NOAPTE });
+  assert.match(N.coada(NOAPTE).taskuri.find((y) => y.id === t2.id).eroare, /ffmpeg lipsește/);
+  assert.ok(N.unelteNoapte().find((u) => u.nume === 'noapte_adauga').schema.properties.dosar, 'Jarvis poate pune o analiză de material');
+});
+
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }
 rmSync(TEMP, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); console.log(`\n${teste.length - rele} din ${teste.length} teste trecute.`); process.exit(rele ? 1 : 0);

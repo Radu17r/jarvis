@@ -9,7 +9,7 @@ const buton = (text, onclick, cls = 'buton mic') => h('button', { type: 'button'
 const ora = (d) => new Date(d).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' });
 const ziLunga = (zi) => new Date(zi + 'T12:00:00').toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' });
 const mii = (n) => (n >= 1000 ? T('n.mii', Math.round(n / 1000)) : String(n));
-const felul = (f) => ({ documentare: T('n.fel.documentare'), citire: T('n.fel.citire'), redactare: T('n.fel.redactare'), pregatire: T('n.fel.pregatire') })[f] ?? f;
+const felul = (f) => ({ documentare: T('n.fel.documentare'), citire: T('n.fel.citire'), redactare: T('n.fel.redactare'), pregatire: T('n.fel.pregatire'), material: T('n.fel.material') })[f] ?? f;
 const starea = (s) => ({ ruleaza: T('n.st.ruleaza'), gata: T('n.st.gata'), esuat: T('n.st.esuat'), amanat: T('n.st.amanat') })[s] ?? s;
 const motivul = (m) => ({ baterie: T('n.m.baterie'), export: T('n.m.export'), activ: T('n.m.activ'), limita: T('n.m.limita'), 'fara-abonament': T('n.m.faraabonament'), 'fara-claude': T('n.m.faraclaude') })[m];
 // Doar adrese web obișnuite devin linkuri; orice altceva rămâne text.
@@ -39,7 +39,7 @@ export async function noaptea({ leg, pePC, la, spune }) {
     const cine = t.sursa === 'tu' ? '' : t.sursa === 'claude-code' ? T('n.sursa.cc') : T('n.sursa.jarvis');
     return h('li', { className: 'lucrare ' + t.stare }, h('label', { className: 'ce' }, asteapta ? bifa : null, h('b', { textContent: t.ce })),
       t.dece ? h('p', { textContent: T('n.dece', t.dece) }) : null, asteapta ? h('p', { textContent: T('n.iese', dinServer(t.rezultat)) }) : null,
-      nota(T('n.estimare', cine + felul(t.fel), t.model, mii(t.tokeni), t.cost) + (t.proiect ? ' · ' + t.proiect : '')),
+      nota((t.fel === 'material' ? T('n.estimare.material', cine + felul(t.fel)) + (pePC && t.dosar ? ' · ' + t.dosar : '') : T('n.estimare', cine + felul(t.fel), t.model, mii(t.tokeni), t.cost)) + (t.proiect ? ' · ' + t.proiect : '')),
       nota(T('n.risc', dinServer(t.risc)) + (asteapta && !t.interzis && t.ales == null ? (t.singur ? T('n.risc.singur') : T('n.risc.bifa')) : ''), t.interzis ? 'alarma' : ''),
       asteapta ? null : h('p', { className: 'stadiu', textContent: starea(t.stare) + (t.stare === 'esuat' ? ': ' + t.eroare : '') }),
       t.stare === 'gata' ? rezultat(t) : null,
@@ -48,7 +48,7 @@ export async function noaptea({ leg, pePC, la, spune }) {
   const rezultat = (t) => h('div', { className: 'rezultat' }, h('p', { textContent: t.rezumat }), pePC && t.fisier ? nota(T('n.fisier', t.fisier)) : null,
     t.linkuri?.length ? h('p', { className: 'linkuri' }, t.linkuri.slice(0, 6).map(link)) : null,
     t.dimineata?.length ? h('div', {}, nota(T('n.dimineata')), h('ul', { className: 'marunte' }, t.dimineata.map((x) => h('li', { textContent: x })))) : null,
-    nota(T('n.rez', t.model, mii((t.tokeniFolositi?.intrare ?? 0) + (t.tokeniFolositi?.iesire ?? 0)), Math.max(1, Math.round((t.durataSec ?? 0) / 60)), t.portofel === 'api' ? T('n.rez.api', t.costReal) : T('n.rez.abonament')) + (t.refuzate?.length ? T('n.rez.refuzate', t.refuzate.length) : '')));
+    nota(t.portofel === 'local' ? T('n.rez.local', Math.max(1, Math.round((t.durataSec ?? 0) / 60))) : T('n.rez', t.model, mii((t.tokeniFolositi?.intrare ?? 0) + (t.tokeniFolositi?.iesire ?? 0)), Math.max(1, Math.round((t.durataSec ?? 0) / 60)), t.portofel === 'api' ? T('n.rez.api', t.costReal) : T('n.rez.abonament')) + (t.refuzate?.length ? T('n.rez.refuzate', t.refuzate.length) : '')));
 
   function tura() {
     const n = d.noapte, s = n.setari, camp = h('input', { type: 'text', placeholder: T('n.camp'), ariaLabel: T('n.camp.aria'), maxLength: 300 });
@@ -58,7 +58,7 @@ export async function noaptea({ leg, pePC, la, spune }) {
       h('div', { className: 'rand-comutator' }, nota(cand), h('input', { type: 'checkbox', className: 'comutator', role: 'switch', checked: s.pornit, ariaLabel: T('n.tura.aria'), onchange: (e) => cere('noapte-setari', { pune: { pornit: e.target.checked } }) })),
       n.tura.ruleaza ? nota(T('n.lucreaza')) : motivul(n.tura.ultimulMotiv) && s.pornit ? nota(motivul(n.tura.ultimulMotiv)) : null,
       n.taskuri.length ? h('ul', {}, n.taskuri.map((t) => rand(t, s))) : nota(n.propusLa ? T('n.lista.gol') : T('n.lista.goala', s.propuneLa)),
-      camp, h('div', { className: 'butoane' }, buton(T('n.adauga'), adauga), buton(n.propusLa ? T('n.propune.altele') : T('n.propune'), (e) => { e.currentTarget.disabled = true; cere('noapte-propune', {}, T('n.propune.lucru')); })),
+      camp, h('div', { className: 'butoane' }, buton(T('n.adauga'), adauga), pePC ? buton(T('n.material'), () => cere('noapte-material')) : null, buton(n.propusLa ? T('n.propune.altele') : T('n.propune'), (e) => { e.currentTarget.disabled = true; cere('noapte-propune', {}, T('n.propune.lucru')); })),
       nota(T('n.nota')));
   }
 

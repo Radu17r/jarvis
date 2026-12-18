@@ -53,6 +53,7 @@ Asistent personal pentru Windows, cu voce, scris și telefon. Vorbești cu un si
 ## În lucru după 1.9.0
 
 - **Triere foto** (Atelier › Triere foto, pe calculator): alegi un dosar cu poze (JPEG, PNG, TIFF, HEIC și RAW-uri, citite prin previzualizarea lor). Jarvis măsoară local claritatea, expunerea, dublurile și seriile (după amprenta imaginii și ora din EXIF) și, dacă e pe calculator Python cu OpenCV, ochii închiși. Propune ce rămâne; tu hotărăști cu „Păstrez” și „Resping”. Notele pentru Lightroom (stele și eticheta verde, sau „respinsă” și eticheta roșie) se scriu în fișiere .xmp noi lângă RAW-uri, sau în dosarul Jarvis, după ce vezi lista. Pozele doar se citesc: nu se mută, nu se șterg și nu se schimbă; un .xmp existent nu se suprascrie.
+- **Analiza materialului peste noapte** (Noaptea › „Analizează un dosar de material”, sau „la noapte analizează clipurile din …”): o lucrare de noapte care rulează pe calculator, fără model și fără tokeni. Pentru fiecare clip: cadrele cu timecode (de la timecode-ul clipului, dacă îl are), bucățile bune de folosit și cele tremurate sau neclare; clipurile cu sunet intră în coada de transcriere din Atelier. Raportul (Markdown și JSON) se scrie în dosarul turei, niciodată lângă clipuri; clipurile doar se citesc. Rulează și fără abonament, dar tot doar la priză și cât nu ești la calculator.
 
 ## Ce e nou în 1.9.0: viteză
 

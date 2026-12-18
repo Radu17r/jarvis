@@ -78,13 +78,17 @@ export function distanta(a, b) {
  * plus cât de diferite rămân după potrivire (0–255). Pentru tremurat și pentru schimbarea de cadru.
  */
 export function miscare(a, b, w, h, { raza = 6, pas = 1 } = {}) {
-  let best = { dx: 0, dy: 0, eroare: Infinity };
-  const m = raza + 1;
-  for (let dy = -raza; dy <= raza; dy++) for (let dx = -raza; dx <= raza; dx++) {
+  const m = raza + 1, err = (dx, dy) => {
     let s = 0, n = 0;
     for (let y = m; y < h - m; y += pas) { const ra = y * w, rb = (y + dy) * w; for (let x = m; x < w - m; x += pas) { s += Math.abs(a[ra + x] - b[rb + x + dx]); n++; } }
-    const e = n ? s / n : Infinity; if (e < best.eroare) best = { dx, dy, eroare: e };
-  }
+    return n ? s / n : Infinity;
+  };
+  // O deplasare se ia în seamă doar dacă potrivește vizibil mai bine decât una mai mică: modelele care se repetă și obiectele care se mișcă singure
+  // nu trebuie să pară mișcare de cameră.
+  let best = { dx: 0, dy: 0, eroare: err(0, 0) };
+  const ordine = []; for (let dy = -raza; dy <= raza; dy++) for (let dx = -raza; dx <= raza; dx++) if (dx || dy) ordine.push([dx, dy]);
+  ordine.sort((p, q) => Math.hypot(...p) - Math.hypot(...q));
+  for (const [dx, dy] of ordine) { const e = err(dx, dy); if (e < best.eroare * 0.85 - 0.2) best = { dx, dy, eroare: e }; }
   return { dx: best.dx, dy: best.dy, eroare: Math.round(best.eroare * 10) / 10 };
 }
 /** Diferența de histogramă între două cadre (0–1): mare la o tăietură, mică într-un cadru continuu. */

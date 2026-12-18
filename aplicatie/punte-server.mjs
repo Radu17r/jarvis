@@ -10,6 +10,9 @@ import * as P from './punte.mjs';
 import * as I from './punte-inregistrare.mjs';
 import { gustPentruPropuneri, sectiuniBrief } from './evidenta-server.mjs';
 import { prognoza } from './unelte.mjs';
+import { adaugaInCoada } from './transcriere.mjs';
+import { setariAtelier } from './atelier-setari.mjs';
+import { ps } from './config.mjs';
 
 // Sesiunile pe care le pornește Jarvis însuși (motorul moștenește mediul) nu primesc context de la el și nu intră în coada lui.
 process.env.JARVIS_SESIUNE = '1';
@@ -40,7 +43,9 @@ export function creeazaPunte(d, { ceasuri = true } = {}) {
   /* ---------- Tura de noapte ---------- */
   const cont = async () => { const s = await d.stare(); return { claude: config().motor === 'claude' && instalat('claude'), abonament: !!s.abonament, api: !!s.api && s.creditApi > 0 }; };
   const motorPentru = async (portofel) => { if (!instalat('claude')) return null; return { query: (await incarca('claude')).query, exe: exe('claude'), env: { ...mediuCurat(), ...(portofel === 'api' ? { ANTHROPIC_API_KEY: await cheia('claude') } : {}) } }; };
-  const depsTura = { motorPentru, cont, masoara: N.masoara, foldere: () => config().personal?.foldere ?? [config().folder].filter(Boolean), noteazaApi: d.noteazaApi };
+  const depsTura = { motorPentru, cont, masoara: N.masoara, foldere: () => config().personal?.foldere ?? [config().folder].filter(Boolean), noteazaApi: d.noteazaApi,
+    // Analiza de material pune clipurile cu sunet în coada de transcriere a Atelierului, „noaptea”, cu rezultatele în folderul de lucru, nu lângă clipuri.
+    transcrie: (cale) => { const s = setariAtelier().transcriere; return adaugaInCoada(cale, { cand: 'noaptea', limba: s.limba, traducere: s.traducere, langa: false }).length; } };
   const datePropuneri = () => {
     let conversatii = [], taskuri = '';
     try { conversatii = (d.conv?.recente({ limita: 12, dinZile: 7 }) ?? []).map((c) => `${c.titlu}${c.ultimulMesaj ? ': ' + c.ultimulMesaj : ''}`); } catch {}
@@ -71,7 +76,7 @@ export function creeazaPunte(d, { ceasuri = true } = {}) {
   /* ---------- Ce cere pagina ---------- */
   const paginaNoapte = async (dePe) => {
     const s = N.setariNoapte(), q = N.coada(Date.now(), s), pc = dePe === 'calculator';
-    return { tip: 'punte', pePC: pc, proprietar: proprietar(), noapte: { setari: pc ? s : { ...s, dosar: '' }, dosar: pc ? N.dosarIesire(s) : '', zi: q.zi, propusLa: q.propusLa, taskuri: q.taskuri.map((t) => ({ ...t, singur: N.ruleazaSingur(t, s) && !t.interzis, ...(pc ? {} : { fisier: t.fisier ? '(pe calculator)' : undefined }) })), tura: N.stareTura(), jurnal: N.jurnal({ limita: 25 }), trecut: (() => { const r = N.rezultate(); return r && r.zi !== q.zi ? { zi: r.zi, taskuri: r.taskuri } : null; })() },
+    return { tip: 'punte', pePC: pc, proprietar: proprietar(), noapte: { setari: pc ? s : { ...s, dosar: '' }, dosar: pc ? N.dosarIesire(s) : '', zi: q.zi, propusLa: q.propusLa, taskuri: q.taskuri.map((t) => ({ ...t, singur: N.ruleazaSingur(t, s) && !t.interzis, ...(pc ? {} : { fisier: t.fisier ? '(pe calculator)' : undefined, dosar: t.dosar ? '(pe calculator)' : undefined }) })), tura: N.stareTura(), jurnal: N.jurnal({ limita: 25 }), trecut: (() => { const r = N.rezultate(); return r && r.zi !== q.zi ? { zi: r.zi, taskuri: r.taskuri } : null; })() },
       brief: pentruEcran(B.ultimulBrief()), ...(pc ? { legatura: I.stare() } : {}) };
   };
   const doarPC = (dePe) => { if (dePe !== 'calculator') throw new Error('Asta se face doar de pe calculator.'); };
@@ -79,7 +84,13 @@ export function creeazaPunte(d, { ceasuri = true } = {}) {
   async function cere(ce, date = {}, dePe = 'calculator') {
     date = date && typeof date === 'object' ? date : {};
     if (ce === 'stare') return paginaNoapte(dePe);
-    if (ce === 'noapte-adauga') { N.adaugaTask({ ce: date.ce, dece: date.dece, rezultat: date.rezultat, proiect: date.proiect }, { sursa: 'tu' }); return paginaNoapte(dePe); }
+    if (ce === 'noapte-adauga') { if (date.dosar) doarPC(dePe); N.adaugaTask({ ce: date.ce, dece: date.dece, rezultat: date.rezultat, proiect: date.proiect, ...(date.dosar ? { dosar: date.dosar } : {}) }, { sursa: 'tu' }); return paginaNoapte(dePe); }
+    // Analiza materialului: dosarul se alege pe calculator; lucrarea rulează la noapte, fără model.
+    if (ce === 'noapte-material') {
+      doarPC(dePe);
+      const f = date.dosar ? String(date.dosar) : await ps(`Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d = New-Object Windows.Forms.FolderBrowserDialog; $d.Description = 'Alege dosarul cu material de analizat la noapte'; if ($d.ShowDialog($f) -eq 'OK') { $d.SelectedPath }`, '', 600_000).then((x) => String(x ?? '').trim(), () => '');
+      if (f) N.adaugaTask({ dosar: f }, { sursa: 'tu' }); return paginaNoapte(dePe);
+    }
     if (ce === 'noapte-schimba') { N.schimbaTask(date.id, { ...(date.ales !== undefined ? { ales: date.ales } : {}), ...(date.ce !== undefined ? { ce: date.ce } : {}), ...(date.model !== undefined ? { model: date.model } : {}) }); return paginaNoapte(dePe); }
     if (ce === 'noapte-scoate') { N.scoateTask(date.id); return paginaNoapte(dePe); }
     // De pe telefon răspunsul trebuie să vină repede: ce durează (modelul) pornește aici și se anunță când e gata.
