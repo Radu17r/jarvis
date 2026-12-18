@@ -98,7 +98,7 @@ test('plafonul și setarea de plată sunt respectate când abonamentul e plin', 
 });
 test('limita cheii API nu e luată drept abonament plin', async () => {
   curat(); SDK.joaca = () => [{ type: 'assistant', error: 'rate_limit', message: { content: [] } }, { type: 'result', subtype: 'error_during_execution', is_error: true, total_cost_usd: 0 }];
-  const r = await cer('cât e 2 plus 2 ori 3?', { plata: 'api' }); assert.match(r.eroare.mesaj, /Cheia API a atins limita de cereri/); assert.equal(P.planPlin(), null);
+  const r = await cer('cât e un an-lumină în kilometri?', { plata: 'api' }); assert.match(r.eroare.mesaj, /Cheia API a atins limita de cereri/); assert.equal(P.planPlin(), null);
 });
 
 /* ---------- 3. Un nume de model pomenit nu e o cerere de a-l folosi ---------- */

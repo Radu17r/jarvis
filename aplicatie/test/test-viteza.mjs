@@ -78,5 +78,43 @@ test('cererea speculativă retrasă dispare: nicio urmă în istoric, iar ce sch
   const srv = citeste('server.mjs'); assert.match(srv, /'\/api\/confirma': async \(b, res\) => json\(res, 200, \{ ok: confirma\(b\.id\) \}\)/); assert.match(srv, /'\/api\/retrage'/);
 });
 
+/* ---------- 2. Răspunsuri fără model ---------- */
+const L = await import('../raspunsuri-locale.mjs'), creier = await import('../creier.mjs'), { puneSetari } = await import('../setari.mjs');
+let nrCereri = 0;
+/** Rulează o cerere ca în aplicație, cu internet și fără model local. `rapid`: dublul API-ului pentru calea rapidă. */
+async function cer(text, { plata, stare, rapid, vorbit = false, setari } = {}) {
+  const ev = [];
+  await creier.ruleaza(text, { autonom: false, lucrare: 'V' + (++nrCereri), vorbit, emite: (e) => ev.push(e), cereAcord: async () => ({ behavior: 'allow' }), opreste: new AbortController(), testMediu: {}, fortat: { online: true, local: { disponibil: false, model: '', motiv: '' }, ...(plata || setari ? { setari: { ...(plata ? { plata } : {}), ...(setari ?? {}) } } : {}), ...(stare ? { stare } : {}), ...(rapid ? { rapid } : {}) } });
+  return { ev, decizie: ev.filter((e) => e.tip === 'decizie').at(-1), decizii: ev.filter((e) => e.tip === 'decizie'), gata: ev.find((e) => e.tip === 'gata'), eroare: ev.find((e) => e.tip === 'eroare'), text: ev.filter((e) => e.tip === 'text').map((e) => e.bucata).join('') };
+}
+test('calculele simple, fără eval: operații, paranteze, procente; orice altceva rămâne la model', () => {
+  assert.equal(L.calcul('Cât fac 17 ori 23?'), '17 ori 23 fac 391.');
+  assert.equal(L.calcul('Jarvis, cât e 2,5 plus 4?'), '2,5 plus 4 fac 6,5.');
+  assert.equal(L.calcul('calculează (3 + 4) * 2'), '(3 + 4) * 2 fac 14.');
+  assert.equal(L.calcul('cât face 100 împărțit la 8'), '100 impartit la 8 fac 12,5.');
+  assert.equal(L.calcul('Cât e 20% din 350?'), '20% din 350 înseamnă 70.');
+  assert.equal(L.calcul('cât fac 2 la puterea 10'), '2 la puterea 10 fac 1.024.');
+  for (const t of ['cât e ceasul', 'cât e 5', 'cât fac 3 / 0', 'cât costă un aparat foto', 'cât fac 2 ori pe zi', 'cât e process.exit(1)', 'cât fac 1+', 'cât e 2 ** 3 ** 4 ** 5']) assert.equal(L.calcul(t), null, t);
+  assert.equal(L.evalueaza('2^3^2'), 512); assert.equal(L.evalueaza('-(2+3)*4'), -20); assert.equal(L.evalueaza('constructor'), null);
+});
+test('versiunea, cheltuiala, internetul, ultimul model și „repetă” vin din ce știe calculatorul', () => {
+  const ist = [{ cerere: 'a', raspuns: 'Primul.', model: 'Haiku 5.5', portofel: 'api' }, { cerere: 'b', raspuns: 'Al doilea răspuns.', model: 'Sonnet 5.5', portofel: 'abonament' }, { cerere: 'c', raspuns: 'Eroare.', eroare: true }];
+  const o = { versiune: '1.8.0', stare: { api: true, cheltuit: 3.456, plafon: 100, creditApi: 96.544 }, online: true, ultimele: () => ist };
+  assert.equal(L.raspunsLocal('Ce versiune ești?', o), 'Rulez versiunea 1.8.0 a aplicației Jarvis.');
+  assert.equal(L.raspunsLocal('cât am cheltuit luna asta', o), 'Luna asta ai cheltuit 3.46 $ din creditul API, din plafonul de 100 $.');
+  assert.equal(L.raspunsLocal('Cât mai am din credit?', o), 'Mai ai cam 96.54 $ din creditul API luna asta, după contorul meu.');
+  assert.equal(L.raspunsLocal('ești online?', o), 'Da, am internet.'); assert.match(L.raspunsLocal('ești online?', { ...o, online: false }), /^Nu am internet acum/);
+  assert.equal(L.raspunsLocal('Cu ce model ai răspuns?', o), 'Ultimul răspuns l-a dat Sonnet 5.5, din abonament.');
+  assert.equal(L.raspunsLocal('Repetă, te rog.', o), 'Al doilea răspuns.'); assert.equal(L.raspunsLocal('ce ai zis?', o), 'Al doilea răspuns.');
+  // Fără cheie API nu are cifre de spus; întrebările mai largi rămân la model.
+  assert.equal(L.raspunsLocal('cât am cheltuit', { ...o, stare: { api: false } }), null);
+  for (const t of ['ce mai am de făcut azi', 'repetă după mine: bună dimineața', 'ce versiune de Premiere am', 'cât am cheltuit pe aparate anul ăsta', 'ce model de aparat îmi recomanzi']) assert.equal(L.raspunsLocal(t, o), null, t);
+});
+test('în aplicație: răspunsul fără model pleacă pe loc, gratuit, fără niciun apel', async () => {
+  SDK.apeluri = []; SDK.joaca = () => bine();
+  const r = await cer('Cât fac 17 ori 23?'); assert.equal(r.gata.raspuns, '17 ori 23 fac 391.'); assert.equal(r.decizie.model, 'Fără model'); assert.equal(r.decizie.portofel, 'gratuit'); assert.equal(SDK.apeluri.length, 0);
+  const v = await cer('Ce versiune ești?'); assert.match(v.gata.raspuns, /^Rulez versiunea \d+\.\d+\.\d+ a aplicației Jarvis\.$/); assert.equal(SDK.apeluri.length, 0);
+});
+
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }
 rmSync(D, { recursive: true, force: true, maxRetries: 3 }); console.log(`\n${teste.length - rele} din ${teste.length} teste trecute.`); process.exit(rele ? 1 : 0);

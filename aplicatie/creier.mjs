@@ -29,6 +29,7 @@ import { TREPTE, curata, ruteaza } from './web/router.mjs';
 import { acordCost, eComandaIdei, promptIdei, raspunsIdei } from './idei-server.mjs'; // reglajele TARS, carantina, „unde am rămas”, „analiză”, costul spus înainte
 import { POTRIVIRE_AFARA, carligCarantina, rezumatIntrare } from './carantina.mjs';
 import { afara } from './urme.mjs';
+import { raspunsLocal } from './raspunsuri-locale.mjs';
 
 const AICI = dirname(fileURLToPath(import.meta.url)), CONSUM = join(PRIVAT, 'consum.json');
 const MODELE = { 'Haiku 5.5': 'claude-haiku-5-5', 'Sonnet 5.5': 'claude-sonnet-5-5', 'Opus 5.5': 'claude-opus-5-5', 'Fable 5.2': 'claude-fable-5-2' };
@@ -481,6 +482,9 @@ async function ruleazaCuMasca(text, { autonom, emite, cereAcord, opreste, testMe
   const loc = fortat?.local ?? (testMediu ? { disponibil: false, motiv: '' } : await stareLocal());
   const areNet = fortat?.online ?? (testMediu || S.mod === 'local' ? true : await verificaNet());
   vazut = { motor, online: areNet, local: loc.disponibil ? loc.model : '', abonament: !!s.abonament, api: !!s.api, cautare: areNet && S.mod !== 'local', ...(legTelefon?.stare() ? { telefon: telefonViu() ? legTelefon.stare().model || true : false } : {}) };
+  // Calcule, versiunea, cât s-a cheltuit, internetul, ce model a răspuns, „repetă”: pe loc, fără model (raspunsuri-locale.mjs).
+  const dinLocal = conversatie ? null : raspunsLocal(text, { versiune: VERSIUNE, stare: s, online: areNet, ultimele });
+  if (dinLocal) { d = { ...d, ...TREPTE[0], nivel: 0, model: 'Fără model', motiv: 'se răspunde local, fără model', agent: null, pasi: [], portofel: 'gratuit', dece: '' }; decizie(); return incheie(dinLocal); }
   // „Folosește creditul”, „din cei 100$”, „treci pe abonament”: ascultă. Pentru cererea asta, pe loc; ca să rămână așa, întâi cardul de acord.
   const cp = motor === 'claude' && !conversatie ? cerePlata(text) : null, temporar = cp ? null : plataTemporara();
   if (temporar && !fortat?.setari?.plata) S.plata = temporar;
