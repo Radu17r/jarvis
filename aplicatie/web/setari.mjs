@@ -102,7 +102,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
       const ecran = (s) => { const p = s.pc; if (!p) return []; const fara = d.pc?.disponibil === false; return [
         h('h3', { textContent: t('s.pc.titlu') }),
         rand(t('s.pc'), fara ? t('s.pc.doarwindows') : t('s.pc.nota'), comutator(p.pornit && !fara, (x) => pune({ pc: { pornit: x } }), !pePC || fara)),
-        rand(t('s.pc.nivel'), p.nivel === 'autonom' ? t('s.pc.nivel.autonom') : t('s.pc.nivel.intreaba'), alegere(p.nivel, [['intreaba', t('perm.intreaba')], ['autonom', t('perm.autonom')]].map(([v, x]) => [v, x, !pePC || !p.pornit || fara]), (v) => pune({ pc: { nivel: v } }), t('s.pc.nivel'))),
+        // Cât de liber lucrează pe ecran urmează setarea de mai sus („Cât de liber lucrează”): una singură pentru tot.
         h('p', { className: 'nota', textContent: t('s.pc.mereu') + ' ' + t('s.pc.pauza') }),
         rand(t('s.pc.tasta'), t('s.pc.tasta.nota'), lista(p.tasta, TASTE_PC.map((k) => [k, k || t('s.pc.tasta.fara')]), (x) => pune({ pc: { tasta: x } }), !pePC || !p.pornit || fara)),
         rand(t('s.pc.overlay'), t('s.pc.overlay.nota'), comutator(p.overlay, (x) => pune({ pc: { overlay: x } }), !pePC || !p.pornit || fara)),

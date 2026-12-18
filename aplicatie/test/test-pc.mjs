@@ -103,7 +103,8 @@ test('acordul: trimite, șterge, închide fără salvare cer card mereu; loc nec
     for (const autonom of [false, true]) assert.match(apasa(n, { autonom })?.detalii ?? '', /Apăs pe „/, `${n} autonom=${autonom}`);
   for (const n of ['File', 'Edit', 'OK', 'Cancel', 'Save', 'Next', 'About', 'Open']) assert.equal(apasa(n), null, n);
   assert.match(apasa("Don't save").titlu, /apăs asta pe calculatorul tău/); assert.match(apasa("Don't save").detalii, /în Fără titlu - Notepad/);
-  assert.match(P.acordPentru({ actiune: 'ecran.apasa', x: 10, y: 20 }, { laPunct: el('', 'Pane') }).detalii, /fără să știu ce e acolo/); assert.match(P.acordPentru({ actiune: 'ecran.apasa', x: 10, y: 20 }, { laPunct: el('', 'Pane'), autonom: true }).detalii, /fără să știu ce e acolo/, 'clicul orb întreabă și pe Autonom');
+  assert.match(P.acordPentru({ actiune: 'ecran.apasa', x: 10, y: 20 }, { laPunct: el('', 'Pane') }).detalii, /fără să știu ce e acolo/); assert.equal(P.acordPentru({ actiune: 'ecran.apasa', x: 10, y: 20 }, { laPunct: el('', 'Pane'), autonom: true }), null, 'pe Autonom (2.0.5) clicul obișnuit nu mai întreabă');
+  assert.match(P.acordPentru({ actiune: 'ecran.apasa', x: 10, y: 20 }, { laPunct: el('', 'Pane'), autonom: true, scris: 'salut' }).detalii, /fără să știu ce e acolo/, 'după text scris de Jarvis, clicul orb întreabă și pe Autonom');
   assert.match(P.acordPentru({ actiune: 'ecran.apasa', x: 10, y: 20 }, { laPunct: el('Delete'), autonom: true }).detalii, /„Delete”/, 'și la coordonate, eticheta de sub ele contează');
   assert.match(P.acordPentru({ actiune: 'ecran.apasa', i: 4 }, { element: el('') }).detalii, /buton fără nume/); assert.equal(P.acordPentru({ actiune: 'ecran.apasa', i: 4 }, { element: el('', 'Document') }), null, 'un clic într-un text gol doar pune cursorul');
   const taste = (k, m = {}) => P.acordPentru({ actiune: 'ecran.taste', taste: k }, { fereastra: NOTEPAD, focalizat: { n: '', t: 'Document' }, ...m });
@@ -157,7 +158,7 @@ test('R3: rândul nou și Tab din ecran.scrie nu ocolesc cardul de Enter', async
   const r = await w.pas({ actiune: 'ecran.scrie', text: 'datele tale\n' }); assert.equal(r.cod, 'refuzat'); assert.equal(w.de('scrie').length, 0);
 });
 
-test('R4: Spațiu, Shift+Enter, Alt+literă, butoane „OK/Next” după text scris, clicuri oarbe și trageri cer card și pe Autonom', async () => {
+test('R4: Spațiu, Shift+Enter, Alt+literă, butoane „OK/Next” după text scris cer card și pe Autonom; clicurile oarbe și tragerile doar unde pot trimite', async () => {
   const t = (k, m = {}) => P.acordPentru({ actiune: 'ecran.taste', taste: k }, { fereastra: NOTEPAD, focalizat: { n: '', t: 'Document' }, autonom: true, ...m });
   assert.ok(t('shift+enter'), 'Shift+Enter'); assert.ok(t('space', { focalizat: { n: 'Send', t: 'Button' } }), 'Spațiu pe Send'); assert.ok(t('space', { focalizat: { n: 'OK', t: 'Button' }, scris: 'mesaj' }), 'Spațiu pe OK după text scris');
   assert.equal(t('space', { focalizat: { n: 'OK', t: 'Button' } }), null, 'Spațiu pe OK fără nimic scris'); assert.equal(t('space'), null, 'Spațiu în text e doar un spațiu');
@@ -165,14 +166,26 @@ test('R4: Spațiu, Shift+Enter, Alt+literă, butoane „OK/Next” după text sc
   assert.ok(t('enter', { focalizat: { n: 'OK', t: 'Button' }, scris: 'mesaj' }), 'Enter pe OK după text scris'); assert.ok(t('enter', { focalizat: { n: '', t: 'Button' }, fereastra: WHATSAPP }), 'Enter pe un buton-simbol în WhatsApp');
   const a = (n, tip, m = {}) => P.acordPentru({ actiune: 'ecran.apasa', i: 1 }, { fereastra: NOTEPAD, element: { n, t: tip }, autonom: true, ...m });
   for (const n of ['OK', 'Next', 'Gata', 'Submit']) { assert.ok(a(n, 'Button', { scris: 'text' }), n); assert.ok(a(n, 'Button', { fereastra: WHATSAPP }), n + ' în WhatsApp'); assert.equal(a(n, 'Button'), null, n + ' fără context'); }
-  assert.ok(a('', 'Button'), 'butonul fără nume întreabă și pe Autonom'); assert.equal(a('Mesaj', 'Edit', { fereastra: WHATSAPP }), null, 'clicul în câmpul de scris nu trimite');
-  assert.ok(P.acordPentru({ actiune: 'ecran.trage', x: 1, y: 1, x2: 5, y2: 5 }, { autonom: true }), 'tragerea întreabă și pe Autonom');
-  // Bucla: clic orb pe Autonom → card; la refuz nu se apasă nimic.
-  const w = lume({ nivel: 'autonom', raspuns: false }); const r = await w.pas({ actiune: 'ecran.apasa', x: 300, y: 300 }); assert.equal(r.cod, 'refuzat'); assert.equal(w.de('clic').length, 0);
+  assert.equal(a('', 'Button'), null, 'pe Autonom, butonul fără nume e lucru obișnuit'); assert.ok(a('', 'Button', { scris: 'mesaj' }), 'după text scris, butonul fără nume întreabă'); assert.ok(a('', 'Button', { fereastra: WHATSAPP }), 'într-o aplicație de mesaje, la fel'); assert.ok(a('', 'Button', { autonom: false }), 'pe „Mă întreabă” întreabă'); assert.equal(a('Mesaj', 'Edit', { fereastra: WHATSAPP }), null, 'clicul în câmpul de scris nu trimite');
+  assert.equal(P.acordPentru({ actiune: 'ecran.trage', x: 1, y: 1, x2: 5, y2: 5 }, { autonom: true }), null, 'pe Autonom tragerea e lucru obișnuit'); assert.ok(P.acordPentru({ actiune: 'ecran.trage', x: 1, y: 1, x2: 5, y2: 5 }, {}), 'pe „Mă întreabă” întreabă');
+  // Bucla: clic orb pe „Mă întreabă” → card; la refuz nu se apasă nimic. Pe Autonom, clicul trece fără niciun card.
+  const w = lume({ nivel: 'intreaba', raspuns: false }); const r = await w.pas({ actiune: 'ecran.apasa', x: 300, y: 300 }); assert.equal(r.cod, 'refuzat'); assert.equal(w.de('clic').length, 0);
+  const v = lume({ nivel: 'autonom', raspuns: false }); assert.equal((await v.pas({ actiune: 'ecran.apasa', x: 300, y: 300 })).ok, true); assert.equal(v.intrebari.length, 0, 'niciun card pe Autonom');
 });
 
+test('2.0.5: pe ecran contează „Cât de liber lucrează” al cererii (o singură setare); pașii critici întreabă câte o dată', async () => {
+  // Setarea veche a ecranului e „Mă întreabă”, dar cererea vine pe Autonom: deschide, citește și apasă fără niciun card.
+  const w = lume({ nivel: 'intreaba', raspuns: false }), cu = (autonom) => (cerere) => w.pc.pas({ ...w.l(), autonom }, cerere);
+  assert.equal((await cu(true)({ actiune: 'aplicatie.deschide', nume: 'Notepad' })).ok, true); await cu(true)({ actiune: 'ecran.citeste' });
+  assert.equal((await cu(true)({ actiune: 'ecran.apasa', i: I('MenuItem „File”') })).ok, true); assert.equal((await cu(true)({ actiune: 'ecran.apasa', x: 300, y: 300 })).ok, true);
+  assert.equal(w.intrebari.length, 0, 'niciun card pentru lucrul obișnuit');
+  // Un pas critic (închide fără salvare o fereastră pe care nu a deschis-o) întreabă o dată; refuzul îl oprește.
+  assert.equal((await cu(true)({ actiune: 'fereastra.inchide', hwnd: NOTEPAD.hwnd })).cod, 'refuzat'); assert.equal(w.intrebari.length, 1);
+  // Cererea pe „Mă întreabă” întreabă de la primul pas, chiar dacă setarea veche a ecranului ar fi Autonom.
+  const s = lume({ nivel: 'autonom', raspuns: false }); assert.equal((await s.pc.pas({ ...s.l(), autonom: false }, { actiune: 'aplicatie.deschide', nume: 'Notepad' })).cod, 'refuzat'); assert.equal(s.intrebari.length, 1);
+});
 test('M10: după card, locul de la coordonate se verifică din nou; M13: clipboardul se citește doar cu acord', async () => {
-  let k = 0; const w = lume({ nivel: 'autonom', raspuns: () => ({ behavior: 'allow' }) });
+  let k = 0; const w = lume({ nivel: 'intreaba', raspuns: () => ({ behavior: 'allow' }) }); // clicul orb cere card doar pe „Mă întreabă”
   w.raspunsuri['element-la'] = () => (++k === 1 ? { ok: true, n: '', t: 'Pane', pw: false, hwnd: NOTEPAD.hwnd, fereastra: NOTEPAD } : { ok: true, n: 'Send', t: 'Button', pw: false, hwnd: NOTEPAD.hwnd, fereastra: NOTEPAD });
   const r = await w.pas({ actiune: 'ecran.apasa', x: 300, y: 300 }); assert.equal(r.cod, 'ecran-schimbat', 'sub punct a apărut alt buton cât era cardul'); assert.equal(w.de('clic').length, 0);
   k = 0; w.raspunsuri['element-la'] = () => ({ ok: true, n: '', t: 'Pane', pw: false, hwnd: NOTEPAD.hwnd, fereastra: NOTEPAD }); assert.equal((await w.pas({ actiune: 'ecran.apasa', x: 300, y: 300 })).ok, true); assert.equal(w.de('clic').at(-1).aprobat, true);

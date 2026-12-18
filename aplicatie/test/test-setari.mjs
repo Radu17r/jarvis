@@ -165,8 +165,8 @@ test('tema luminoasă păstrează portocaliul și nu lasă culori închise scris
 });
 
 /* ---------- Pachetul ---------- */
-test('versiunea 2.0.4 și fișierele noi sunt în lista de construire și în cea a paginii de telefon', () => {
-  const p = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')); assert.equal(p.version, '2.0.4'); assert.match(p.homepage, /^https:\/\/github\.com\//);
+test('versiunea 2.0.5 și fișierele noi sunt în lista de construire și în cea a paginii de telefon', () => {
+  const p = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')); assert.equal(p.version, '2.0.5'); assert.match(p.homepage, /^https:\/\/github\.com\//);
   const sw = sursa('sw.js'); for (const f of ['i18n.mjs', 'setari.mjs']) assert.ok(sw.includes(`'${f}'`), f + ' lipsește din sw.js');
   const server = readFileSync(join(AICI, 'server.mjs'), 'utf8'); for (const f of ['i18n.mjs', 'setari.mjs', 'voce-locala.mjs']) assert.ok(server.includes(`'${f}'`), f + ' nu e servit');
 });
@@ -178,6 +178,17 @@ test('M8: de pe telefon lista de aplicații blocate doar crește, iar Autonom nu
   const srv = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs'), 'utf8'); assert.match(srv, /Autonom se pornește doar de pe calculator/);
   const ses = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'sesiune.mjs'), 'utf8'); assert.match(ses, /!\(deLa === 'telefon' && autonom\)/);
   const { locNesigur } = await import('../setari.mjs'); for (const c of ['C:\\Users\\a\\Downloads\\v.cmd', '\\\\server\\x\\v.cmd', join(tmpdir(), 'v.cmd')]) assert.equal(locNesigur(c), true, c); assert.equal(locNesigur('C:\\Jarvis\\voce\\porneste.cmd'), false);
+});
+test('2.0.5: „Cât de liber lucrează” e Autonom din oficiu, iar configurările vechi trec pe el o singură dată; „Mă întreabă” ales după aceea rămâne', async () => {
+  const { writeFileSync } = await import('node:fs'), C = await import('../config.mjs'), f = join(D, 'config.json');
+  writeFileSync(f, JSON.stringify({ motor: 'claude', gata: true, autonom: false })); assert.equal(C.reciteste().autonom, true, 'configurarea de dinainte de 2.0.5 trece pe Autonom');
+  C.dinInterfata({ autonom: false }); assert.equal(JSON.parse(readFileSync(f, 'utf8')).liberV, 2); assert.equal(C.reciteste().autonom, false, 'alegerea lui rămâne');
+  C.dinInterfata({ autonom: true }); assert.equal(C.reciteste().autonom, true);
+  rmSync(f); assert.equal(C.reciteste().autonom, true, 'o instalare nouă pornește pe Autonom');
+  // O singură setare: pagina nu mai are alegerea separată pentru ecran, iar textele spun exact ce întreabă mereu.
+  const pagina = readFileSync(join(WEB, 'setari.mjs'), 'utf8'); assert.doesNotMatch(pagina, /s\.pc\.nivel/);
+  for (const k of ['liber.da', 's.acces.mereu', 's.pc.mereu']) for (const l of ['ro', 'en']) assert.ok(TEXTE[l][k], `${l} ${k}`);
+  assert.match(TEXTE.ro['s.acces.mereu'], /trimită[\s\S]*șteargă sau să scrie peste[\s\S]*plătească[\s\S]*instaleze[\s\S]*securitate/); assert.match(TEXTE.ro['liber.da'], /doar la pașii critici/);
 });
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }
 rmSync(D, { recursive: true, force: true }); console.log(`\n${teste.length - rele} din ${teste.length} teste trecute.`); process.exit(rele ? 1 : 0);

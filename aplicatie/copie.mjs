@@ -218,7 +218,7 @@ export async function restaureaza({ fisier, parola, scrieCheia = null, dupa = nu
     { const { verificaSetari, IMPLICITE } = await import('./setari.mjs');
       let s = {}; try { const brut = cfg.setari && typeof cfg.setari === 'object' && !Array.isArray(cfg.setari) ? structuredClone(cfg.setari) : {}; if (brut.local && typeof brut.local === 'object') delete brut.local.pornesteVoce; s = verificaSetari(brut, { acum: structuredClone(IMPLICITE) }); } catch { s = acumCfg.setari ?? {}; }
       s.local = { ...(s.local ?? {}), pornesteVoce: acumCfg.setari?.local?.pornesteVoce ?? '' }; cfg.setari = s;
-      cfg.autonom = acumCfg.autonom === true;
+      cfg.autonom = acumCfg.liberV === 2 ? acumCfg.autonom === true : true; cfg.liberV = 2; // cât de liber lucrează rămâne cel de aici (o configurare de dinainte de 2.0.5 trece pe Autonom)
       if (!acumCfg.personal) delete cfg.personal; }
     if (cfg.personal && typeof cfg.personal === 'object') for (const [cheie, nume] of [['proiecte', 'proiecte/registru.md'], ['taskuri', 'proiecte/taskuri.md']]) {
       if (cfg.personal[cheie] && !existsSync(cfg.personal[cheie]) && dupaNume.has(nume)) { pune(nume, dupaNume.get(nume)); cfg.personal[cheie] = join(dosar, nume); }

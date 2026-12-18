@@ -164,7 +164,8 @@ const PRESABIL = new Set(['Button', 'SplitButton', 'Hyperlink', 'MenuItem', 'Lis
 const TEXT = new Set(['Edit', 'Document']);
 
 /**
- * Cardul de acord pentru un pas riscant, sau null. Regulile de aici țin și pe „Autonom”, în afară de apăsarea pe un loc necunoscut.
+ * Cardul de acord pentru un pas riscant, sau null. Regulile de aici țin și pe „Autonom” (implicit), în afară de clicurile și tragerile obișnuite:
+ * pe Autonom, un clic pe un loc sau pe un buton fără nume și o tragere cu mouse-ul trec fără card, cât nu e text scris de Jarvis și nu e o aplicație de mesaje.
  * @param c cererea curățată
  * @param m { fereastra, element (din ultima citire), laPunct (ce e sub coordonate), focalizat, scris (ce a scris Jarvis în fereastra asta), deschisaDeJarvis, autonom }
  */
@@ -180,13 +181,15 @@ export function acordPentru(c, m = {}) {
     const cum = c.buton === 'dreapta' ? 'Apăs cu butonul drept' : c.dublu ? 'Apăs de două ori' : 'Apăs', titlu = 'Îmi dai voie să apăs asta pe calculatorul tău?';
     const el = c.i !== undefined ? m.element : m.laPunct, eticheta = el ? el.n || el.v : '';
     if (eticheta && riscanta(eticheta)) return { titlu, detalii: `${cum} pe „${scurt(eticheta, 80)}”${unde}.` + scris };
-    // Clicurile oarbe și butoanele fără nume întreabă mereu, și pe Autonom (R4).
+    // Clicurile oarbe și butoanele fără nume întreabă pe „Mă întreabă” (R4); pe Autonom doar unde pot trimite ce e scris.
+    if (m.autonom && !sensibil && !eticheta) return null;
     if (c.i === undefined && !eticheta) return { titlu, detalii: `${cum} pe ecran la punctul ${Math.round(c.x ?? 0)}, ${Math.round(c.y ?? 0)}${unde}, fără să știu ce e acolo.` + scris };
     if (c.i !== undefined && !eticheta && PRESABIL.has(el?.t)) return { titlu, detalii: `${cum} pe un buton fără nume (numărul ${c.i})${unde}.` + scris };
     // „OK”, „Next”, „Gata” într-o fereastră cu text scris de Jarvis sau într-o aplicație de mesaje pot trimite.
     if (sensibil && ACTIVEAZA.has(el?.t)) return { titlu, detalii: `${cum} pe „${scurt(eticheta, 80)}”${unde}. Aici poate trimite ce e scris.` + scris };
     return null;
   }
+  if (c.actiune === 'ecran.trage' && m.autonom && !sensibil) return null;
   if (c.actiune === 'ecran.trage') return { titlu: 'Îmi dai voie să trag cu mouse-ul pe calculatorul tău?', detalii: `Trag de la ${Math.round(c.x ?? 0)}, ${Math.round(c.y ?? 0)} la ${Math.round(c.x2 ?? 0)}, ${Math.round(c.y2 ?? 0)}${unde}.` };
   if (c.actiune === 'ecran.scrie') {
     // Rândul nou ajunge ca Shift+Enter, iar Tab mută focusul: amândouă pot trimite (R3).
@@ -368,7 +371,8 @@ export function creeazaPC({ publica, executor, setari, deschide, laOprire = () =
   }
 
   async function executa(l, c) {
-    const S = setari(), autonom = S.nivel === 'autonom';
+    // Cât de liber: cel al cererii (setarea „Cât de liber lucrează”, una singură pentru tot); fără el, setarea veche a ecranului.
+    const S = setari(), autonom = typeof l.autonom === 'boolean' ? l.autonom : S.nivel === 'autonom';
     if (S.pornit === false) return rau('oprit-din-setari', PC_OPRIT);
     if (l.semnal?.aborted || l.pc.oprit) return rau('oprit', 'Oprit de utilizator.');
     if (l.pc.pasi >= limite.pasi) return rau('limita', `Am ajuns la limita de ${limite.pasi} de pași pentru o cerere. Spune-i utilizatorului ce ai făcut și ce a rămas.`);
@@ -527,7 +531,7 @@ export function creeazaPC({ publica, executor, setari, deschide, laOprire = () =
       const eu = rand.catch(() => {}).then(async () => {
         const c = curata(cerere); if (!c) return rau('necunoscut', 'Acțiune necunoscută.');
         l.pc.pasi ??= 0; l.pc.inceput ??= acum(); l.pc.asteptat ??= 0; l.pc.deschise ??= new Set(); l.pc.scris ??= new Map(); l.pc.permis ??= false;
-        const eu = { id: l.id, cereAcord: l.cereAcord, semnal: l.semnal, pc: l.pc };
+        const eu = { id: l.id, cereAcord: l.cereAcord, semnal: l.semnal, pc: l.pc, ...(typeof l.autonom === 'boolean' ? { autonom: l.autonom } : {}) };
         if (curenta?.id === l.id) Object.assign(curenta, eu);
         try { return await executa(curenta?.id === l.id ? curenta : eu, c); } catch (e) { console.error(e); return rau('eroare', 'A apărut o eroare pe calculator.'); }
       });

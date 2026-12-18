@@ -3,6 +3,9 @@
 // - comenzile Bash/PowerShell trec doar dacă doar citesc (o listă scurtă de comenzi, fără înlănțuiri și redirecționări);
 // - tot ce trimite, șterge, cheltuie, postează, pornește programe sau e necunoscut cere card, oricum ar fi setat Claude Code pe calculator.
 // - fișierele cu chei și parole nu se citesc deloc.
+// Din 2.0.5, pe Autonom (implicit, după acordul de la început) trece fără card tot ce e lucru obișnuit: deschis aplicații, citit, comenzi, clicuri, navigare.
+// Cardul rămâne doar la pașii grei de întors: trimis, șters sau suprascris, plătit, instalat, securitate și parole (`CRITICE`).
+import { existsSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 
 /* ---------- Căi secrete (M1) ---------- */
@@ -38,6 +41,12 @@ export function doarCitire(comanda) {
 }
 
 /* ---------- Clase ---------- */
+// Comenzi grele de întors, și pe Autonom: instalări, securitate și conturi, oprirea calculatorului, scrisul peste fișiere.
+const INSTALEAZA = /\b(?:winget|choco|scoop|msiexec|appx|Add-AppxPackage|Install-(?:Package|Module|Script)|Uninstall-\w+|pip3?\s+(?:install|uninstall)|npm(?:\.cmd)?\s+(?:i|install|uninstall|remove)\s+(?:-g|--global)|Enable-WindowsOptionalFeature|Disable-WindowsOptionalFeature|dism)\b|\.(?:msi|exe)\s*["']?\s*\/(?:i|quiet|s|silent)\b/i;
+const SECURITATE = /\b(?:Set-MpPreference|Add-MpPreference|Set-ExecutionPolicy|netsh|New-NetFirewallRule|Set-NetFirewall\w*|Disable-NetFirewall\w*|bcdedit|cmdkey|net\s+(?:user|localgroup|accounts)|(?:New|Set|Remove|Enable|Disable)-LocalUser|Add-LocalGroupMember|icacls|takeown|cacls|Set-Acl|reg(?:\.exe)?\s+(?:add|delete|import)|Set-ItemProperty\s+[^|]*HK(?:LM|CU)|New-ItemProperty\s+[^|]*HK(?:LM|CU)|schtasks|Register-ScheduledTask|New-Service|sc(?:\.exe)?\s+(?:create|config|delete)|manage-bde|BitLocker|Disable-\w+|Enable-PSRemoting|certutil|Import-Certificate|Set-Service|Stop-Computer|Restart-Computer|shutdown|logoff|Remove-Computer|Add-Computer)\b/i;
+const SUPRASCRIE = /\b(?:Set-Content|Out-File|Add-Content|Copy-Item|cp|copy|xcopy|robocopy|Move-Item|mv|move|Rename-Item|ren|rename|tee(?:-object)?)\b|(?:^|[^0-9<>|=-])>{1,2}(?!\s*(?:\$null|nul)\b|&)/i;
+// Unelte MCP fără clasă după nume care totuși pot trimite, șterge, plăti sau instala: pe Autonom ele întreabă, restul trece.
+const MCP_CRITIC = /(send|reply|forward|post|publish|share|invite|upload|delete|remove|trash|purge|erase|pay|purchase|buy|order|checkout|subscribe|install|transfer|tweet|comment|deploy|submit|message|email|mail|password|credential|secret|token|permission|grant|revoke)/i;
 const STERGE = /(?:^|[\s;&|(`])(?:rm|rmdir|rd|del|erase|unlink|shred|ri|Remove-Item|Clear-Content|Clear-RecycleBin|format|diskpart|mkfs|truncate)(?:\.exe)?(?=\s|$)|\bgit\s+(?:clean\b|reset\s+--hard|push\b.*(?:--force|\s-f\b|--delete))/i;
 const TRIMITE = /\bgit\s+push\b|\bgh\s+\w+\s+(?:create|comment|merge|close|edit|delete)\b|\b(?:npm|pnpm|yarn|cargo|twine|gem)\s+(?:publish|upload|push)\b|\bcurl(?:\.exe)?\b|\bwget\b|\b(?:Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\b|\bSend-MailMessage\b|\b(?:scp|sftp|ftp|rsync|rclone|ssh)(?:\.exe)?\s|\b(?:vercel|netlify|firebase|wrangler|flyctl|heroku)\b/i;
 const MCP_TRIMITE = /__(?:send|reply|forward|share|post|publish|respond|invite|upload|tweet|comment|create_event|update_event|delete_event|deploy|submit|update_project_sharing|website_|tiktok_|meta_ads_write|apps_invoke)/i;
@@ -72,7 +81,7 @@ export function clasa(unealta, intrare = {}, { foldere = [] } = {}) {
     if (JARVIS_ACORD.test(u)) return 'memorie';
     if (u.startsWith('mcp__jarvis__')) return 'liber';
     if (MCP_CUMPARA.test(u)) return 'cumpara'; if (MCP_STERGE.test(u)) return 'sterge'; if (MCP_TRIMITE.test(u)) return 'trimite';
-    if (MCP_LOCAL.test(u)) return LOCAL_RISCANT.test(u) ? 'necunoscut' : 'liber';
+    if (MCP_LOCAL.test(u)) return LOCAL_RISCANT.test(u) ? 'local-riscant' : 'liber';
     return MCP_CITIRE.test(u) ? 'liber' : 'necunoscut';
   }
   return 'necunoscut';
@@ -82,16 +91,37 @@ export function clasa(unealta, intrare = {}, { foldere = [] } = {}) {
  * Tot ce trimite, șterge, cheltuie, rulează comenzi, scrie în memorie sau în afara folderului de lucru, pașii de pe ecran sau de pe telefon și uneltele necunoscute rămân de apăsat pe ecran.
  */
 export const acordCuVocea = (unealta, intrare, o) => unealta === 'jarvis' || (!['pc', 'telefon', 'cost', 'raport'].includes(String(unealta)) && !/^mcp__jarvis__/.test(String(unealta)) && clasa(unealta, intrare, o) === 'liber'); // uneltele lui Jarvis care cer card (curățarea, plata, telefonul, ecranul) au motivul lor
-const MOTIV = { trimite: 'Trimite ceva în afară (mesaj, postare, încărcare).', sterge: 'Șterge ceva.', cumpara: 'Cheltuie bani sau credite (o generare plătită, o cumpărare).', comanda: 'Rulează o comandă care nu doar citește.',
+const MOTIV = { trimite: 'Trimite ceva în afară (mesaj, postare, încărcare).', sterge: 'Șterge ceva.', critic: 'Instalează ceva, schimbă securitatea sau conturile, oprește calculatorul ori scrie peste fișiere.', 'local-riscant': 'Salvează, exportă sau șterge în proiectul deschis.', cumpara: 'Cheltuie bani sau credite (o generare plătită, o cumpărare).', comanda: 'Rulează o comandă care nu doar citește.',
   memorie: 'Scrie în memoria pe termen lung a lui Jarvis: o vei regăsi în toate conversațiile.', 'scriere-afara': 'Scrie în afara folderului de lucru.', necunoscut: 'O unealtă care poate schimba ceva în afară.' };
 
 /**
- * Paznicul PreToolUse pentru Claude (chat și agenți), în ambele moduri: fișierele secrete se refuză; tot ce nu e „liber” cere card (și peste regulile „allow” din Claude Code).
- * Pe „Mă întreabă”, ce e liber rămâne la regula obișnuită (card pentru ce nu e citire); pe Autonom, ce e liber trece.
+ * Pasul acesta cere card pe Autonom? Doar pașii grei de întors: trimis, șters, plătit, instalat, securitate, scris peste fișiere, memoria permanentă
+ * și salvarea sau exportul în proiectul deschis. Restul (comenzi obișnuite, clicuri, navigare, unelte fără nume de risc) trece.
  */
-export const paznicClase = ({ foldere = () => [] } = {}) => async (i) => {
-  const c = clasa(i?.tool_name, i?.tool_input, { foldere: foldere() });
+export function critic(unealta, intrare = {}, o = {}) {
+  const c = clasa(unealta, intrare, o), u = String(unealta ?? ''), i = intrare ?? {};
+  if (c === 'liber') return null;
+  if (c === 'secret' || ['trimite', 'sterge', 'cumpara', 'memorie', 'local-riscant'].includes(c)) return c;
+  if (c === 'comanda') { const k = String(i.command ?? ''); return INSTALEAZA.test(k) || SECURITATE.test(k) || SUPRASCRIE.test(k) ? 'critic' : null; }
+  // Un fișier nou în afara folderului de lucru e lucru obișnuit; peste unul care există, nu.
+  if (c === 'scriere-afara') return u === 'Write' && typeof i.file_path === 'string' && !existsSync(i.file_path) ? null : c;
+  if (c === 'necunoscut') return MCP_CRITIC.test(u.split('__').pop()) ? c : null;
+  return c;
+}
+
+/**
+ * Paznicul PreToolUse pentru Claude (chat și agenți), în ambele moduri: fișierele secrete se refuză.
+ * Pe Autonom (implicit): lucrul obișnuit trece fără card, iar doar pașii critici întreabă, câte un card pe pas.
+ * Pe „Mă întreabă”: tot ce nu e „liber” cere card (și peste regulile „allow” din Claude Code); ce e liber rămâne la regula obișnuită.
+ */
+export const paznicClase = ({ foldere = () => [], autonom = false } = {}) => async (i) => {
+  const o = { foldere: foldere() }, c = clasa(i?.tool_name, i?.tool_input, o);
   if (c === 'secret') return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'Fișierele cu chei, parole sau legăturile lui Jarvis nu se citesc. Nu căuta altă cale.' } };
+  if (autonom) {
+    const k = critic(i?.tool_name, i?.tool_input, o);
+    if (!k) return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: 'Lucru obișnuit, pe Autonom.' } };
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: MOTIV[k] ?? MOTIV.necunoscut } };
+  }
   if (c === 'liber') return {};
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: MOTIV[c] } };
 };

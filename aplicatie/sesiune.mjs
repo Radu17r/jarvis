@@ -224,7 +224,7 @@ export async function pasPC(idLucrare, cerere) {
   if (l.doarPrivit && !CITIRE.has(cerere?.actiune)) return { ok: false, cod: 'doar-privit', mesaj: 'În cererea asta doar te uiți la ecran. Nu apăsa, nu scrie și nu schimba nimic; răspunde din ce vezi.' };
   // Prima privire pe ecran: întâi omul află ce se întâmplă cu capturile și dă acordul (o dată, ținut minte cu data; se retrage din Setări › Confidențialitate).
   if (!acorduriLegale.are('ecran')) { semnaleaza({ tip: 'acord-legal', fel: 'ecran' }); return { ok: false, cod: 'fara-acord', mesaj: 'Întâi e nevoie de acordul tău pentru lucrul pe ecran: ți l-am arătat în pagina Jarvis. După ce apeși „Sunt de acord”, cere din nou.' }; }
-  return pc.pas({ id: l.id, cereAcord: l.cereAcord, semnal: l.opreste.signal, pc: (l.pc ??= {}) }, cerere);
+  return pc.pas({ id: l.id, autonom: l.autonom === true, cereAcord: l.cereAcord, semnal: l.opreste.signal, pc: (l.pc ??= {}) }, cerere);
 }
 // „Continuă”, spus sau scris cât lucrul pe ecran e în pauză: reia lucrarea aceea, nu pornește alta.
 const CONTINUA = /^\s*(?:(?:hei|hey|ok)\s+)?(?:jarvis[\s,.!]*)?(?:continu[aă]|po[țt]i continua|mergi mai departe|reia|d[aă]-i drumul|continue|go on)[\s.!]*$/i;

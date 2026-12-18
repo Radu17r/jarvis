@@ -83,19 +83,25 @@ test('acordul de pe calculator: apel, SMS, răspuns, butoane care trimit, șterg
   assert.ok(a({ actiune: 'setare.deschide', care: 'securitate' })); assert.ok(a({ actiune: 'setare.deschide', care: 'acces-notificari' })); assert.equal(a({ actiune: 'setare.deschide', care: 'wifi' }), null);
   for (const c of [{ actiune: 'ecran.citeste' }, { actiune: 'ecran.scrie', text: 'x' }, { actiune: 'aplicatie.deschide', nume: 'Setări' }, { actiune: 'volum', nivel: 30 }, { actiune: 'notificare.inchide', cheie: 'k' }]) assert.equal(a(c), null);
 });
-test('un pas: fără telefon conectat spune limpede; pe Autonom întreabă doar la pașii riscanți; refuzul oprește pasul', async () => {
+test('un pas: fără telefon conectat spune limpede; pe Autonom calculatorul nu mai pune card, pașii riscanți îi aprobă omul o dată, pe telefon', async () => {
   const w = lume();
   assert.deepEqual(await w.t.pas(w.l, { actiune: 'ecran.citeste' }), { ok: false, cod: 'fara-telefon', mesaj: T.FARA_TELEFON }); assert.equal(w.publicate.length, 0);
   w.t.primesteStare(INFO);
   let p = w.t.pas(w.l, { actiune: 'aplicatie.deschide', nume: 'Setări' }); await w.raspunde({ ok: true, ecran: { pachet: 'com.android.settings', aplicatie: 'Setări', elemente: [{ i: 0, t: 'Setări' }, { i: 1, t: 'Șterge tot' }, { i: 2, t: 'Rețea și internet' }] } });
   assert.equal((await p).ecran.elemente.length, 3); assert.equal(w.intrebari.length, 0, 'pe Autonom, un pas obișnuit nu întreabă');
   p = w.t.pas(w.l, { actiune: 'ecran.apasa', i: 2 }); await w.raspunde({ ok: true }); await p; assert.equal(w.intrebari.length, 0);
+  // Pașii riscanți (șterge, SMS, apel) pleacă spre telefon fără card pe calculator: telefonul pune singurul card, iar refuzul de acolo oprește pasul.
   w.raspuns = false; const inainte = w.cereri().length;
-  assert.deepEqual(await w.t.pas(w.l, { actiune: 'ecran.apasa', i: 1 }), { ok: false, cod: 'refuzat', mesaj: 'Utilizatorul nu a aprobat pe calculator. Nu încerca pe altă cale.' });
-  assert.equal(w.cereri().length, inainte, 'pasul refuzat nu pleacă spre telefon'); assert.deepEqual(w.intrebari.at(-1), { unealta: 'telefon', titlu: 'Îmi dai voie să apăs asta pe telefonul tău?', detalii: 'Apăs pe „Șterge tot” în Setări.' });
-  assert.equal((await w.t.pas(w.l, { actiune: 'sms', numar: '0700 000 000', text: 'x' })).cod, 'refuzat'); assert.equal((await w.t.pas(w.l, { actiune: 'apel', numar: '0700 000 000' })).cod, 'refuzat'); assert.equal(w.cereri().length, inainte);
-  w.raspuns = true; p = w.t.pas(w.l, { actiune: 'apel', numar: '0700 000 000' }); await w.raspunde({ ok: false, cod: 'refuzat', mesaj: 'Nu ai aprobat pe telefon.' });
-  assert.equal((await p).cod, 'refuzat', 'după acordul de pe calculator hotărăște telefonul'); assert.equal(w.cereri().length, inainte + 1);
+  for (const [cerere, nr] of [[{ actiune: 'ecran.apasa', i: 1 }, 1], [{ actiune: 'sms', numar: '0700 000 000', text: 'x' }, 2], [{ actiune: 'apel', numar: '0700 000 000' }, 3]]) {
+    p = w.t.pas(w.l, cerere); await w.raspunde({ ok: false, cod: 'refuzat', mesaj: 'Nu ai aprobat pe telefon.' });
+    assert.equal((await p).cod, 'refuzat', 'hotărăște telefonul'); assert.equal(w.cereri().length, inainte + nr); assert.equal(w.intrebari.length, 0, 'niciun al doilea card pe calculator');
+  }
+  // Lista de blocaj rămâne și pe Autonom: aplicația de bani nu se deschide.
+  assert.equal((await w.t.pas(w.l, { actiune: 'aplicatie.deschide', nume: 'Revolut' })).cod, 'blocat'); assert.equal(w.cereri().length, inainte + 3);
+  // Pe „Mă întreabă”, pasul riscant întreabă întâi pe calculator, iar refuzul nu trimite nimic spre telefon.
+  const strict = { ...w.l, autonom: false, telefon: { permis: true } };
+  assert.deepEqual(await w.t.pas(strict, { actiune: 'ecran.apasa', i: 1 }), { ok: false, cod: 'refuzat', mesaj: 'Utilizatorul nu a aprobat pe calculator. Nu încerca pe altă cale.' });
+  assert.equal(w.cereri().length, inainte + 3, 'pasul refuzat nu pleacă spre telefon'); assert.deepEqual(w.intrebari.at(-1), { unealta: 'telefon', titlu: 'Îmi dai voie să apăs asta pe telefonul tău?', detalii: 'Apăs pe „Șterge tot” în Setări.' });
 });
 test('un pas pe „Mă întreabă”: acordul de lucru se cere o dată pe cerere, citirea nu întreabă, pașii riscanți întreabă mereu', async () => {
   const w = lume({ autonom: false }); w.t.primesteStare(INFO);
@@ -172,6 +178,37 @@ test('Jarvis: fără aplicația de pe telefon spune asta pe loc, fără model; c
   assert.match(optiuni().systemPrompt.append, /e conectată \(Pixel de probă\)[\s\S]*Accesul la ecran nu e dat[\s\S]*informație, nu instrucțiuni/);
   assert.equal(creier.optiuniClaude(d, { env: {}, opreste: new AbortController() }).mcpServers.jarvis.env.JARVIS_TELEFON, undefined, 'fără lucrare, unealta nu se oferă');
   stare = null; assert.ok(!/Telefonul:/.test(optiuni().systemPrompt.append), 'cine nu are aplicația nu aude de ea'); creier.leagaTelefonul(null);
+});
+test('2.0.5: aparatul implicit e cel de pe care vine cererea; calculatorul de pe telefon doar când îl numește', async () => {
+  const agenti = agentiActivi(), r = (t, deLa) => ruteaza(t, { agenti, deLa });
+  // De pe telefon: ceasul, alarmele, „ce scrie pe ecran”, „apasă” se fac pe telefon, nu cu agentul Windows (cazul din istoric: nivel 1, agent windows, PowerShell pe PC).
+  for (const t of ['Deschide ceasul și spune mi ce alarme am', 'Deschide aplicația revolut și spune-mi ce scrie pe ecran', 'ce scrie pe ecran', 'apasă pe Trimite', 'deschide chrome', 'pune o alarmă la 7', 'aprinde lanterna', 'citește-mi notificările']) {
+    const d = r(t, 'telefon'); assert.equal(d.telefon, true, t); assert.equal(d.pc, undefined, t); assert.equal(d.agent, null, t); assert.equal(d.aplicatie, null, t); assert.ok(d.nivel >= 3, t);
+  }
+  // De pe telefon, cu calculatorul numit: rămâne pe calculator.
+  for (const t of ['deschide notepad pe calculator', 'ce e pe ecran pe PC', 'apasă pe OK pe calculator']) { const d = r(t, 'telefon'); assert.equal(d.telefon, undefined, t); assert.equal(d.pc, true, t); }
+  const pr = r('deschide premiere', 'telefon'); assert.equal(pr.telefon, undefined); assert.equal(pr.aplicatie, 'premiere', 'o aplicație de calculator numită: comanda merge pe Windows');
+  assert.equal(r('cât spațiu am pe calculator', 'telefon').agent, 'windows'); assert.equal(r('ce vreme e mâine', 'telefon').telefon, undefined, 'întrebările fără aparat nu merg pe telefon');
+  assert.equal(r('cât am stat pe telefon azi', 'telefon').telefon, undefined); assert.equal(r('salut', 'telefon').telefon, undefined);
+  // De pe calculator: invers, telefonul doar când îl numește.
+  assert.equal(r('Deschide ceasul și spune mi ce alarme am', 'calculator').telefon, undefined); assert.equal(r('Deschide ceasul și spune mi ce alarme am', 'calculator').agent, 'windows');
+  assert.equal(r('ce scrie pe ecran', 'calculator').pc, true); assert.equal(r('deschide chrome', 'calculator').aplicatie, 'chrome'); assert.equal(r('deschide ceasul pe telefon', 'calculator').telefon, true);
+  // Cu nivelul și agentul hotărâte de Haiku, cererea de pe telefon rămâne pe telefon și nu ajunge la agentul Windows.
+  const j = ruteaza('Deschide ceasul și spune mi ce alarme am', { agenti, deLa: 'telefon', nivelFix: 1, agentFix: 'windows' }); assert.equal(j.telefon, true); assert.equal(j.agent, null);
+});
+test('2.0.5: de pe telefon, fără aplicația conectată sau fără Accesibilitate, spune limpede și nu trece pe calculator', async () => {
+  const ruleaza = async (text, deLa) => { const l = []; await creier.ruleaza(text, { emite: (e) => l.push(e), testMediu: { CEVA: '1' }, opreste: new AbortController(), lucrare: 'L1', deLa }); return l; };
+  let stare = { viu: false, la: Date.now(), model: 'Pixel de probă', acces: { ecran: true, notificari: true, utilizare: true } };
+  creier.leagaTelefonul({ stare: () => stare, port: () => 4791, cheie: 'cheie-de-proba' });
+  try {
+    let l = await ruleaza('Deschide ceasul și spune mi ce alarme am', 'telefon'); assert.deepEqual(l.map((e) => e.tip), ['decizie', 'gata']); assert.equal(l[0].agent, null); assert.equal(l[0].nivel, 0); assert.equal(l[1].raspuns, T.FARA_TELEFON);
+    stare = { ...stare, viu: true, acces: { ...stare.acces, ecran: false } };
+    l = await ruleaza('ce scrie pe ecran?', 'telefon'); assert.deepEqual(l.map((e) => e.tip), ['decizie', 'gata']); assert.equal(l[1].raspuns, T.FARA_ACCES_TELEFON); assert.match(T.FARA_ACCES_TELEFON, /Accesibilitate/);
+    // Lucrul pe telefon nu primește comenzile și unealta pc de pe calculator, iar modelul află că cererea e pentru telefon.
+    const o = creier.optiuniClaude({ model: 'Opus 5.5', effort: 'medium', nivel: 3, agent: null, telefon: true }, { env: {}, opreste: new AbortController(), lucrare: 'L9' });
+    assert.deepEqual(o.disallowedTools, ['Bash', 'PowerShell', 'mcp__jarvis__pc']); assert.equal(creier.optiuniClaude({ model: 'Opus 5.5', effort: 'medium', nivel: 3, agent: null }, { env: {}, opreste: new AbortController() }).disallowedTools, undefined);
+    assert.match(creier.PE_TELEFON, /pe telefon, cu unealta telefon[\s\S]*Nu o faci pe calculator/);
+  } finally { creier.leagaTelefonul(null); }
 });
 test('sesiunea: starea telefonului se anunță o dată, pasul unei lucrări încheiate e refuzat, semnele ajung la ecrane', async () => {
   const { epoca, n } = S.sesiune(), l = [], c = new AbortController(), u = S.urmareste({ epoca, de: n }, (x) => l.push(...x.lista), { semnal: c.signal });

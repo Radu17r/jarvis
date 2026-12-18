@@ -21,7 +21,7 @@ import { unelteRaport } from './raport.mjs';
 import { coada, punInCoada, verificaDupaEroare, verificaNet } from './retea.mjs';
 import { NUME_PLATA, despreMine, desprePlata, eLimita, eticheta, intrebarePlata, leagaJarvis, marcheazaPlin, noteazaLimite, planLiber, planPlin, plataTemporara, punePlataTemporara, textPlin } from './plata.mjs';
 import { puneSetari, setari } from './setari.mjs';
-import { FARA_TELEFON, unealtaTelefon } from './telefon-pc.mjs';
+import { FARA_ACCES_TELEFON, FARA_TELEFON, unealtaTelefon } from './telefon-pc.mjs';
 import { desprePC, mediuPC, pcPornit, unealtaLocalaPC } from './pc-legatura.mjs';
 import { citesteMemoria, grupePentru, prognozaTinuta, tineMinte, unelte } from './unelte.mjs';
 import { indiciuCasca } from './teren-setari.mjs';
@@ -135,6 +135,8 @@ let GRANITA = null;
 export const puneGranita = (g) => { GRANITA = typeof g === 'string' && g ? g : null; };
 const sistem = (stabil) => (GRANITA ? [stabil, GRANITA, despreAcum()] : stabil + '\n\n' + despreAcum());
 /** Unde ajunge partea schimbătoare: la nivelurile 1 și 2, după granița din promptul de sistem; la agenți și de la nivelul 3 în sus (presetul Claude Code), în mesaj, lângă „Acum este…”. */
+/** Pentru cererile de pe telefon: pe ce aparat se lucrează. Stă în mesaj, nu în instrucțiuni, ca prefixul din cache să rămână același. */
+export const PE_TELEFON = 'Cererea aceasta e pentru telefonul lui: o faci pe telefon, cu unealta telefon, pas cu pas. Nu o faci pe calculator și nu deschizi aplicații pe Windows. Dacă unealta telefon lipsește sau răspunde că nu are acces, îi spui simplu ce lipsește și nu încerci altă cale.';
 const acumInMesaj = (d) => !!agent(d.agent) || d.nivel >= 3;
 /** Partea stabilă a instrucțiunilor: aceeași, literă cu literă, cât nu se schimbă configurarea, memoria sau telefonul. */
 export function despreStabil() { return despre(); }
@@ -186,12 +188,14 @@ export function optiuniClaude(d, { autonom = false, env, cereAcord, opreste, por
   const o = {
     model: MODELE[d.model], effort: d.effort, env: { ENABLE_TOOL_SEARCH: 'true', ...env }, pathToClaudeCodeExecutable: exe('claude'), cwd: config().folder, persistSession: false, includePartialMessages: true, title: 'Jarvis',
     permissionMode: autonom ? 'auto' : 'default', canUseTool: cereAcord, abortController: opreste,
-    // Paznicul pe clase (R2): citirile și scrisul în folderul de lucru pot trece; trimiterile, ștergerile, cheltuielile, comenzile și uneltele necunoscute cer card, și pe Autonom; fișierele secrete nu se citesc (M1).
+    // Paznicul pe clase (R2): pe Autonom (implicit) lucrul obișnuit trece, iar trimiterile, ștergerile și scrisul peste fișiere, plățile, instalările, securitatea și memoria permanentă cer câte un card; pe „Mă întreabă”, tot ce nu e citire cere card; fișierele secrete nu se citesc (M1).
     // PostToolUse: textul adus din afară (pagini, mailuri, fișiere) intră în carantină (carantina.mjs).
-    hooks: { PreToolUse: [{ hooks: [paznicClase({ foldere: () => [config().folder, ...(p.foldere ?? []), MEMORII].filter(Boolean) })] }, { matcher: 'Write|Edit', hooks: [paznicMemorii(d.agent)] }, { matcher: INTREABA_MEREU, hooks: [intreaba] }, { matcher: 'mcp__jarvis__plata', hooks: [acordPlata(cereAcord, emite, opreste)], timeout: 660 }, { matcher: 'Bash|PowerShell', hooks: [paznicAplicatii] }], PostToolUse: [{ matcher: POTRIVIRE_AFARA, hooks: [carligCarantina((x) => afara(lucrare, x))] }] },
+    hooks: { PreToolUse: [{ hooks: [paznicClase({ foldere: () => [config().folder, ...(p.foldere ?? []), MEMORII].filter(Boolean), autonom })] }, { matcher: 'Write|Edit', hooks: [paznicMemorii(d.agent)] }, { matcher: INTREABA_MEREU, hooks: [intreaba] }, { matcher: 'mcp__jarvis__plata', hooks: [acordPlata(cereAcord, emite, opreste)], timeout: 660 }, { matcher: 'Bash|PowerShell', hooks: [paznicAplicatii] }], PostToolUse: [{ matcher: POTRIVIRE_AFARA, hooks: [carligCarantina((x) => afara(lucrare, x))] }] },
     additionalDirectories: p.foldere ?? [], mcpServers: { jarvis: { type: 'stdio', alwaysLoad: true, ...serverUnelte(true, lucrare, grupe) } }, allowedTools: citire, settingSources: [],
   };
   if (portofel === 'api') o.maxBudgetUsd = BUGET_CERERE;
+  // Lucrul pe telefon nu trece pe calculator: fără comenzi și fără unealta pc, ca modelul să nu deschidă aplicația de pe Windows în locul celei de pe telefon.
+  if (d.telefon) o.disallowedTools = ['Bash', 'PowerShell', 'mcp__jarvis__pc'];
   // Treapta 1 (Haiku 5.5, efort mic): fără gândire, primul cuvânt vine mai repede. Haiku 5.5 o acceptă oprită doar până la efortul „high”; Opus 5.5 și Sonnet 5.5 o refuză, deci doar aici.
   if (d.model === 'Haiku 5.5' && d.effort === 'low') o.thinking = { type: 'disabled' };
   // Opus rapid (Setări › Voce, oprit din fabrică): doar pe voce, din credit API, la preț dublu. Setarea pleacă la Claude Code pe canalul de pornire, nu în linia de comandă.
@@ -334,7 +338,7 @@ export const areRezerva = () => !!rezerva;
 
 // Datele sensibile pleacă la model doar ca semne (mascare.mjs): cererea trece prin Masca.ascunde.
 async function cuClaude(query, text, d, p, env, { autonom, emite, cereAcord, opreste, testMediu, conversatie, lucrare, toateUneltele }) {
-  let final = '', cost = 0, eroare = null, limita = null, cautari = 0, gata; const terminat = new Promise((r) => (gata = r)), legatura = {}, a = agent(d.agent), cerere = Masca.ascunde(cuContext(text, { conversatie, acum: acumInMesaj(d) ? despreAcum() : '', cunostinte: [a && !a.prompt ? stiut().trim() : '', gustPentruAgent(d.agent)].filter(Boolean).join('\n\n') })), asteapta = agent(d.agent)?.asteaptaConector;
+  let final = '', cost = 0, eroare = null, limita = null, cautari = 0, gata; const terminat = new Promise((r) => (gata = r)), legatura = {}, a = agent(d.agent), cerere = Masca.ascunde(cuContext(text, { conversatie, acum: [acumInMesaj(d) ? despreAcum() : '', d.telefon ? PE_TELEFON : ''].filter(Boolean).join('\n\n'), cunostinte: [a && !a.prompt ? stiut().trim() : '', gustPentruAgent(d.agent)].filter(Boolean).join('\n\n') })), asteapta = agent(d.agent)?.asteaptaConector;
   // Cererile mici și sigure primesc doar grupele de unelte pomenite în ele; agenții, lucrările de la nivelul 3 în sus, conversațiile vechi și cererile nesigure, toate uneltele.
   const grupe = a || d.nivel >= 3 || conversatie || toateUneltele ? null : grupePentru(text);
   // Pozele și PDF-urile mici trase în chat merg ca atașamente; atunci cererea pleacă pe calea cu mesaje, ca și cea care așteaptă un conector.
@@ -377,7 +381,7 @@ async function cuChatGPT(text, d, { autonom, emite, cereAcord, opreste, lucrare 
   const codex = new Codex({ apiKey: cheie ?? undefined, env: mediuCurat(), config: { ...izolare(), mcp_servers: { jarvis: { ...serverUnelte(false, lucrare), tool_timeout_sec: 840 } } } });
   const optiuni = (scrie) => ({ sandboxMode: scrie ? 'workspace-write' : 'read-only', approvalPolicy: 'never', networkAccessEnabled: false, workingDirectory: config().folder, skipGitRepoCheck: true, modelReasoningEffort: EFORT_CHATGPT[d.nivel], webSearchMode: 'live' });
   const reguli = (scrie) => (scrie ? 'Ai voie să scrii doar în folderul de lucru. Pentru orice ajunge la alți oameni, costă bani, șterge sau instalează ceva, nu încerca: completează cere_acord.' : 'Ești în modul doar citire. Dacă cererea are nevoie de o modificare, nu încerca: spune în raspuns ce ai găsit și completează cere_acord.') + ' Unealta tine_minte e mereu permisă: o folosești direct, fără cere_acord.' + (telefonViu() ? ' La fel unealta telefon: acordul pentru pașii de pe telefon îl cere aplicația, la fiecare pas care are nevoie.' : '') + (pcPornit() ? ' La fel unealta pc, pentru lucrul pe ecranul calculatorului: acordul îl cere aplicația, la pașii care au nevoie.' : '') + ' În raspuns nu vorbești despre acord, pe acela îl cere aplicația. Ai căutare pe internet: pentru fapte recente sau nesigure cauți întâi.';
-  let fir = codex.startThread(optiuni(autonom)), cerere = `${despre()}\n\n${despreAcum()}\n${a ? '\n' + promptAgent(a) + '\n' : ''}\n${reguli(autonom)}\n\n${Masca.ascunde(cuContext(text))}`;
+  let fir = codex.startThread(optiuni(autonom)), cerere = `${despre()}\n\n${despreAcum()}\n${a ? '\n' + promptAgent(a) + '\n' : ''}\n${reguli(autonom)}${d.telefon ? '\n\n' + PE_TELEFON : ''}\n\n${Masca.ascunde(cuContext(text))}`;
   for (let runda = 0; ; runda++) {
     const { events } = await fir.runStreamed(cerere, { outputSchema: SCHEMA, signal: opreste.signal }); let ultim = '', eroare = null;
     for await (const e of events) {
@@ -397,6 +401,8 @@ async function cuChatGPT(text, d, { autonom, emite, cereAcord, opreste, lucrare 
 
 /* ---------- Modelul local: fără internet, pe acest calculator ---------- */
 // Un model mic inventează când nu are cu ce răspunde. De aceea primește mereu uneltele și regula „spune că nu poți”.
+// Ce nu se poate face pe telefon fără Accesibilitate: citit ecranul, apăsat, scris, derulat. Alarma, lanterna sau deschiderea unei aplicații merg și fără.
+const CERE_ECRAN = /\b(ce (e|este|scrie|apare|vezi|am)|citeste|apasa|click|clic|deruleaza|tasteaza|scrie|completeaza|selecteaza|ecran(ul)?|alarm(e|ele)|spune(-| )?mi)\b/;
 const TEXTE = new Set(['.txt', '.md', '.csv', '.json', '.srt', '.html', '.htm', '.xml', '.log', '.ini', '.yml', '.yaml', '.js', '.mjs', '.ts', '.py', '.css', '.ps1', '.cmd', '.bat']);
 async function unelteLocale({ lucrare, text, deLa }) {
   const c = config(), p = personal(), baza = resolve(c.folder || '.');
@@ -499,7 +505,7 @@ async function ruleazaCuMasca(text, { autonom, emite, cereAcord, opreste, testMe
   const confirmat = async () => { if (!confirmare) return; const c = confirmare; confirmare = null; await c(); if (opreste.signal.aborted) throw new Error('oprit'); };
   const c = config(), S = { ...setari(), ...(fortat?.setari ?? {}) }, cerut = curata(text).match(/\b(?:cu|pe|intreaba(?:-l)?(?: pe)?) (chatgpt|claude)\b/)?.[1];
   const motor = cerut && cerut !== c.motor && await conectat(cerut) ? cerut : c.motor;
-  const s = testMediu ? stareDeTest(fortat) : await stare(), pentruRouter = { ...s, agenti: agentiActivi(), creditApi: s.api && s.areCredit ? s.creditApi : s.api ? undefined : 0, ...(doarPrivit ? { doarPrivit: true } : {}) }; // doarPrivit: „Ce e pe ecran”, treapta medie
+  const s = testMediu ? stareDeTest(fortat) : await stare(), pentruRouter = { ...s, agenti: agentiActivi(), creditApi: s.api && s.areCredit ? s.creditApi : s.api ? undefined : 0, deLa, ...(doarPrivit ? { doarPrivit: true } : {}) }; // doarPrivit: „Ce e pe ecran”, treapta medie; deLa: aparatul implicit e cel de pe care vine cererea
   let d = ruteaza(text, conversatie ? { ...pentruRouter, agenti: [], nivelFix: 2 } : pentruRouter);
   const decizie = () => { vazut = { ...vazut, acum: eticheta(d) }; emite({ tip: 'decizie', ...d }); };
   const incheie = (raspuns, cost = 0) => emite({ tip: 'gata', raspuns, cost });
@@ -510,8 +516,9 @@ async function ruleazaCuMasca(text, { autonom, emite, cereAcord, opreste, testMe
   if (!conversatie && eComandaIdei(text)) await confirmat();
   const dinIdei = conversatie ? null : await raspunsIdei(text); if (dinIdei) { d = { ...d, ...TREPTE[0], nivel: 0, model: 'Fără model', motiv: 'se răspunde local, fără model', agent: null, pasi: [], portofel: 'gratuit', dece: '' }; decizie(); return incheie(dinIdei); }
   const dinEvidenta = conversatie ? null : raspunsDirect(text); if (dinEvidenta) { d = { ...d, ...TREPTE[0], nivel: 0, model: 'Fără model', motiv: 'se răspunde local, fără model', agent: null, pasi: [], portofel: 'gratuit', dece: '' }; decizie(); return incheie(dinEvidenta); }
-  // O comandă pentru telefon, dar aplicația de pe telefon nu e conectată: o spune pe loc, fără niciun model.
-  if (d.telefon && legTelefon && !telefonViu() && /^(te rog )?(deschide|porneste|inchide|apasa|pune|seteaza|suna|trimite|citeste|deruleaza|opreste|aprinde|stinge|arata|raspunde|scrie|cauta|da)\b/.test(curata(text).replace(/^(hei |hey |ok |salut )?jarvis[ ,.!?]*/, ''))) { d = { ...d, ...TREPTE[0], nivel: 0, motiv: 'telefonul nu e conectat', portofel: 'gratuit', dece: '' }; decizie(); return incheie(FARA_TELEFON); }
+  // O cerere pentru telefon, dar aplicația de pe telefon nu e conectată sau nu are acces la ecran: o spune pe loc, fără niciun model și fără să treacă pe calculator.
+  const faraTelefon = d.telefon && legTelefon ? (!telefonViu() ? FARA_TELEFON : legTelefon.stare()?.acces?.ecran === false && CERE_ECRAN.test(curata(text)) ? FARA_ACCES_TELEFON : null) : null;
+  if (faraTelefon) { d = { ...d, ...TREPTE[0], nivel: 0, motiv: faraTelefon === FARA_TELEFON ? 'telefonul nu e conectat' : 'fără acces la ecranul telefonului', portofel: 'gratuit', dece: '' }; decizie(); return incheie(faraTelefon); }
   const a0 = agent(d.agent); if (a0?.oprit) return greseala(`Agentul ${a0.nume} e oprit. Îl pornești din pagina Agenți.`);
 
   // Internet sau model local: după setarea `mod`, după cum se ajunge la internet și după ce există pe calculator.

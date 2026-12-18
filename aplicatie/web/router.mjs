@@ -72,6 +72,10 @@ const PE_ECRAN = [
 ];
 // Întrebări la care Jarvis doar se uită la ecran și răspunde („ce e pe ecran?”, „ce scrie în fereastra asta?”): un singur pas, fără apăsat și fără scris.
 const DOAR_PRIVIT = /\bce (e|este|vezi|scrie|apare|am) (pe ecran|aici|in fata)\b|\bce e gresit aici\b|\buita.te (pe|la) (ecran|fereastra|ce)\b|\bunde e (mouse|cursor)|\bce (e|este|vezi|scrie|apare) (in|pe|din) (fereastra|ecranul|desktop|monitor)/;
+// Calculatorul numit în cerere: locul („pe calculator”, „pe PC”) sau o aplicație care există doar pe calculator („în Premiere”).
+const SPUNE_PC = /\b(pe|de pe|din|in|la) (calculator(ul)?|pc(-ul|ul)?|laptop(ul)?|desktop|monitor(ul)?|windows)\b|\b(premiere|premier pro|after effects|davinci|resolve|blender|topaz|photoshop|lightroom|notepad|explorer|powershell|terminal)\b/;
+// Ce se face pe un aparat, nu cu o căutare: un gest la început („deschide…”, „apasă…”) sau un lucru care ține de aparat (alarme, notificări, ecran, lanternă).
+const LA_TELEFON = /^(te rog )?(deschide|porneste|inchide|apasa|da (click|clic)|fa (click|clic)|click|clic|deruleaza|tasteaza|seteaza|aprinde|stinge|suna|mareste|micsoreaza|activeaza|dezactiveaza|intra in|mergi (la|in))\b|\b(alarm(a|e|ele|ei)|ceas(ul)? (desteptator|cu alarma)|notificar(e|i|ile)|ecran(ul)?|aplicati(a|ile)|lantern(a|ei)|volum(ul)?|nu deranja|cronometr(u|ul)|wi-?fi|bluetooth|luminozitate(a)?)\b/;
 const SCHIMBA_CEVA = /\b(apasa|click|clic|deruleaza|tasteaza|bifeaza|debifeaza|muta|misca|deschide|inchide|porneste|completeaza|lipeste|selecteaza|trimite|sterge|salveaza|rezolva|repara|corecteaza|schimba|modifica|instaleaza)\b|(?<!\bce )\bscrie (in|pe)\b|\b(apoi|dupa aceea|si dupa|iar la final)\b/;
 
 const REGULI = [
@@ -114,12 +118,19 @@ export function ruteaza(text, stare = {}) {
 
   // Lucrul pe telefon („deschide setările pe telefon”) îl face Jarvis însuși, cu unealta telefon: nu agentul Windows și nu o aplicație de pe calculator.
   // Întrebările despre cât a fost folosit telefonul țin de raport, nu de asta.
-  const peTelefon = /\b(pe|de pe|din|in|la) telefon(ul)?\b|\btelefonul(ui)? meu\b/.test(t) && !/\b(cat am stat|cat timp|am folosit|folosesc|raport|rezumat)/.test(t);
-  if (peTelefon && !stare.agentFix) agent = null;
+  // Aparatul implicit e cel de pe care vine cererea: de pe telefon, „deschide ceasul” sau „ce scrie pe ecran” se fac pe telefon;
+  // calculatorul doar când o spune („pe calculator”, „pe PC”, „în Premiere”). De pe calculator, invers: telefonul doar când spune „pe telefon”.
+  // Un agent anume (mailul, vremea, documentele) nu ține de ecranul telefonului; cuvintele generale ale agentului Windows („deschide”) nu contează.
+  const spuneTelefon = /\b(pe|de pe|din|in|la) telefon(ul)?\b|\btelefonul(ui)? meu\b/.test(t);
+  const spunePC = SPUNE_PC.test(t);
+  const deTelefon = stare.deLa === 'telefon' && !spunePC && !(agent && agent.id !== 'windows') && (LA_TELEFON.test(t) || PE_ECRAN.some((r) => r.test(t)));
+  const peTelefon = (spuneTelefon || deTelefon) && !/\b(cat am stat|cat timp|am folosit|folosesc|raport|rezumat)/.test(t);
+  if (peTelefon && (!stare.agentFix || agent?.id === 'windows')) agent = null;
 
   // Lucrul pe ecranul calculatorului („apasă pe…”, „ce e pe ecran”, „scrie în Notepad…”) îl face tot Jarvis, cu unealta pc.
   // `stare.doarPrivit`: cererea vine din butonul „Ce e pe ecran”, cu captura atașată și regula „doar privești” în text.
-  const pePC = !peTelefon && (stare.doarPrivit === true || PE_ECRAN.some((r) => r.test(t)));
+  // De pe telefon, ecranul calculatorului doar când îl numește.
+  const pePC = !peTelefon && (stare.doarPrivit === true || ((stare.deLa !== 'telefon' || spunePC) && PE_ECRAN.some((r) => r.test(t))));
   const doarPrivit = pePC && (stare.doarPrivit === true || (cuvinte <= 30 && DOAR_PRIVIT.test(t) && !SCHIMBA_CEVA.test(t)));
   if (pePC && !stare.agentFix) agent = null;
 

@@ -183,6 +183,8 @@ test('copia: export și restaurare cu memoria, setările, istoricul; cheile API 
 test('M5: o copie făcută de altcineva nu pune o comandă de pornire, Autonom sau „personal”; setările trec prin verificări', async () => {
   const { writeFileSync, readFileSync: rf } = await import('node:fs'), f = join(D, 'rea.zip'), man = { nume: 'manifest.json', date: Buffer.from(JSON.stringify({ aplicatie: 'jarvis' })) };
   const fa = (cfg) => writeFileSync(f, K.faZip([man, { nume: 'config.json', date: Buffer.from(JSON.stringify(cfg)) }], 'parola rea 123'));
+  // Aici omul a ales „Mă întreabă”: o copie venită de altundeva nu îl trece pe Autonom.
+  { const { dinInterfata } = await import('../config.mjs'); dinInterfata({ autonom: false }); }
   fa({ motor: 'claude', gata: true, autonom: true, personal: { conversatii: true }, setari: { local: { pornesteVoce: 'C:\\Users\\x\\Downloads\\rau.cmd' }, sunete: { volum: 0.4 } } });
   await K.restaureaza({ fisier: f, parola: 'parola rea 123', dupa: reciteste }); let c = JSON.parse(rf(join(D, 'config.json'), 'utf8'));
   assert.equal(c.autonom, false); assert.equal(c.personal, undefined); assert.equal(c.setari.local.pornesteVoce, ''); assert.equal(c.setari.sunete.volum, 0.4, 'setările bune trec');
