@@ -41,7 +41,21 @@ export const ZILE_PRIMITE = [0, 7, 30, 90, 365];
 const eObiect = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const uneste = (a, b) => { const r = { ...a }; for (const [k, v] of Object.entries(b ?? {})) if (k in a) r[k] = eObiect(a[k]) ? uneste(a[k], eObiect(v) ? v : {}) : v; return r; };
 /** Setările de acum, completate cu valorile implicite. */
-export const setari = () => uneste(IMPLICITE, config().setari ?? {});
+// Valorile stocate sunt verificate la încărcare cu aceleași reguli ca la schimbare (QA D11): o temă „roz”, o viteză 9, o adresă Ollama din internet
+// sau o comandă a vocii din Descărcări, scrise direct în config.json sau rămase din versiuni vechi, se întorc la valoarea din fabrică.
+// Doar valorile care pică verificarea; restul rămân cum le-a ales omul. Rezultatul se ține până se schimbă configurarea.
+let cache = { sursa: undefined, setari: null };
+function curata(stocat) {
+  const brut = uneste(IMPLICITE, stocat ?? {}), bun = structuredClone(brut);
+  const trece = (o) => { try { verificaSetari(o, { acum: brut }); return true; } catch { return false; } };
+  for (const [k, v] of Object.entries(stocat ?? {})) {
+    if (!Object.hasOwn(IMPLICITE, k) || trece({ [k]: brut[k] })) continue;
+    if (eObiect(IMPLICITE[k]) && eObiect(brut[k])) { for (const c of Object.keys(brut[k])) if (!trece({ [k]: { [c]: brut[k][c] } })) bun[k][c] = structuredClone(IMPLICITE[k][c]); }
+    else bun[k] = structuredClone(IMPLICITE[k]);
+  }
+  return bun;
+}
+export const setari = () => { const s = config().setari; if (cache.sursa !== s || !cache.setari) cache = { sursa: s, setari: curata(s) }; return structuredClone(cache.setari); };
 
 const bool = (v, nume) => { if (typeof v !== 'boolean') throw new Error(`„${nume}” poate fi doar pornit sau oprit.`); return v; };
 // Doar numere sau cifre scrise: null, gol, true/false și listele nu devin 0, 1 sau 50 în tăcere (QA U14).

@@ -88,11 +88,21 @@ begin
   Result := '';
 end;
 
+// Dosarul de date pe care îl folosește aplicația: JARVIS_DATE, dacă e pus (ca în Jarvis.cs și config.mjs), altfel %USERPROFILE%\.jarvis.
+// Un JARVIS_DATE ciudat (rădăcina unui disc, un dosar fără config.json de-al lui Jarvis) nu se șterge: se ia dosarul obișnuit.
+function DosarDate(Variabila: String): String;
+var D: String;
+begin
+  Result := GetEnv('USERPROFILE') + '\.jarvis';
+  D := RemoveBackslashUnlessRoot(Trim(GetEnv(Variabila)));
+  if (D <> '') and (Length(D) > 3) and FileExists(AddBackslash(D) + 'config.json') then Result := D;
+end;
+
 procedure CurUninstallStepChanged(Pas: TUninstallStep);
 begin
   if Pas <> usPostUninstall then Exit;
   RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Jarvis');
   if not UninstallSilent then
     if MsgBox('Ștergi și setările, memoria, istoricul și cheile lui Jarvis?' + #13#10 + 'Documentele din folderul de lucru rămân oricum.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
-      DelTree(GetEnv('USERPROFILE') + '\.jarvis', True, True, True);
+      DelTree(DosarDate('JARVIS_DATE'), True, True, True);
 end;

@@ -40,7 +40,7 @@ import { vorbire } from './vorbire.mjs';
 import { detaliiAgent, grafAgenti, schimbaEchipa } from './graf.mjs';
 import { acord, actiuneRaport, anunta, confirma, retrage, istoric, leagaFluxul, lucrareProprie, mesajVechi, opresteLucrare, opresteTot, pasPC, pasTelefon, puneAgent, puneAutonom, schimbaSetari, semnaleaza, sesiune, stareTelefon, telefon, trimite, urmareste, intreabaSiFa } from './sesiune.mjs';
 
-import { parseJson } from './json-sigur.mjs';
+import { corpJson, mesajPentruOm, parseJson } from './json-sigur.mjs';
 const AICI = dirname(fileURLToPath(import.meta.url)), PACHET = parseJson(readFileSync(join(AICI, 'package.json'), 'utf8')), VERSIUNE = PACHET.version;
 const TIPURI = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
 const WEB = new Set(['index.html', 'app.mjs', 'android.mjs', 'raport.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'voce-jarvis.mjs', 'intrerupere.mjs', 'acorduri-telefon.mjs', 'setari-voce.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs', 'noaptea.mjs', 'module.mjs', 'activitate.mjs', 'cauta.mjs', 'alege-cale.mjs', 'texte-locuri.mjs', 'flux.mjs', 'texte-flux.mjs',
@@ -237,7 +237,7 @@ const releu = fisierReleu ? releuSauNimic(() => creeazaReleu({ dosar: PRIVAT, ch
 const legal = creeazaLegal({ releu: () => releu, semnaleaza, ceasuri: !process.env.JARVIS_FARA_CEASURI });
 
 /* ---------- HTTP ---------- */
-const corp = async (req) => { let t = ''; for await (const b of req) { t += b; if (t.length > 200_000) throw new Error('prea lung'); } return JSON.parse(t || '{}'); };
+const corp = corpJson; // json-sigur.mjs: decodare o singură dată, doar obiecte JSON (QA A1, A5)
 const json = (res, cod, o) => { res.writeHead(cod, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(JSON.stringify(o)); };
 const flux = (res) => { res.writeHead(200, { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.flushHeaders(); return (o) => { if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(o) + '\n'); }; };
 const configPublica = async () => { const { nume, motor, folder, siteuri, plafonLunar, gata, personal } = config(); return { versiune: VERSIUNE, nume, motor, folder, siteuri, plafonLunar, gata, propriu: !!personal, motoare: await stareMotoare(), telefoane: releu?.dispozitive() ?? null, telefoaneDeConfirmat: releu?.deConfirmat() ?? [], releu: releu?.stare() ?? null }; };
@@ -348,7 +348,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && req.headers['x-jarvis'] === '1' && Object.hasOwn(COMENZI_INTERFATA, cale)) return await COMENZI_INTERFATA[cale](await corp(req), res, json);
     if (req.method === 'POST' && req.headers['x-jarvis'] === '1' && Object.hasOwn(COMENZI_IDEI, cale)) return await COMENZI_IDEI[cale](await corp(req), res, json);
     res.writeHead(404).end();
-  } catch (e) { if (!res.headersSent) json(res, e.status === 409 ? 409 : 400, { mesaj: String(e.message).slice(0, 300) }); else res.end(); }
+  } catch (e) { if (!res.headersSent) { const m = mesajPentruOm(e); json(res, m.status, { mesaj: m.mesaj }); } else res.end(); }
 });
 
 // Portul ales se scrie într-un fișier, ca pictograma Jarvis să știe ce pagină să deschidă.

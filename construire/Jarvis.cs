@@ -116,7 +116,14 @@ static class Pornire
     }
     // Cheia serverului local, din dosarul privat (o face serverul la prima pornire). Pagina o primește o dată, ca cookie, prin /intra.
     static string Cheie() { try { var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Path.Combine(Date, "acces.json")), "\"cheie\"\\s*:\\s*\"([0-9a-f]{64})\""); return m.Success ? m.Groups[1].Value : null; } catch { return null; } }
-    static string Intrare(string baza, string spre) { string k = Cheie(); return k == null ? null : baza + "/intra?k=" + k + "&spre=" + Uri.EscapeDataString(spre); }
+    // Adresa nu poartă cheia: poartă un semn care expiră în două minute și merge o singură dată (HMAC-SHA256 cu cheia peste „intra:<t>”, ca în acces-local.mjs).
+    static string Intrare(string baza, string spre)
+    {
+        string k = Cheie(); if (k == null) return null;
+        long t = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+        string s; using (var h = new HMACSHA256(Encoding.UTF8.GetBytes(k))) s = BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes("intra:" + t))).Replace("-", "").ToLowerInvariant();
+        return baza + "/intra?t=" + t + "&s=" + s + "&spre=" + Uri.EscapeDataString(spre);
+    }
     // Fereastra lui Jarvis are profilul ei de browser: extensiile din profilul obișnuit nu o pot citi și nu pot chema serverul cu cookie-ul ei (M15).
     static string Profil() { return " --user-data-dir=\"" + Path.Combine(Date, "pagina-profil") + "\" --no-first-run --no-default-browser-check --disable-extensions --disable-sync --disable-features=msImplicitSignin,msEdgeSyncConsent --lang=ro"; } // profil curat: fără extensiile și sincronizarea contului din Edge
     static string Browser()

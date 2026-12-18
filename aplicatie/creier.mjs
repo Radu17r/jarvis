@@ -53,16 +53,27 @@ let consumStricat = false;
 export const eConsumStricat = () => consumStricat;
 function citesteConsum() {
   if (!existsSync(CONSUM)) { consumStricat = false; return {}; }
-  let c; try { c = parseJson(readFileSync(CONSUM, 'utf8')); } catch { c = undefined; }
+  let brut = '', c; try { brut = readFileSync(CONSUM, 'utf8'); c = parseJson(brut); } catch { c = undefined; }
   const bun = c && typeof c === 'object' && !Array.isArray(c) && typeof c.ciclu === 'string' && Number.isFinite(c.dolari) && c.dolari >= 0;
-  if (bun) { consumStricat = false; return c; }
-  if (!consumStricat) { const copie = join(PRIVAT, 'consum.stricat.json'); try { if (!existsSync(copie)) copyFileSync(CONSUM, copie); } catch (e) { console.error(e); } console.error(MESAJ_CONSUM_STRICAT); try { spune?.(MESAJ_CONSUM_STRICAT); } catch {} }
-  consumStricat = true; return null;
+  if (bun) { consumStricat = c.stricat === true; return c; }
+  // Stricat: întâi o copie (prima rămâne, o a doua stricăciune n-o șterge), apoi un fișier valid în locul lui, ca socoteala să meargă mai departe.
+  const copie = join(PRIVAT, 'consum.stricat.json'); try { if (!existsSync(copie)) copyFileSync(CONSUM, copie); } catch (e) { console.error(e); }
+  // Dintr-un fișier tăiat la scriere se salvează suma doar dacă numărul e întreg (urmat de „,” sau „}”), ca „17.5” tăiat la „1” să nu scadă cheltuiala.
+  const ci = brut.match(/"ciclu"\s*:\s*"(\d{4}-\d{2}-\d{2})"/)?.[1], dol = brut.match(/"dolari"\s*:\s*(\d+(?:\.\d+)?)\s*[,}]/)?.[1], cau = brut.match(/"cautari"\s*:\s*(\d+)\s*[,}]/)?.[1];
+  let n;
+  if (ci && dol != null) { n = { ciclu: ci, dolari: Number(dol), ...(cau != null ? { cautari: Number(cau) } : {}) }; consumStricat = false; }
+  else {
+    // Nimic de salvat: suma lunii e necunoscută, deci plata din creditul plătit rămâne oprită (stricat: true) până când omul reface fișierul sau îl șterge.
+    n = { ciclu: ciclu(), dolari: 0, stricat: true };
+    if (!consumStricat) { console.error(MESAJ_CONSUM_STRICAT); try { spune?.(MESAJ_CONSUM_STRICAT); } catch {} }
+    consumStricat = true;
+  }
+  try { writeFileSync(CONSUM + '.tmp', JSON.stringify(n)); renameSync(CONSUM + '.tmp', CONSUM); } catch (e) { console.error(e); }
+  return n;
 }
 function cheltuit(plus = 0, cautari = 0) {
   let c = citesteConsum();
-  if (c === null) return Infinity; // stricat: nicio plată din creditul plătit; ce s-a cheltuit acum nu suprascrie fișierul păstrat
-  if (c.ciclu !== ciclu()) c = { ciclu: ciclu(), dolari: 0 };
+  if (c.ciclu !== ciclu()) c = { ciclu: ciclu(), dolari: 0, ...(c.stricat ? { stricat: true } : {}) };
   if (plus || cautari) {
     c.dolari += plus; if (cautari) c.cautari = (c.cautari ?? 0) + cautari;
     // O singură dată pe lună, când cheltuiala trece de 80% din plafon.
@@ -70,7 +81,7 @@ function cheltuit(plus = 0, cautari = 0) {
     if (S.avertizare80 && S.notificari.plafon && plafon > 0 && c.dolari >= plafon * 0.8 && c.avertizat !== c.ciclu) { c.avertizat = c.ciclu; try { spune?.(`Ai folosit ${Math.round(c.dolari / plafon * 100)}% din plafonul lunar de ${plafon} dolari pentru creditul plătit.`); } catch (e) { console.error(e); } }
     writeFileSync(CONSUM + '.tmp', JSON.stringify(c)); renameSync(CONSUM + '.tmp', CONSUM); // scriere întreagă sau deloc
   }
-  return c.dolari;
+  return c.stricat ? Infinity : c.dolari; // stricat: nicio plată din creditul plătit până la refacere
 }
 /** Cheltuiala din creditul plătit făcută în afara cererilor obișnuite (tura de noapte) intră în aceeași socoteală lunară. */
 export const noteazaCheltuiala = (dolari) => { if (dolari > 0) cheltuit(dolari); };

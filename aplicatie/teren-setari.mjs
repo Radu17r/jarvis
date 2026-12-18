@@ -1,11 +1,11 @@
 // Setările pentru „Teren”: paznicul cardurilor, notele de filmare, orele pe proiect, vremea pentru cadre și vânt, modul cască.
 // Stau în teren.json, în folderul de date al lui Jarvis, separat de setările comune: au căi de pe calculator și liste ale omului.
-import { readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { renameSync, statSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { isAbsolute, join, resolve } from 'node:path';
 import { PRIVAT } from './config.mjs';
 
-import { parseJson } from './json-sigur.mjs';
+import { citesteJsonPastrat } from './json-sigur.mjs';
 const FISIER = join(PRIVAT, 'teren.json');
 // Aplicațiile în care se lucrează la un proiect (după numele procesului sau al aplicației din colector). Le schimbă omul.
 export const APLICATII_LUCRU = 'premiere|after ?effects|afterfx|lightroom|photoshop|resolve|davinci|blender|audition|illustrator|media ?encoder|capcut|final cut';
@@ -25,7 +25,7 @@ export const IMPLICITE_TEREN = {
 };
 
 const eObiect = (x) => x && typeof x === 'object' && !Array.isArray(x);
-const citeste = () => { try { const o = parseJson(readFileSync(FISIER, 'utf8')); return eObiect(o) ? o : {}; } catch { return {}; } };
+const citeste = () => { const o = citesteJsonPastrat(FISIER); return eObiect(o) ? o : {}; }; // stricat: rămâne o copie .stricat.json
 /** Setările de acum, completate cu valorile implicite. */
 export function setariTeren() {
   const f = citeste(), r = {};

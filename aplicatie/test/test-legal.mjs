@@ -190,7 +190,7 @@ test('cu setarea pornită, abonamentul devine cheie API; agenții doar-abonament
   // Lucrul cu mailul însuși rămâne la contul de mail (merge doar prin claude.ai), cu motivul scris.
   assert.match(DC.aplicaDateClienti({ ...d, doarAbonament: true }, s, { pornit: true, motiv: 'agent', numeAgent: 'Gmail', text: 'am mailuri noi?' }).d.dece, /^Gmail merge doar cu abonamentul/);
   assert.match(DC.aplicaDateClienti({ ...d, doarAbonament: true }, s, { pornit: true, motiv: 'cuvant', numeAgent: 'Facturi', text: 'caută mailul cu factura de la hosting' }).d.dece, /^Facturi merge doar cu abonamentul/);
-  assert.match(DC.aplicaDateClienti(d, { ...s, api: false }, { pornit: true, motiv: 'cuvant' }).eroare, /nicio cheie API/);
+  assert.match(DC.aplicaDateClienti(d, { ...s, api: false }, { pornit: true, motiv: 'cuvant' }).eroare, /nicio cheie Claude/);
   assert.match(DC.aplicaDateClienti(d, { ...s, creditApi: 0 }, { pornit: true, motiv: 'cuvant' }).eroare, /plafon/);
   const cr = sursa('creier.mjs'); assert.match(cr, /S\.legal\?\.clientiDoarApi \? aplicaDateClienti\(d, s/); assert.match(cr, /s\.abonament && !setari\(\)\.legal\?\.clientiDoarApi \? 'abonament'/);
 });

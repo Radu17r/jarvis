@@ -1,5 +1,6 @@
 // Ce adaugă funcțiile mici în server, într-un singur loc: comenzile paginii, cererile venite de pe telefon prin releu și ceasurile lor.
 // server.mjs le leagă cu câte o linie; logica stă în fișierele fiecărei funcții.
+import { basename, dirname, resolve } from 'node:path';
 import { cheia, dinInterfata, ps, reciteste, scrieCheia } from './config.mjs';
 import { alegeFisier } from './alegeri-native.mjs';
 import { exporta, pornesteCopie, puneCopie, restaureaza, stareCopie } from './copie.mjs';
@@ -38,9 +39,19 @@ export const COMENZI_MICI = {
   // Copia de siguranță: doar de aici, de pe calculator. Parola vine de la pagina de pe același calculator și nu se scrie nicăieri.
   '/api/copie': async (b, res, json) => json(res, 200, Object.keys(b).length ? puneCopie(b) : stareCopie()),
   '/api/copie/export': async (b, res, json) => json(res, 200, exporta({ parola: b.parola, chei: b.chei === true ? { claude: await cheia('claude'), chatgpt: await cheia('chatgpt') } : null })),
-  '/api/copie/alege': async (b, res, json) => json(res, 200, { fisier: await alegeFisier('Alege copia de siguranță Jarvis', 'Copie Jarvis (*.zip)|*.zip') }),
-  '/api/copie/restaureaza': async (b, res, json) => json(res, 200, await restaureaza({ fisier: b.fisier, parola: b.parola, scrieCheia, dupa: dupaRestaurare })),
+  '/api/copie/alege': async (b, res, json) => { const f = await alegeFisier('Alege copia de siguranță Jarvis', 'Copie Jarvis (*.zip)|*.zip'); if (f) COPII_ALESE.add(cheieCale(f)); json(res, 200, { fisier: f }); },
+  '/api/copie/restaureaza': async (b, res, json) => json(res, 200, await restaureaza({ fisier: copiePermisa(b.fisier), parola: b.parola, scrieCheia, dupa: dupaRestaurare })),
 };
+
+// Restaurarea ia doar o copie aleasă de om cu fereastra „Alege…” sau una din folderul copiilor lui Jarvis, nu orice cale primită în cerere (QA S-H2):
+// un alt program cu cheia locală nu poate pune la loc o „copie” pregătită de el, de oriunde de pe disc.
+const COPII_ALESE = new Set(), cheieCale = (f) => resolve(String(f ?? '').trim().replace(/^"|"$/g, '')).toLowerCase();
+function copiePermisa(f) {
+  const c = String(f ?? '').trim().replace(/^"|"$/g, ''); if (!c) return c;
+  const k = cheieCale(c), folder = stareCopie().folder, din = folder && dirname(k) === resolve(folder).toLowerCase() && basename(k).endsWith('.zip');
+  if (!COPII_ALESE.has(k) && !din) throw Object.assign(new Error('Alege copia cu butonul „Alege…”: din motive de siguranță pun la loc doar o copie aleasă așa sau una din folderul copiilor.'), { status: 400 });
+  return c;
+}
 
 /** Cererile venite de pe telefon. Întoarce true dacă a răspuns. De aici se poate doar citi și atașa fișiere la o cerere. */
 export async function dePeTelefon(c, emite) {

@@ -2,6 +2,7 @@
 /*
 !/.gitignore
 !/README.md
+!/FUNCTII.md
 !/LICENSE
 !/LICENTE-TERTI.md
 !/CONFIDENTIALITATE.md
@@ -31,3 +32,4 @@ node_modules/
 *.keystore
 .env
 .env.*
+/aplicatie/test/qa/

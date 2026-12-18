@@ -45,7 +45,7 @@ export function randuriCopie(u) {
   if (!st) return [titlu, u.h('p', { className: 'nota', textContent: t('m.copie.incarca') })];
   const schimba = async (x) => { try { st = await u.cere('/api/copie', x); u.deseneaza(); u.stare(t('m.copie.salvat')); } catch (e) { u.deseneaza(); u.stare(e.message, true); } };
 
-  const pExport = parolaNoua(t('m.copie.parola', st.parolaMin)), cuChei = u.h('input', { type: 'checkbox', id: 'copie-chei' });
+  const pExport = parolaNoua(t('m.copie.parola', st.parolaMin)), cuChei = u.h('input', { type: 'checkbox', id: 'copie-chei', className: 'comutator', role: 'switch' }); // comutator: țintă de 64×44 px (QA C16b)
   const fa = u.buton(t('m.copie.fa'), async () => {
     fa.disabled = true;
     try { const r = await u.cere('/api/copie/export', { parola: pExport.value, chei: cuChei.checked }); st = r; mesaj = t('m.copie.gata', r.fisier); u.deseneaza(); }

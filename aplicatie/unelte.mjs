@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import { unelteProprii } from './plata.mjs';
 import { ATRIBUIRE, locatiaSalvata, met, sursaVreme } from './vreme-met.mjs';
 
-import { parseJson } from './json-sigur.mjs';
+import { parseJson, scrieAtomic } from './json-sigur.mjs';
 const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis');
 export const MEMORIE = join(PRIVAT, 'memorie.md');
@@ -24,7 +24,7 @@ export async function prognoza(loc, zile = 2, { dinainte = false } = {}) {
   if (t && Date.now() - t.la < TINUTA && t.zile >= zile) return t.text;
   const text = await prognozaDeLaSursa(loc, Math.max(zile, 3));
   if (!/^Nu am găsit/.test(text)) tinute.set(k, { text, zile: Math.max(zile, 3), la: Date.now(), loc: String(loc) });
-  if (!dinainte) try { writeFileSync(ULTIMA, JSON.stringify({ loc: String(loc).slice(0, 80), la: new Date().toISOString() })); } catch {}
+  if (!dinainte) try { scrieAtomic(ULTIMA, JSON.stringify({ loc: String(loc).slice(0, 80), la: new Date().toISOString() })); } catch {}
   return text;
 }
 /** Prognoza ținută minte pentru o localitate pomenită în text, sau null. Nu cere nimic de la sursă. */

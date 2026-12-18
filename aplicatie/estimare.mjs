@@ -22,7 +22,9 @@ export const costTokeni = (model, tokeni) => { const [i, o] = PRETURI[model] ?? 
 // o frază scurtă de conversație e mică. Restul: după nivelul ales.
 const MARE = /\b(raport|rapoarte|studiu|cercetare|cerceteaza|documenteaza-te|rezumat (lung|complet|detaliat)|analiza (completa|detaliata|amanuntita)|tot ce (am|ai|s-a|s a|am mai) (lucrat|facut|discutat|vorbit)|toate (proiectele|conversatiile|notele|mailurile|fisierele|documentele|clipurile)|pe larg|in detaliu|lung|detaliat|amanuntit)\b/;
 const fara = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s-]/g, ' ').replace(/\s+/g, ' ').trim();
-export function marimeLucrare(text) { const t = fara(text), n = t ? t.split(' ').length : 0; return n >= 4 && MARE.test(t) ? 'mare' : n <= 15 ? 'mica' : 'medie'; }
+// „cât de lung e clipul”, „cât de detaliat”: o întrebare despre lungime, nu o cerere de lucrare lungă.
+const INTREBARE_MARIME = /\b(?:cat|cit|how) (?:de |is )?(?:lung|lunga|lungi|detaliat|long)\b/;
+export function marimeLucrare(text) { const t = fara(text), n = t ? t.split(' ').length : 0; return n >= 4 && MARE.test(t.replace(INTREBARE_MARIME, ' ')) ? 'mare' : n <= 15 ? 'mica' : 'medie'; }
 export function estimeaza(d, istoric = [], { text = null } = {}) {
   if (!d?.model || d.model === 'Fără model' || d.model === 'Local') return null;
   // Cu textul cererii: o lucrare mare se estimează pe orice model ales (ca o lucrare de nivel 3); o frază scurtă, fără agent, sub nivelul 4, niciodată.
@@ -48,10 +50,11 @@ export function estimeazaCC(model = 'Opus 5.5', portofel = 'abonament', istoricC
 /** Merită arătată sub cerere? Doar la lucrările mari: cel puțin un minut sau cel puțin 10 cenți (echivalentul, pe abonament). */
 export const meritaArata = (e) => !!e && (Number(e.minute) >= 1 || Number(e.cost) >= 0.1);
 /** Trebuie întrebat? Doar când se plătește chiar din creditul plătit și estimarea trece de prag. */
-export const trebuieIntrebat = (e, { intrebaCost = true, pragCost = 0.5 } = {}) => !!e && intrebaCost && e.portofel === 'api' && e.cost > pragCost;
+// Un prag lipsă sau stricat din config.json (null, text) înseamnă pragul din fabrică, nu „întreabă la orice sumă”.
+export const trebuieIntrebat = (e, { intrebaCost = true, pragCost = 0.5 } = {}) => { const prag = pragCost != null && pragCost !== '' && Number.isFinite(Number(pragCost)) ? Number(pragCost) : 0.5; return !!e && (intrebaCost ?? true) && e.portofel === 'api' && e.cost > prag; };
 
-const mii = (n) => (n >= 1e6 ? rot(n / 1e6, 1) + ' milioane' : n >= 1000 ? Math.round(n / 1000) + ' de mii' : String(n));
-const minuteText = (m) => (m < 1 ? 'sub un minut' : m < 60 ? `cam ${Math.round(m)} ${Math.round(m) === 1 ? 'minut' : 'minute'}` : `cam ${rot(m / 60, 1)} ore`);
+const mii = (n) => (n >= 1e6 ? rot(n / 1e6, 1) + ' milioane' : n >= 1000 ? ((k) => (k === 1 ? 'o mie' : k < 20 ? k + ' mii' : k + ' de mii'))(Math.round(n / 1000)) : String(n));
+const minuteText = (m) => (m < 1 ? 'sub un minut' : m < 60 ? `cam ${Math.round(m)} ${Math.round(m) === 1 ? 'minut' : 'minute'}` : (rot(m / 60, 1) === 1 ? 'cam o oră' : `cam ${rot(m / 60, 1)} ore`));
 /** Estimarea într-o frază, pentru cardul de acord și pentru sub răspuns. */
 export function textEstimare(e) {
   if (!e) return '';

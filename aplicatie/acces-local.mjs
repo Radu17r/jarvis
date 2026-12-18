@@ -1,7 +1,7 @@
 // Cheia serverului local (R1 din auditul v1.8). Fără ea, niciun program de pe calculator nu poate cere nimic la /api: nici citiri, nici comenzi.
 // O cheie aleatoare pe instalare, ținută în dosarul privat al lui Jarvis (doar contul tău îl poate citi). Pagina o primește o singură dată, la deschiderea din pictogramă,
 // ca cookie HttpOnly + SameSite=Strict; procesele lui Jarvis (pictograma, unelte, briefingul) o citesc din fișier și o trimit în antetul `x-jarvis-cheie`.
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -31,12 +31,26 @@ function dinCookie(antet, nume) {
 }
 /** Cererea vine de la pagina deschisă din pictogramă (cookie) sau de la un proces al lui Jarvis (antet). */
 export const areAcces = (req, cheie) => egal(req.headers['x-jarvis-cheie'], cheie) || egal(dinCookie(req.headers.cookie, numeCookie(cheie)), cheie);
-/** Adresa prin care pictograma, HUD-ul sau paleta intră în pagină: cheia se schimbă pe loc în cookie și dispare din adresă. */
-export const adresaIntrare = (port, cheie, spre = '/') => `http://127.0.0.1:${port}/intra?k=${cheie}&spre=${encodeURIComponent(spre)}`;
+/*
+ * Adresa prin care pictograma, HUD-ul sau paleta intră în pagină (QA S-H1). Nu mai poartă cheia: poartă un semn de intrare care expiră după
+ * INTRARE_MS și merge o singură dată (`t` = momentul, `s` = HMAC-SHA256 cu cheia peste „intra:<t>”). Un link rămas în istoricul browserului,
+ * într-o captură de ecran sau în linia de comandă a ferestrei nu mai deschide nimic după două minute.
+ * /intra?k=<cheie> mai e primit doar pentru lansatoarele construite înainte de 2.1.1; Jarvis.cs face acum și el semnul care expiră.
+ */
+export const INTRARE_MS = 120_000;
+export const semnIntrare = (cheie, t) => createHmac('sha256', String(cheie)).update('intra:' + t).digest('hex');
+export const adresaIntrare = (port, cheie, spre = '/', acum = Date.now()) => `http://127.0.0.1:${port}/intra?t=${acum}&s=${semnIntrare(cheie, acum)}&spre=${encodeURIComponent(spre)}`;
+const folosite = new Map(); // semnele deja folosite, până la expirare
+function semnBun(u, cheie, acum = Date.now()) {
+  const t = Number(u.searchParams.get('t')), s = u.searchParams.get('s');
+  if (!Number.isSafeInteger(t) || !s || Math.abs(acum - t) > INTRARE_MS || !egal(s, semnIntrare(cheie, t))) return false;
+  for (const [x, la] of folosite) if (acum - la > INTRARE_MS * 2) folosite.delete(x);
+  if (folosite.has(s)) return false; folosite.set(s, acum); return true;
+}
 /** Răspunsul la /intra: cookie și mutare la pagina cerută (doar căi proprii, fără alt site). */
 export function intra(req, res, cheie, paginiPermise) {
   const u = new URL(req.url, 'http://localhost'), spre = u.searchParams.get('spre') || '/';
-  if (!egal(u.searchParams.get('k'), cheie)) { res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return void res.end('Cheie greșită. Deschide Jarvis din pictograma lui.'); }
+  if (!semnBun(u, cheie) && !egal(u.searchParams.get('k'), cheie)) { res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return void res.end('Cheie greșită. Deschide Jarvis din pictograma lui.'); }
   const tinta = spre === '/' || paginiPermise.has(spre.slice(1)) ? spre : '/';
   res.writeHead(302, { location: tinta, 'set-cookie': `${numeCookie(cheie)}=${cheie}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000`, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
   res.end();

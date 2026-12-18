@@ -14,7 +14,8 @@ const peRand = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); retu
 // Verbele unei promisiuni, la persoana I (omul) sau cu „îți/vă” (o ciornă a lui Jarvis către client). Și englezește.
 const VERBE = /\b(?:(?:ii|iti|va|le|o|il|i-l|i-o|ti-l|ti-o|vi-l|vi-o)\s+)?(?:trimit|predau|livrez|termin|revin|raspund|sun|scriu|aduc|fac|pregatesc|finalizez|confirm|verific|pun|incarc|urc|platesc|achit|caut|corectez|refac|dau)\b|\bte (?:sun|anunt|caut)\b|\bva (?:trimit|anunt|contactez|revin)\b|\bvoi (?:trimite|reveni|livra|preda|termina|raspunde|suna|face|pregati|finaliza|confirma|verifica)\b|\bo sa (?:trimit|revin|livrez|termin|raspund|sun|fac|pregatesc|finalizez|confirm)\b|\bi(?:'|’)?ll (?:send|deliver|finish|get back|reply|call|do|prepare|confirm|check|have)\b|\bwill (?:send|deliver|finish|get back|reply|call)\b/;
 const ZILE = { duminica: 0, luni: 1, marti: 2, miercuri: 3, joi: 4, vineri: 5, sambata: 6, sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
-const LUNI = { ianuarie: 0, februarie: 1, martie: 2, aprilie: 3, mai: 4, iunie: 5, iulie: 6, august: 7, septembrie: 8, octombrie: 9, noiembrie: 10, decembrie: 11, jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+const LUNI = { ianuarie: 0, februarie: 1, martie: 2, aprilie: 3, mai: 4, iunie: 5, iulie: 6, august: 7, septembrie: 8, octombrie: 9, noiembrie: 10, decembrie: 11, jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+  ian: 0, iun: 5, iul: 6, sept: 8, noi: 10, noie: 10 }; // prescurtările românești („5 ian”, „3 iun”, „2 noi”)
 
 /** Termenul dintr-o frază, ca zi (AAAA-LL-ZZ), sau null. Doar termene clare: mâine, poimâine, azi/diseară, o zi a săptămânii, săptămâna viitoare, „pe 20”, „20 decembrie”, „20.12”. */
 export function termen(text, acum = Date.now()) {
@@ -30,16 +31,19 @@ export function termen(text, acum = Date.now()) {
   const cuZi = new RegExp(`\\b(${Object.keys(ZILE).join('|')})\\b`).test(t);
   if (o && !cuZi && Number(o[1]) >= 6 && Number(o[1]) <= 23 && !/\b(\d{1,2})[./](\d{1,2})\b/.test(t) && !/\b\d{1,2}\s+[a-z]{3,}/.test(t.replace(o[0], ''))) { const ora = new Date(acum); ora.setHours(Number(o[1]), Number(o[2] ?? 0), 0, 0); return plus(ora.getTime() > acum ? 0 : 1); }
   let m = t.match(/\b(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?\b/);
-  if (m) { const an = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : d0.getFullYear(), d = new Date(an, Number(m[2]) - 1, Number(m[1]), 12); if (d.getMonth() === Number(m[2]) - 1) { if (!m[3] && d.getTime() < acum - ZI) d.setFullYear(an + 1); return ziua(d.getTime()); } }
-  m = t.match(new RegExp(`\\b(\\d{1,2})\\s+(${Object.keys(LUNI).join('|')})[a-z]*\\b`));
-  if (m) { const d = new Date(d0.getFullYear(), LUNI[m[2]], Number(m[1]), 12); if (d.getTime() < acum - ZI) d.setFullYear(d.getFullYear() + 1); return ziua(d.getTime()); }
+  if (m) { const an = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : d0.getFullYear(), d = new Date(an, Number(m[2]) - 1, Number(m[1]), 12); if (d.getMonth() !== Number(m[2]) - 1) return null; // „31.02” nu există: nu devine altă zi
+    if (!m[3] && d.getTime() < d0.getTime()) d.setFullYear(an + 1); return ziua(d.getTime()); }
+  m = t.match(new RegExp(`\\b(\\d{1,2})\\s+(${Object.keys(LUNI).sort((a, b) => b.length - a.length).join('|')})[a-z]*\\b`));
+  if (m) { const d = new Date(d0.getFullYear(), LUNI[m[2]], Number(m[1]), 12); if (d.getMonth() !== LUNI[m[2]]) return null; if (d.getTime() < d0.getTime()) d.setFullYear(d.getFullYear() + 1); return ziua(d.getTime()); }
   m = t.match(/\bpe (\d{1,2})\b(?!\s*(?:%|de|ore|minute|lei|euro))/);
-  if (m && Number(m[1]) >= 1 && Number(m[1]) <= 31) { const d = new Date(d0.getFullYear(), d0.getMonth(), Number(m[1]), 12); if (d.getTime() < acum - ZI) d.setMonth(d.getMonth() + 1); return ziua(d.getTime()); }
+  if (m && Number(m[1]) >= 1 && Number(m[1]) <= 31) { const d = new Date(d0.getFullYear(), d0.getMonth(), Number(m[1]), 12); if (d.getTime() < d0.getTime()) d.setMonth(d.getMonth() + 1); return ziua(d.getTime()); }
   m = t.match(new RegExp(`\\b(?:pana |by |on |this |next |de |pe )?(${Object.keys(ZILE).join('|')})\\b`));
   if (m) { const z = ZILE[m[1]]; let n = (z - d0.getDay() + 7) % 7; if (n === 0) n = 7; return plus(n); }
   return null;
 }
 
+// Negația („nu trimit mâine”, „n-am cum să…”), condiția („dacă termin mâine…”) și „văd eu ce fac luni” nu sunt promisiuni.
+const NU_E_PROMISIUNE = /(?:^|[\s,;])(?:nu|n-am|n-o|nici|nu mai|won't|wont|can't|cant|don't|dont)\s|^(?:jarvis\s*,?\s*)?(?:daca|in caz ca|if|unless)\b|\bvad (?:eu )?(?:ce|cum|daca)\b/;
 /**
  * Promisiunile dintr-un text: propozițiile cu un verb de promisiune și un termen clar. `clienti`: numele din evidență, ca promisiunea să fie legată de unul.
  * Întoarce [{ text, termen, client }]. O întrebare nu e promisiune; „mi-a promis” sau „îmi trimite” (promisiunea altcuiva) nici atât.
@@ -48,7 +52,7 @@ export function gasestePromisiuni(text, { acum = Date.now(), clienti = [] } = {}
   const gasite = [];
   for (const prop of String(text ?? '').split(/(?<=[.!?\n])\s+|\n+/)) {
     const p = prop.trim(); if (p.length < 8 || p.length > 400 || /\?\s*$/.test(p)) continue;
-    const s = simplu(p); if (!VERBE.test(s) || /\b(mi-a promis|mi-au promis|imi trimite|ne trimite|promised me|will send me)\b/.test(s)) continue;
+    const s = simplu(p); if (!VERBE.test(s) || NU_E_PROMISIUNE.test(s) || /\b(mi-a promis|mi-au promis|imi trimite|ne trimite|promised me|will send me)\b/.test(s)) continue;
     const z = termen(p, acum); if (!z || z < ziua(acum)) continue;
     const client = clienti.find((c) => c && simplu(c).length >= 3 && new RegExp(`(^|[^a-z0-9])${simplu(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(s)) ?? '';
     gasite.push({ text: peRand(p, 200), termen: z, client });
@@ -70,8 +74,10 @@ export function promisiuneDirecta(text, { acum = Date.now(), clienti = [] } = {}
 
 /* ---------- Mementourile fără client: un fișier mic al lui Jarvis ---------- */
 export function creeazaPromisiuni(fisier) {
-  const citeste = () => { try { const d = parseJson(readFileSync(fisier, 'utf8')); return Array.isArray(d.lista) ? d : { lista: [] }; } catch { return { lista: [] }; } };
-  const scrie = (d) => { mkdirSync(dirname(fisier), { recursive: true }); writeFileSync(fisier + '.nou', JSON.stringify(d)); renameSync(fisier + '.nou', fisier); };
+  // Un fișier stricat (tăiat la scriere, editat de mână) nu se suprascrie în tăcere: înainte de prima scriere rămâne o copie .stricat.
+  let stricat = null;
+  const citeste = () => { let brut; try { brut = readFileSync(fisier, 'utf8'); } catch { stricat = null; return { lista: [] }; } try { const d = parseJson(brut); if (Array.isArray(d?.lista)) { stricat = null; return d; } } catch {} stricat = brut.trim() ? brut : null; return { lista: [] }; };
+  const scrie = (d) => { mkdirSync(dirname(fisier), { recursive: true }); if (stricat != null) { try { writeFileSync(fisier + '.stricat', stricat); } catch {} stricat = null; } writeFileSync(fisier + '.nou', JSON.stringify(d)); renameSync(fisier + '.nou', fisier); };
   return {
     lista: () => citeste().lista,
     adauga({ text, termen: z, sursa = 'tu' }) { const d = citeste(), x = { id: randomUUID(), text: peRand(text, 300), termen: z, sursa, creat: new Date().toISOString(), anuntat: '' }; d.lista.push(x); d.lista = d.lista.slice(-200); scrie(d); return x; },

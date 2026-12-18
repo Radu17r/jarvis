@@ -4,19 +4,26 @@ Asistent personal pentru Windows, cu voce, scris și telefon. Vorbești cu un si
 
 *Personal assistant for Windows with voice, text and a phone app. UI in Romanian and English. Works with ChatGPT (your own account) or a Claude API key.*
 
+## Funcționalități
+
+Lista completă a ce face Jarvis e în [FUNCTII.md](FUNCTII.md), cu starea de test a fiecărei funcții:
+- **La vedere**: conversația, vocea, calendarul și mementourile, vremea, mailul, controlul calculatorului, clienții și costurile, echipa de agenți.
+- **În fundal**: tura de noapte, mementourile, copiile de siguranță, alegerea modelului, gărzile de siguranță, legătura criptată cu telefonul, ce învață Jarvis.
+- **Pe telefon**: pagina web și aplicația Android.
+
 ## Ce face
 
 - Un singur chat pe PC, pe telefon și în browser. Conversația și memoria stau pe calculatorul tău și sunt aceleași peste tot.
 - Voce în română: spui „Hey Jarvis” și cererea ta. Poți și să dictezi sau să scrii.
 - Vocile lui Jarvis: voci naturale gratuite, online și offline, alese pe limbă (română, engleză) din Setări › Voce. Îl poți întrerupe când vorbește: începi să vorbești sau îi spui pe nume, iar el tace și te ascultă.
 - Învață cum vorbești: ține minte cuvintele pe care recunoașterea le stâlcește (de exemplu „blendar” → „Blender”), numele pe care le folosești des și cât de lungi îți sunt pauzele. O corectură poate avea un context, ca un cuvânt obișnuit să fie înlocuit doar unde are sens. Totul se vede și se șterge din Setări › Voce și nu pleacă de pe calculator.
-- Agenți afișați ca noduri: vezi ce face fiecare, cât a costat azi, și îi poți opri.
+- Agenți organizați în Echipa: vezi ce face fiecare, cât a costat azi, îi poți opri sau angaja alții din catalog.
 - Îți cere acordul înainte de orice modificare, dacă nu alegi modul „Autonom”. Pe „Autonom” trec fără card doar citirile, scrisul în folderul de lucru și comenzile care doar citesc; trimiterile (și cele din Chrome, din calendar sau din terminal), ștergerile, generările plătite, comenzile care rulează programe și uneltele necunoscute cer acord mereu. Pe calculator, terminalele, fereastra Run și tasta Windows cer acord la fiecare pas. Fișierele cu chei și parole nu se citesc deloc. Hotărârea se ia după felul acțiunii, nu după nume, dar rămâne o listă de reguli: verifică ce aprobi.
 - Lucrează pe ecranul calculatorului, la cerere: vede ferestrele, apasă și scrie în ele, iar tu vezi pe ecran ce face. Pune pauză doar când pui mâna pe mouse sau scrii chiar în fereastra în care lucrează el (în altă fereastră îți vezi de treabă); ce scrie verifică literă cu literă; Esc sau Ctrl+Alt+Esc îl oprește pe loc. Băncile, parolele și Securitatea Windows sunt blocate, recunoscute și după fișierul programului (un manager de parole redenumit) și după pagina deschisă în browser (adresa unei bănci, câmpuri de card sau coduri unice).
 - Modul HUD: un ecran întreg pentru al doilea monitor (din meniul de lângă ceas sau butonul din antet), cu sfera și starea, ceasul, agenții, lucrările în curs (tura de noapte, rulările Claude Code, exporturile urmărite), notificările, starea planului și vremea. Ține minte monitorul pe care l-ai pus.
 - Paleta de comenzi: Ctrl+Space, de oriunde din Windows, deschide un câmp mic deasupra tuturor ferestrelor; scrii sau ții apăsat Space ca să vorbești, răspunsul scurt și cererile de acord apar pe loc, Esc o închide. Tasta se schimbă din Setări › General.
 - „Ce e pe ecran” (Ctrl+Shift+Space sau butonul cu ochi): Jarvis se uită la ecran și îți răspunde, fără să apese sau să scrie nimic; fiind o singură privire, merge pe un model mediu, nu pe cel pentru lucrul pas cu pas. Nu se uită deloc cât e la vedere o fereastră din lista de aplicații blocate.
-- Aplicația de telefon (Android, versiunea 1.5.0, în `android\`): același chat, plus cererile de acord ca notificări cu „Da” și „Nu”, chiar și cu ecranul blocat (ajung și pe ceasul legat de telefon). Widgetul de pe ecranul principal are butonul „Vorbește”, ultimul răspuns, lucrările în curs și cererile de acord. La cerere, Jarvis de pe PC poate face pași pe telefon, fiecare cu acordul tău.
+- Aplicația de telefon (Android, versiunea 1.7.0, în `android\`): același chat, plus cererile de acord ca notificări cu „Da” și „Nu”, chiar și cu ecranul blocat (ajung și pe ceasul legat de telefon). Widgetul de pe ecranul principal are butonul „Vorbește”, ultimul răspuns, lucrările în curs și cererile de acord. La cerere, Jarvis de pe PC poate face pași pe telefon, fiecare cu acordul tău.
 - Telefonul vorbește cu PC-ul printr-un releu pe hostingul tău, criptat de la un capăt la altul: releul nu vede nimic.
 - Merge și fără internet, dacă ai [Ollama](https://ollama.com) cu un model pe calculator: pe „Automat” trece singur pe modelul local când internetul pică și înapoi când revine; ce are nevoie de internet rămâne păstrat și rulează la întoarcere. Opțional, voce locală (recunoaștere și vorbire) prin două servere de pe calculator, cu adresele trecute în Setări.
 - (Configurația autorului) Când abonamentul Claude e plin, trece singur pe creditul API și spune până când; îi poți spune și cu vorba din ce să plătească („folosește creditul”, „treci pe abonament”). Sub fiecare răspuns vezi modelul, portofelul și costul.
@@ -50,7 +57,17 @@ Asistent personal pentru Windows, cu voce, scris și telefon. Vorbești cu un si
   - Cască: modul pentru mașină sau căști, pe telefon: răspunsuri scurte, anunțurile importante citite singure, „da” sau „nu” cu vocea (trimiterile, ștergerile și plățile rămân pe ecran); în aplicația Android poate porni singur la conectarea căștilor
   - Telecomandă: telefonul pornește, oprește, mută și marchează previzualizarea deschisă în Studio pe calculator (nu Premiere); observațiile intră cu timecodul
 
-## În lucru după 1.9.0
+## Ce e nou în 2.1
+
+- **Patru locuri:** Acasă (conversația), Echipa (agenții, pe nivele, și catalogul „Angajează un agent”), Activitate (ce așteaptă răspunsul tău, ce e programat, costul lunii, „Oprește”) și Setări. Setările fiecărui agent stau în pagina lui.
+- **Căutare** cu Ctrl+K („schimb vocea”, „pun un memento”) și un tur scurt la prima pornire.
+- **Aplicație generală:** funcțiile pentru un anumit hobby sau o anumită meserie sunt agenți pe care îi angajezi doar dacă vrei; Jarvis îți propune agenți din ce îi ceri.
+- **Vorbire:** lista ta de cuvinte (Setări › Voce › „Cuvintele tale”) ajunge la recunoașterea vorbirii pe PC și pe telefon; numele auzite greșit se corectează cu Claude (se poate opri).
+- **Siguranță:** modul Autonom pornește doar la o comandă clară, garda pentru chei și parole e mai strictă, fișierele stricate se păstrează deoparte, copia de siguranță cuprinde toate datele, codul de legare a telefonului e mai greu de ghicit.
+- **Telefon (Android 1.7.0):** SMS-urile și apelurile cerute de pe PC pleacă, aplicațiile se deschid și după numele în română pe un telefon în engleză, iar dacă Android oprește accesul la ecran după o actualizare primești o notificare.
+- **Costul** apare și în lei (aproximativ, cu un curs pe care îl poți schimba).
+
+## Adăugat în 2.0
 
 - **Triere foto** (Atelier › Triere foto, pe calculator): alegi un dosar cu poze (JPEG, PNG, TIFF, HEIC și RAW-uri, citite prin previzualizarea lor). Jarvis măsoară local claritatea, expunerea, dublurile și seriile (după amprenta imaginii și ora din EXIF) și, dacă e pe calculator Python cu OpenCV, ochii închiși. Propune ce rămâne; tu hotărăști cu „Păstrez” și „Resping”. Notele pentru Lightroom (stele și eticheta verde, sau „respinsă” și eticheta roșie) se scriu în fișiere .xmp noi lângă RAW-uri, sau în dosarul Jarvis, după ce vezi lista. Pozele doar se citesc: nu se mută, nu se șterg și nu se schimbă; un .xmp existent nu se suprascrie.
 - **Analiza materialului peste noapte** (Noaptea › „Analizează un dosar de material”, sau „la noapte analizează clipurile din …”): o lucrare de noapte care rulează pe calculator, fără model și fără tokeni. Pentru fiecare clip: cadrele cu timecode (de la timecode-ul clipului, dacă îl are), bucățile bune de folosit și cele tremurate sau neclare; clipurile cu sunet intră în coada de transcriere din Atelier. Raportul (Markdown și JSON) se scrie în dosarul turei, niciodată lângă clipuri; clipurile doar se citesc. Rulează și fără abonament, dar tot doar la priză și cât nu ești la calculator.
@@ -59,7 +76,7 @@ Asistent personal pentru Windows, cu voce, scris și telefon. Vorbești cu un si
 
 ## Ce e nou în 2.0.0
 
-- Securitate: controlul PC-ului refuză și după numele programului și adresa din browser (bănci, plăți, parole); rezumatele și titlurile din calendar intră ca text din afară; pe telefon, cheile legăturii stau în Android Keystore (Android 1.5.0).
+- Securitate: controlul PC-ului refuză și după numele programului și adresa din browser (bănci, plăți, parole); rezumatele și titlurile din calendar intră ca text din afară; pe telefon, cheile legăturii stau în Android Keystore (Android 1.5.0 și mai nou).
 - Atelier › Triere foto: claritate, expunere, dubluri și serii, Păstrez/Resping, note .xmp noi lângă poze; pozele doar citite.
 - Noaptea: analiza materialului (cadre cu timecode, bucăți bune/tremurate/neclare, transcriere), raport în dosarul turei, nimic lângă clipuri.
 - „Gata pe azi”, „Nu mă interesează” sub anunțurile nechemate.
@@ -108,7 +125,7 @@ copy construire\local.exemplu.json construire\local.json
 4. La prima pornire, pașii de configurare te întreabă cu ce lucrează Jarvis:
    - **ChatGPT**: intri în contul tău ChatGPT din fereastra care se deschide;
    - **Claude**: lipești o cheie API de la [console.anthropic.com](https://console.anthropic.com). Pentru cine instalează Jarvis, Claude merge doar cu cheie API: legarea unui abonament Claude (Pro, Max) nu se oferă, fiindcă regulile Anthropic nu permit ca o aplicație a altcuiva să folosească abonamentul de consumator. Comutarea abonament ↔ credit API de mai sus e doar pentru configurația proprie a autorului.
-5. Pentru telefon (opțional): dezarhivează `jarvis-hosting.zip` pe hostingul tău, la adresa din pasul 1 (are nevoie de PHP). În Jarvis, la Setări › Dispozitive › „Adaugă un telefon”, scanezi codul QR cu telefonul, apeși „Instalează” și confirmi pe calculator codul de 6 cifre pe care îl arată telefonul.
+5. Pentru telefon (opțional): dezarhivează `jarvis-hosting.zip` pe hostingul tău, la adresa din pasul 1 (are nevoie de PHP). În Jarvis, la Setări › Cont și dispozitive › „Adaugă un telefon”, scanezi codul QR cu telefonul, apeși „Instalează” și confirmi pe calculator codul de 6 cifre pe care îl arată telefonul.
 
 Fără `local.json`, totul merge pe calculator; lipsește doar legătura cu telefonul.
 

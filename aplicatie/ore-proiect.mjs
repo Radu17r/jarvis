@@ -2,17 +2,17 @@
 // Orele vin din trei locuri: cronometrul pornit de om (din Teren sau cu vocea), orele trecute de mână și o estimare din colectorul de utilizare:
 // în zilele în care proiectul a avut lucru (cronometru sau activitate cu Jarvis), orele din aplicațiile de lucru (Premiere, Lightroom…) care nu au fost cronometrate
 // se împart între proiectele din ziua aceea. Estimarea se arată separat; nu se amestecă în orele sigure. Totul stă pe calculator, în ore.json.
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { renameSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { PRIVAT } from './config.mjs';
 import { citeste as citesteClienti, simplu } from './clienti.mjs';
 import { citesteZi } from './colector.mjs';
 
-import { parseJson } from './json-sigur.mjs';
+import { citesteJsonPastrat } from './json-sigur.mjs';
 const FISIER = join(PRIVAT, 'ore.json'), ZI = 864e5, ORA = 3600e3;
 const gol = () => ({ v: 1, cronometru: null, intrari: [] });
-const citeste = () => { try { const o = parseJson(readFileSync(FISIER, 'utf8')); return o?.v === 1 && Array.isArray(o.intrari) ? { ...gol(), ...o } : gol(); } catch { return gol(); } };
+const citeste = () => { const o = citesteJsonPastrat(FISIER); return o?.v === 1 && Array.isArray(o.intrari) ? { ...gol(), ...o } : gol(); }; // stricat: rămâne ore.stricat.json
 const scrie = (d) => { writeFileSync(FISIER + '.nou', JSON.stringify(d)); renameSync(FISIER + '.nou', FISIER); return d; };
 const ziua = (ms) => new Date(ms).toLocaleDateString('sv-SE');
 

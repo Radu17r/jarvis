@@ -67,7 +67,7 @@ async function semneDeFolosire() {
     note: async () => (await import('./note-filmare.mjs')).note().length > 0,
     casca: () => st().casca.pornit === true,
     randari: async () => sm().randari.foldere.length > 0 || (await import('./previzualizare.mjs')).previzualizari({ cuCai: false }).length > 0,
-    filmare: () => (sm().filmare.lista ?? []).length > 0 || !!sm().filmare.loc,
+    filmare: () => Me.listaFilmareProprie() || !!sm().filmare.loc, // lista implicită nu e un semn de folosire
     atelier: async () => !!sa().generari.dosar || (await import('./transcriere.mjs')).listaCoada().length > 0 || (await import('./triere-foto.mjs')).sesiuni().length > 0,
     dictare: () => sa().dictare.pornit === true,
     gust: async () => { const G = await import('./gust.mjs'); const d = G.citeste(); return !!G.caleFisier(d) || d.decizii.length > 0; },

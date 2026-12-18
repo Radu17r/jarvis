@@ -41,10 +41,10 @@ export function aplicaDateClienti(d, s, { pornit, motiv, numeAgent = 'Agentul', 
   // Un agent care merge doar cu abonamentul (conectorii claude.ai, de exemplu Mail › Facturi) ar trimite datele de clienți prin contul de consumator:
   // cu setarea pornită, cererea o face Jarvis însuși, pe cheia API, fără acel agent (QA R22). Fără cheie sau fără credit, o spune limpede.
   if (d.doarAbonament) {
-    if (!s.api || !(s.creditApi > 0)) return { eroare: `Cererea atinge date de clienți, iar „Date de clienți doar pe API” e pornit. ${numeAgent} merge doar cu abonamentul, deci nu-l folosesc${!s.api ? ', și nu e pusă nicio cheie API' : ', iar creditul plătit e la plafon'}. Pune o cheie sau ridică plafonul din Setări, ori oprește setarea din Setări › Confidențialitate.` };
+    if (!s.api || !(s.creditApi > 0)) return { eroare: `Cererea atinge date de clienți, iar „Date de clienți doar pe cheia Claude” e pornit. ${numeAgent} merge doar cu abonamentul, deci nu-l folosesc${!s.api ? ', și nu e pusă nicio cheie API' : ', iar creditul plătit e la plafon'}. Pune o cheie sau ridică plafonul din Setări, ori oprește setarea din Setări › Confidențialitate.` };
     return { d: { ...d, agent: null, doarAbonament: false, pasi: [], portofel: 'api', dece: `date de clienți: ${numeAgent} merge doar cu abonamentul, așa că am răspuns eu, pe API` } };
   }
-  if (!s.api) return { eroare: 'Cererea atinge date de clienți, iar „Date de clienți doar pe API” e pornit, dar nu e pusă nicio cheie API. Pune una din Setări sau oprește setarea din Setări › Confidențialitate.' };
-  if (!(s.creditApi > 0)) return { eroare: 'Cererea atinge date de clienți și merge doar pe cheia API, dar creditul plătit e la plafon. Ridică plafonul din Setări sau oprește setarea din Setări › Confidențialitate.' };
+  if (!s.api) return { eroare: 'Cererea atinge date de clienți, iar „Date de clienți doar pe cheia Claude” e pornit, dar nu e pusă nicio cheie Claude. Pune una din Setări sau oprește setarea din Setări › Confidențialitate.' };
+  if (!(s.creditApi > 0)) return { eroare: 'Cererea atinge date de clienți și merge doar pe cheia Claude, dar creditul plătit e la plafon. Ridică plafonul din Setări sau oprește setarea din Setări › Confidențialitate.' };
   return { d: { ...d, portofel: 'api', dece: 'date de clienți' } };
 }

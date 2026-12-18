@@ -142,12 +142,22 @@ test('R4 imperativele scurte mută butoanele; valorile în afara 0–100 se refu
 });
 
 /* ---------- #13 consum.json stricat ---------- */
-test('#13 consum.json stricat: copie păstrată, creditul plătit socotit terminat, fișierul nu e rescris cu 0', () => {
-  for (const continut of ['{ stricat', 'null']) {
+test('#13 consum.json stricat: copie păstrată, creditul plătit socotit terminat, fișierul nu e rescris cu un 0 „curat”', () => {
+  // Fără sumă de salvat: fișierul nou e valid, dar poartă „stricat: true” (plata din credit rămâne oprită) și strânge ce se cheltuie de acum.
+  for (const continut of ['{ stricat', 'null', '[]', '{"ciclu":"2026-12-01","dola']) {
     const d = mkdtempSync(join(D, 'consum-')); writeFileSync(join(d, 'config.json'), JSON.stringify({ nume: 'Ana', motor: 'claude', gata: true, folder: join(d, 'lucru') })); writeFileSync(join(d, 'consum.json'), continut);
     const r = separat(d, `const C = await import(${JSON.stringify(url('creier.mjs'))}); C.noteazaCheltuiala(1); console.log(JSON.stringify({ stricat: C.eConsumStricat() }));`);
-    assert.equal(r.stricat, true, continut); assert.equal(readFileSync(join(d, 'consum.json'), 'utf8'), continut); assert.equal(readFileSync(join(d, 'consum.stricat.json'), 'utf8'), continut);
+    assert.equal(r.stricat, true, continut); assert.equal(readFileSync(join(d, 'consum.stricat.json'), 'utf8'), continut);
+    const nou = JSON.parse(readFileSync(join(d, 'consum.json'), 'utf8')); assert.equal(nou.stricat, true, continut); assert.equal(nou.dolari, 1, continut);
   }
+  // Tăiat după sumă (număr întreg, urmat de virgulă): suma lunii se salvează, nu se pierde; copia rămâne.
+  const d = mkdtempSync(join(D, 'consum-')), ciclu = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toLocaleDateString('sv-SE'), taiat = `{"ciclu":"${ciclu}","dolari":7.5,"cau`;
+  writeFileSync(join(d, 'config.json'), JSON.stringify({ nume: 'Ana', motor: 'claude', gata: true, folder: join(d, 'lucru') })); writeFileSync(join(d, 'consum.json'), taiat);
+  const r = separat(d, `const C = await import(${JSON.stringify(url('creier.mjs'))}); C.noteazaCheltuiala(0.5); console.log(JSON.stringify({ stricat: C.eConsumStricat() }));`);
+  assert.equal(r.stricat, false); assert.equal(JSON.parse(readFileSync(join(d, 'consum.json'), 'utf8')).dolari, 8); assert.equal(readFileSync(join(d, 'consum.stricat.json'), 'utf8'), taiat);
+  // „17.5” tăiat la „1”: numărul nu e întreg, deci nu se salvează (ar scădea cheltuiala).
+  const e = mkdtempSync(join(D, 'consum-')); writeFileSync(join(e, 'config.json'), JSON.stringify({ nume: 'Ana', motor: 'claude', gata: true, folder: join(e, 'lucru') })); writeFileSync(join(e, 'consum.json'), `{"ciclu":"${ciclu}","dolari":1`);
+  assert.equal(separat(e, `const C = await import(${JSON.stringify(url('creier.mjs'))}); C.noteazaCheltuiala(0.5); console.log(JSON.stringify({ stricat: C.eConsumStricat() }));`).stricat, true);
 });
 
 /* ---------- #14 istoric.jsonl ---------- */
@@ -257,6 +267,95 @@ test('S-E9/S-E10: releul pe http:// e refuzat înainte de orice cerere', async (
   const pc = R.creeazaReleu({ dosar: join(D, 'releu-http'), url: 'http://releu.example', invitatie: 'x', laSchimbare() {}, gestioneaza() {}, fetch: async (u) => { cereri.push(u); return new Response('{}'); } });
   await assert.rejects(pc.imperechere('T'), /https/); pc.opreste(); assert.deepEqual(cereri, []);
   assert.match(sursa('releu-pc.mjs'), /typeof q\.tip === 'string'/);
+});
+
+/* ---------- 2.1.x: suitele QA estimare-promisiuni, date, api, http, istoric, instalare, ux ---------- */
+test('U8/U9/U10: „cât de lung e clipul” e mic; pragul null = pragul din fabrică; „o mie”, „o oră”', async () => {
+  const E = await import('../estimare.mjs');
+  assert.equal(E.marimeLucrare('cât de lung e clipul ăsta'), 'mica'); assert.equal(E.marimeLucrare('fă-mi un raport lung'), 'mare');
+  assert.equal(E.trebuieIntrebat({ portofel: 'api', cost: 0.2 }, { pragCost: null }), false); assert.equal(E.trebuieIntrebat({ portofel: 'api', cost: 0.6 }, { pragCost: null }), true);
+  assert.equal(E.trebuieIntrebat({ portofel: 'api', cost: 0.6 }, { intrebaCost: false }), false);
+  const x = E.textEstimare({ portofel: 'api', cost: 1, tokeni: 1000, minute: 61, model: 'X' }); assert.match(x, /~o mie tokeni/); assert.match(x, /cam o oră/);
+  assert.match(E.textEstimare({ portofel: 'api', cost: 1, tokeni: 5000, minute: 1, model: 'X' }), /~5 mii tokeni/); assert.match(E.textEstimare({ portofel: 'api', cost: 1, tokeni: 25000, minute: 1, model: 'X' }), /~25 de mii tokeni/);
+});
+test('U1–U5: negația și condiția nu sunt promisiuni; „pe 31.02” nu există; „pe 15” dimineața e luna viitoare; „5 ian”', async () => {
+  const P = await import('../promisiuni.mjs'), A = new Date(2026, 11, 16, 10, 0).getTime();
+  for (const t of ['nu trimit mâine nimic', 'nu mai revin vineri', 'n-am cum să trimit mâine', 'dacă termin mâine te anunț', 'văd eu ce fac luni']) assert.deepEqual(P.gasestePromisiuni(t, { acum: A }), [], t);
+  assert.equal(P.gasestePromisiuni('îi trimit mâine varianta', { acum: A }).length, 1);
+  assert.equal(P.termen('trimit pe 31.02 factura', A), null); assert.equal(P.termen('pe 15', A), '2027-01-15'); assert.equal(P.termen('15 decembrie', A), '2027-12-15'); assert.equal(P.termen('pe 16', A), '2026-12-16');
+  assert.equal(P.termen('5 ian', A), '2027-01-05'); assert.equal(P.termen('3 iun', A), '2027-06-03'); assert.equal(P.termen('7 sept', A), '2027-09-07');
+});
+test('D5/U6: mementourile stricate rămân în .stricat; „gata pe azi pentru mâine rămâne X”', async () => {
+  const P = await import('../promisiuni.mjs'), R = await import('../predare.mjs'), f = join(D, 'prom-d5', 'p.json'); mkdirSync(dirname(f), { recursive: true });
+  writeFileSync(f, '{"lista":[{"id":"a"'); P.creeazaPromisiuni(f).adauga({ text: 'nou', termen: '2026-12-17' });
+  assert.equal(readFileSync(f + '.stricat', 'utf8'), '{"lista":[{"id":"a"'); assert.equal(JSON.parse(readFileSync(f, 'utf8')).lista.length, 1);
+  assert.deepEqual(R.prindeGataPeAzi('gata pe azi pentru mâine rămâne exportul'), { proiect: '', ramane: 'exportul' });
+});
+test('D1/D10/D9/A1/A5: json-sigur — copia celui stricat, scriere atomică, erori pe înțeles, corpul cererii', async () => {
+  const J = await import('../json-sigur.mjs'), { Readable } = await import('node:stream'), d = mkdtempSync(join(D, 'js-')), f = join(d, 'x.json');
+  assert.equal(J.citesteJsonPastrat(f, 'lipsă'), 'lipsă'); writeFileSync(f, '{"a":'); assert.equal(J.citesteJsonPastrat(f, 0), 0); assert.equal(readFileSync(join(d, 'x.stricat.json'), 'utf8'), '{"a":');
+  writeFileSync(f, '{"b":'); J.citesteJsonPastrat(f); assert.equal(readFileSync(join(d, 'x.stricat-1.json'), 'utf8'), '{"b":', 'a doua stricăciune nu șterge prima copie');
+  J.scrieAtomic(f, '{"ok":1}'); assert.deepEqual(J.citesteJsonPastrat(f), { ok: 1 }); assert.ok(!existsSync(f + '.nou'));
+  const disc = J.mesajPentruOm(Object.assign(new Error("EPERM: operation not permitted, rename 'C:\\x'"), { code: 'EPERM' })); assert.equal(disc.status, 423); assert.doesNotMatch(disc.mesaj, /EPERM|C:\\/);
+  const js = J.mesajPentruOm(new TypeError("Cannot read properties of null (reading 'x')")); assert.equal(js.status, 400); assert.doesNotMatch(js.mesaj, /Cannot|null/);
+  assert.equal(J.mesajPentruOm(Object.assign(new Error('Oprit.'), { status: 409 })).status, 409);
+  const b = Buffer.from('{"n":"Ștefan ș"}'), rupt = b.indexOf(Buffer.from('ș')) + 1; assert.deepEqual(await J.corpJson(Readable.from([b.subarray(0, rupt), b.subarray(rupt)])), { n: 'Ștefan ș' });
+  for (const c of ['null', '[]', '5', '"x"', '{', 'NaN']) await assert.rejects(J.corpJson(Readable.from([Buffer.from(c)])), (e) => e.status === 400 && !/JSON|token/i.test(e.message), c);
+  assert.deepEqual(await J.corpJson(Readable.from([Buffer.from('\uFEFF{}')])), {}); assert.deepEqual(await J.corpJson(Readable.from([])), {});
+});
+test('D1: ore, note de filmare, coadă, teren — un fișier tăiat rămâne ca .stricat.json la următoarea scriere', () => {
+  const d = mkdtempSync(join(D, 'd1-')), tai = '[{"id":"n1","text":"cadru"', ore = '{"v":1,"cronometru":null,"intrari":[{"id":"o1"';
+  writeFileSync(join(d, 'note-filmare.json'), tai); writeFileSync(join(d, 'coada.json'), tai); writeFileSync(join(d, 'teren.json'), '{"casca":{"pornit":tr'); writeFileSync(join(d, 'ore.json'), ore);
+  separat(d, `const N = await import(${JSON.stringify(url('note-filmare.mjs'))}), Q = await import(${JSON.stringify(url('retea.mjs'))}), T = await import(${JSON.stringify(url('teren-setari.mjs'))});
+    N.adaugaNota({ text: 'nouă' }); Q.punInCoada('cerere'); T.puneSetariTeren({ casca: { scurt: false } }); console.log('{}');`);
+  assert.equal(readFileSync(join(d, 'note-filmare.stricat.json'), 'utf8'), tai); assert.equal(readFileSync(join(d, 'coada.stricat.json'), 'utf8'), tai); assert.equal(readFileSync(join(d, 'teren.stricat.json'), 'utf8'), '{"casca":{"pornit":tr');
+});
+test('D3/D7/P1: istoricul — BOM, rând tăiat la coadă, rotație la prima citire fără să încarce tot, numerele continuă', () => {
+  const d = mkdtempSync(join(D, 'ist2-')), r = (i) => JSON.stringify({ id: 'r' + i, la: '2026-12-18T09:00:00.000Z', cerere: 'c'.repeat(60) });
+  writeFileSync(join(d, 'istoric.jsonl'), '\uFEFF' + r(0) + '\n' + r(1) + '\n{"la":"2026-12-18T09:15');
+  let x = separat(d, `const I = await import(${JSON.stringify(url('istoric.mjs'))}); const a = I.ultimele(10).map((x) => x.id); I.adauga({ id: 'nou' }); console.log(JSON.stringify({ a, b: I.ultimele(10).map((x) => x.id) }));`);
+  assert.deepEqual(x.a, ['r0', 'r1']); assert.deepEqual(x.b, ['r0', 'r1', 'nou']);
+  const e = mkdtempSync(join(D, 'ist3-')); writeFileSync(join(e, 'istoric.jsonl'), Array.from({ length: 40 }, (_, i) => r(i)).join('\n') + '\n');
+  x = separat(e, `const I = await import(${JSON.stringify(url('istoric.mjs'))}); I._limite(2000, 5); const u = I.ultimele(3); I.adauga({ id: 'r40' }); console.log(JSON.stringify({ nr: u.map((x) => x.nr), id: u.map((x) => x.id), dupa: I.ultimele(1)[0].nr, pagina: I.ultimele(2, 38).map((x) => x.nr) }));`);
+  assert.deepEqual(x.nr, [37, 38, 39]); assert.deepEqual(x.id, ['r37', 'r38', 'r39']); assert.equal(x.dupa, 40); assert.deepEqual(x.pagina, [36, 37]);
+  assert.ok(readdirSync(join(e, 'istoric-arhiva')).length >= 1); assert.equal(JSON.parse(readFileSync(join(e, 'istoric-baza.json'), 'utf8')).randuri >= 35, true);
+});
+test('D9/D11/D12: configurarea nescrisă nu se schimbă în memorie; setările stocate invalide revin la cele din fabrică; agentiOpriti de alt tip', () => {
+  const d = mkdtempSync(join(D, 'cfg9-')); writeFileSync(join(d, 'config.json'), JSON.stringify({ nume: 'Ana', motor: 'claude', gata: true, liberV: 2, autonom: false, folder: join(d, 'lucru'), agentiOpriti: 5,
+    setari: { tema: 'roz', text: 'urias', voce: { viteza: 9, nume: 'Alina' }, local: { ollama: 'http://exemplu-strain.com:11434' }, insotitor: { pragCost: 0 } } })); mkdirSync(join(d, 'config.json.nou'));
+  const x = separat(d, `const C = await import(${JSON.stringify(url('config.mjs'))}), S = await import(${JSON.stringify(url('setari.mjs'))}); let err = ''; try { C.dinInterfata({ nume: 'Bob' }); } catch (e) { err = e.message + '|' + e.status; }
+    const s = S.setari(); console.log(JSON.stringify({ err, nume: C.config().nume, opriti: C.config().agentiOpriti, tema: s.tema, text: s.text, viteza: s.voce.viteza, voce: s.voce.nume, ollama: s.local.ollama, prag: s.insotitor.pragCost }));`);
+  assert.match(x.err, /n-am schimbat nimic\.\|423/); assert.equal(x.nume, 'Ana'); assert.deepEqual(x.opriti, []);
+  assert.equal(x.tema, 'intunecat'); assert.equal(x.text, 'normal'); assert.ok(x.viteza <= 1.6); assert.equal(x.voce, 'Alina', 'valorile bune rămân'); assert.doesNotMatch(x.ollama, /exemplu-strain/); assert.ok(x.prag >= 0.05);
+});
+test('migrarea modulelor: lista de filmare implicită nu pornește „filmare”', () => {
+  const d = mkdtempSync(join(D, 'mod-')); writeFileSync(join(d, 'config.json'), JSON.stringify({ nume: 'Ana', motor: 'claude', gata: true, liberV: 2, folder: join(d, 'lucru') }));
+  const x = separat(d, `const M = await import(${JSON.stringify(url('module.mjs'))}), Me = await import(${JSON.stringify(url('media-setari.mjs'))}); console.log(JSON.stringify({ propriu: Me.listaFilmareProprie(), lista: Me.setariMedia().filmare.lista.length, pus: await M.potrivesteModule() }));`);
+  assert.equal(x.propriu, false); assert.ok(x.lista > 0); assert.equal(x.pus.filmare, undefined);
+});
+test('S-H1: /intra cu semn care expiră și merge o dată; cheia nu mai apare în adresă', async () => {
+  const A = await import('../acces-local.mjs'), K = 'a'.repeat(64), acum = Date.now();
+  const raspunde = (u) => { const r = { cod: 0, antet: {} }; A.intra({ url: u }, { writeHead: (c, h) => { r.cod = c; r.antet = h ?? {}; }, end() {} }, K, new Set(['hud.html'])); return r; };
+  const adr = A.adresaIntrare(4798, K, '/hud.html', acum); assert.ok(!adr.includes(K)); const cale = adr.slice(adr.indexOf('/intra'));
+  assert.equal(raspunde(cale).cod, 302); assert.equal(raspunde(cale).cod, 403, 'a doua oară, același semn nu mai merge');
+  const vechi = A.adresaIntrare(4798, K, '/', acum - A.INTRARE_MS - 1000); assert.equal(raspunde(vechi.slice(vechi.indexOf('/intra'))).cod, 403, 'expirat');
+  assert.equal(raspunde(`/intra?t=${acum}&s=${'0'.repeat(64)}`).cod, 403);
+  assert.match(readFileSync(join(AICI, '..', 'construire', 'Jarvis.cs'), 'utf8'), /HMACSHA256[\s\S]*"intra:" \+ t/);
+});
+test('S-H2/S-H4: restaurarea ia doar o copie aleasă sau din folderul copiilor; etichetele cu cifre în loc de litere sunt blocate', async () => {
+  const { COMENZI_MICI } = await import('../mici-server.mjs'), T = await import('../telefon-pc.mjs');
+  await assert.rejects(COMENZI_MICI['/api/copie/restaureaza']({ fisier: join(D, 'pusa-de-altcineva.zip'), parola: 'x'.repeat(12) }, {}, () => {}), /Alege copia/);
+  for (const e of ['G00gle Authenticat0r', 'Rev0lut', 'B4nk']) assert.ok(T.motivBlocaj('', e), e);
+  assert.equal(T.motivBlocaj('', 'Calculator'), null);
+});
+
+test('C16b/C17: comutatoarele și câmpurile din Setări au ținte de 44 px; bifa copiei e comutator; textele din Setări fără „API”/„servere”', () => {
+  const css = readFileSync(join(AICI, 'web', 'stil.css'), 'utf8'), mici = readFileSync(join(AICI, 'web', 'mici.css'), 'utf8');
+  assert.match(css, /\.comutator \{[^}]*width: 64px; height: 44px;[^}]*border: 8px solid transparent/); assert.match(css, /#setari :is\(input:not\([^)]*\), select\) \{ min-height: 44px/);
+  assert.match(css, /\.grup button \{[^}]*min-width: 44px/); assert.match(mici, /\.nd-ora \{[^}]*min-height: 44px/); assert.match(mici, /\.copie-bifa input:not\(\.comutator\)/);
+  assert.match(readFileSync(join(AICI, 'web', 'copie-ui.mjs'), 'utf8'), /id: 'copie-chei', className: 'comutator', role: 'switch'/);
+  const ro = readFileSync(join(AICI, 'web', 'i18n.mjs'), 'utf8').split('\n  en: {')[0] + readFileSync(join(AICI, 'web', 'texte-mici.mjs'), 'utf8').split('\n  en: {')[0];
+  for (const k of ['s.voce.local.nota', 's.plata.cheltuit', 'l.clienti', 'm.copie.chei']) { const m = ro.match(new RegExp(`'${k.replace(/\./g, '\\.')}': '([^']*)'`)); if (m) assert.doesNotMatch(m[1], /\bAPI\b|server/i, k); }
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

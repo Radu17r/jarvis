@@ -2,10 +2,10 @@
 // Jarvis cere un pas, pagina din aplicația de pe telefon îl execută și trimite rezultatul prin releu.
 // Două rânduri de pază: aplicația de pe telefon are lista ei de blocaj și acordurile ei; aici sunt aceleași reguli, înainte ca cererea să plece.
 // Raportul săptămânal al telefonului nu trece pe aici: îl primește raport.mjs (primesteBucata).
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 
-import { parseJson } from './json-sigur.mjs';
+import { parseJson, scrieAtomic } from './json-sigur.mjs';
 export const ACTIUNI = ['ecran.citeste', 'ecran.apasa', 'ecran.apasa-lung', 'ecran.scrie', 'ecran.tasta', 'ecran.asteapta', 'ecran.deruleaza', 'ecran.inapoi', 'ecran.acasa',
   'ecran.recente', 'ecran.notificari', 'ecran.setari-rapide', 'aplicatie.deschide', 'aplicatie.inchide', 'aplicatii.lista', 'notificari.citeste', 'notificare.raspunde',
   'notificare.inchide', 'alarma.pune', 'cronometru.pune', 'alarme.arata', 'setare.deschide', 'lanterna', 'volum', 'nu-deranja', 'apel', 'sms', 'telefon.info', 'verificare.deschide', 'locatie.aproximativa'];
@@ -81,8 +81,9 @@ export function motivBlocaj(pachet, eticheta) {
       if (b.endsWith('bank') || b.startsWith('bank') || b.endsWith('coin') || b.startsWith('coin')) return 'financiar';
     }
   }
-  const e = simplu(eticheta);
-  if (e) {
+  // Eticheta se verifică și cu cifrele citite ca litere („G00gle Authenticat0r”, „Rev0lut”, „B4nk”), ca o imitație să nu ocolească blocajul (QA S-H4).
+  const e0 = simplu(eticheta), leet = e0.replace(/[0134578$@]/g, (c) => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', $: 's', '@': 'a' })[c]);
+  for (const e of leet !== e0 ? [e0, leet] : [e0]) if (e) {
     const cuv = e.split(' ');
     if (cuv.some((x) => ['pay', 'wallet', 'bank', 'banca', 'banking', 'crypto', 'portofel', 'trading', 'broker', 'bursa', 'invest'].includes(x) || x.endsWith('bank') || (x.endsWith('pay') && !x.endsWith('play') && x.length > 3)) || NUME_FIN.test(e)) return 'financiar';
     if (cuv.some((x) => ['authenticator', 'parole', 'passwords', 'password'].includes(x)) || NUME_SECRETE.test(e)) return 'secrete';
@@ -203,7 +204,7 @@ export function creeazaTelefon({ publica, fisier = null, acum = () => Date.now()
       let o; try { o = typeof info === 'string' && info.length <= INFO_MAX ? JSON.parse(info) : null; } catch { o = null; }
       if (!o || typeof o !== 'object' || Array.isArray(o)) return false;
       const era = JSON.stringify([stare, eViu()]); stare = rezuma(o); stareLa = acum();
-      if (fisier) { try { writeFileSync(fisier, JSON.stringify({ v: 1, la: stareLa, stare })); } catch {} }
+      if (fisier) { try { scrieAtomic(fisier, JSON.stringify({ v: 1, la: stareLa, stare })); } catch {} }
       return era !== JSON.stringify([stare, true]);
     },
 

@@ -28,6 +28,8 @@ export const IMPLICITE_MEDIA = {
 
 const eObiect = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const citeste = () => { try { const o = parseJson(readFileSync(FISIER, 'utf8')); return eObiect(o) ? o : {}; } catch { return {}; } };
+/** Omul și-a scris lista lui de filmare? (lista implicită, pusă la citire, nu e un semn că a folosit funcția) */
+export const listaFilmareProprie = () => { const l = citeste().filmare?.lista; return Array.isArray(l) && l.length > 0; };
 /** Setările de acum, completate cu valorile implicite. */
 export function setariMedia() {
   const f = citeste(), r = {};

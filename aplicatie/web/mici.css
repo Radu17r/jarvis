@@ -31,7 +31,7 @@
 #liniste { color: var(--jarvis); }
 #b-liniste { margin: 10px 0 0 8px; }
 #b-liniste[aria-pressed="true"] { color: var(--pe-plin); background: var(--plin); border-color: var(--plin-margine); }
-.nd-ora { width: 7.5em; min-height: 40px; padding: 4px 8px; background: var(--fond); border: 1px solid var(--contur); border-radius: 8px; }
+.nd-ora { width: 7.5em; min-height: 44px; padding: 4px 8px; background: var(--fond); border: 1px solid var(--contur); border-radius: 8px; }
 /* Pe telefon semnul stă lângă nume și e scurt (o lună), ca să nu acopere meniul; sub „Offline”, dacă apar amândouă. */
 @media (max-width: 560px) {
   #liniste { font-size: 0; padding: 2px 6px; }
@@ -41,9 +41,9 @@
 
 /* ---------- Copia de siguranță ---------- */
 .copie-sir { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.copie-sir input:is([type="password"], [type="text"]) { flex: 1 1 220px; min-width: 0; min-height: 40px; padding: 6px 12px; background: var(--fond); border: 1px solid var(--contur); border-radius: 8px; }
-.copie-bifa { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; white-space: nowrap; }
-.copie-bifa input { width: 18px; height: 18px; accent-color: var(--jarvis); }
+.copie-sir input:is([type="password"], [type="text"]) { flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 6px 12px; background: var(--fond); border: 1px solid var(--contur); border-radius: 8px; }
+.copie-bifa { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; white-space: nowrap; }
+.copie-bifa input:not(.comutator) { width: 18px; height: 18px; accent-color: var(--jarvis); }
 .copie-rest { display: grid; gap: 10px; padding: 4px 0 12px; }
 .copie-mesaj { overflow-wrap: anywhere; }
 .copie-mesaj:empty { display: none; }

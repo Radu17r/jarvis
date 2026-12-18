@@ -12,7 +12,7 @@ export const TEXTE_INTERFATA = {
     'i.hud.de.sec': 'de câteva secunde', 'i.hud.de.min': 'de {0} min', 'i.hud.de.ore': 'de {0} h {1} min', 'i.hud.pas': 'pasul {0} din {1}', 'i.hud.cu': 'lucrează cu {0}', 'i.hud.gandeste': 'se gândește',
     'i.hud.azi.1': '{0} cerere azi', 'i.hud.azi.n': 'cereri azi: {0}', 'i.hud.agenti.activi': '{0} din {1} porniți',
     'i.hud.notificari': 'Notificări', 'i.hud.notificari.gol': 'Nimic nou.', 'i.hud.acord': 'Așteaptă acordul tău', 'i.hud.ultim': 'Ultimul răspuns',
-    'i.hud.plan': 'Plan și credit', 'i.hud.plan.abonament': 'Abonament Claude', 'i.hud.plan.ore5': 'fereastra de 5 ore: {0}%', 'i.hud.plan.api': 'Credit plătit: {0} $ din {1} $', 'i.hud.plan.cheltuit': 'Cheie API: {0} $ cheltuiți luna asta',
+    'i.hud.plan': 'Plan și credit', 'i.hud.plan.abonament': 'Abonament Claude', 'i.hud.plan.ore5': 'fereastra de 5 ore: {0}%', 'i.hud.plan.api': 'Credit plătit: {0} $ din {1} $', 'i.hud.plan.cheltuit': 'Credit plătit: {0} $ cheltuiți luna asta',
     'i.hud.plan.zile.1': 'se reface în {0} zi', 'i.hud.plan.zile.n': 'zile până se reface: {0}', 'i.hud.plan.neconectat': '{0} nu e conectat', 'i.hud.plan.chatgpt': 'Cont ChatGPT conectat', 'i.hud.plan.nimic': 'Niciun cont conectat încă.',
     'i.hud.vreme': '{0}: {1}°, azi între {2}° și {3}°, ploaie {4}%, vânt {5} kn {6}', 'i.hud.vreme.lipsa': 'Pentru vreme, scrie locul în Noaptea › Briefing.', 'i.hud.offline': 'Fără internet',
     'i.hud.noapte.1': '{0} lucrare pregătită pentru la noapte', 'i.hud.noapte.n': 'lucrări pregătite pentru la noapte: {0}', 'i.hud.noapte.ruleaza': 'Tura de noapte lucrează acum',

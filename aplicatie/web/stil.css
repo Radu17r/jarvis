@@ -141,7 +141,7 @@ footer { grid-area: jos; width: 100%; max-width: 780px; margin: 10px auto 0; dis
 #trimite { background: var(--plin); color: var(--pe-plin); }
 #trimite:disabled { background: var(--adanc); color: var(--sters); cursor: default; }
 .grup { display: flex; gap: 2px; }
-.grup button { padding: 8px 12px; color: var(--stins); border-bottom: 2px solid transparent; min-height: 44px; white-space: nowrap; }
+.grup button { padding: 8px 12px; color: var(--stins); border-bottom: 2px solid transparent; min-height: 44px; min-width: 44px; white-space: nowrap; }
 .grup button:hover { color: var(--text); }
 .grup button[aria-pressed="true"] { color: var(--text); border-color: var(--jarvis); }
 
@@ -453,6 +453,10 @@ body[data-vedere="setari"] :is(#discutie, #loc, #scena, footer, #graf, #raport, 
 #setari :is(select, input[type="text"], input[type="number"]) { font: inherit; color: var(--text); background: var(--fond); border: 1px solid var(--contur); border-radius: 10px; min-height: 44px; padding: 6px 12px; min-width: 0; }
 #setari input[type="number"] { width: 110px; }
 #setari select { max-width: 240px; }
+/* QA C16b: în Setări fiecare țintă are cel puțin 44×44 px: câmpurile și legăturile din „Despre” (bifele sunt comutatoare, 64×44). */
+#setari :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), select) { min-height: 44px; box-sizing: border-box; }
+#setari input[type="range"] { min-height: 44px; }
+#setari a[href] { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 #setari :is(select, input):disabled, #setari .grup button:disabled { opacity: .5; cursor: default; }
 #setari .grup { flex-wrap: wrap; justify-content: flex-end; }
 #setari .grup button:disabled:hover { color: var(--stins); }
@@ -462,10 +466,11 @@ body[data-vedere="setari"] :is(#discutie, #loc, #scena, footer, #graf, #raport, 
 .set-glisor input { width: 180px; min-height: 44px; accent-color: var(--jarvis); }
 .set-glisor output { min-width: 48px; text-align: right; color: var(--stins); font-variant-numeric: tabular-nums; }
 /* Comutatorul: o bifă desenată ca întrerupător. Zona de apăsare are 44 px. */
-.comutator { appearance: none; width: 48px; height: 28px; border-radius: 14px; background: var(--adanc); border: 1px solid var(--contur); position: relative; cursor: pointer; flex: none; margin: 8px 0; transition: background .2s, border-color .2s; }
+/* Ținta de atingere are 64×44 px (QA C16b, ≥44 px); șina vizibilă rămâne 48×28: marginea de 8 px e transparentă, conturul e o umbră interioară. */
+.comutator { appearance: none; box-sizing: border-box; width: 64px; height: 44px; border-radius: 22px; border: 8px solid transparent; background: var(--adanc) padding-box; box-shadow: inset 0 0 0 1px var(--contur); position: relative; cursor: pointer; flex: none; margin: 0; transition: background .2s, box-shadow .2s; }
 .comutator::before { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--stins); transition: transform .2s, background .2s; }
-.comutator::after { content: ""; position: absolute; inset: -9px -4px; }
-.comutator:checked { background: var(--plin); border-color: var(--plin-margine); }
+.comutator:checked { background: var(--plin) padding-box; box-shadow: inset 0 0 0 1px var(--plin-margine); }
+.comutator:focus-visible { outline-offset: -6px; }
 .comutator:checked::before { transform: translateX(20px); background: var(--pe-plin); }
 .comutator:disabled { opacity: .5; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .comutator, .comutator::before { transition: none; } }
@@ -514,8 +519,9 @@ body[data-vedere="setari"] :is(#discutie, #loc, #scena, footer, #graf, #raport, 
 #sertar .lucrare .ce { display: flex; align-items: flex-start; gap: 12px; }
 #sertar .lucrare input[type="checkbox"] { width: auto; min-height: 0; margin: 4px 0 0; padding: 0; flex: none; }
 /* Comutatorul din foaie rămâne comutator: regula câmpurilor din foaie (#sertar input) i-ar lua lățimea, fondul și forma. */
-#sertar input.comutator { width: 48px; height: 28px; min-height: 0; margin: 8px 0; padding: 0; flex: none; background: var(--adanc); border-radius: 14px; }
-#sertar input.comutator:checked { background: var(--plin); border-color: var(--plin-margine); }
+#sertar input.comutator { box-sizing: border-box; width: 64px; height: 44px; min-height: 0; margin: 0; padding: 0; flex: none; border: 8px solid transparent; background: var(--adanc) padding-box; border-radius: 22px; }
+#sertar input.comutator:checked { background: var(--plin) padding-box; box-shadow: inset 0 0 0 1px var(--plin-margine); }
+.comutator:focus-visible { outline-offset: -6px; }
 #sertar .lucrare.esuat .stadiu, #sertar .nota.alarma { color: var(--alarma); }
 #sertar .rezultat { display: grid; gap: 4px; }
 #sertar .linkuri { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 15px; }

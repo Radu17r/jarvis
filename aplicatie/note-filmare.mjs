@@ -2,19 +2,19 @@
 // iar seara se potrivesc cu clipurile după ora lor: nota merge la clipul în timpul căruia a fost spusă, sau la cel dinainte, dacă ai vorbit între duble.
 // Clipurile doar se citesc (numele, ora, durata). Lista ajunge în folderul de lucru al lui Jarvis, ca .md și .csv.
 import { execFile } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { basename, join } from 'node:path';
 import { PRIVAT, config } from './config.mjs';
 import { listeaza } from './card.mjs';
 
-import { parseJson } from './json-sigur.mjs';
+import { citesteJsonPastrat } from './json-sigur.mjs';
 const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`); // „1 fișier”, nu „1 fișiere” (QA texte)
 const FISIER = join(PRIVAT, 'note-filmare.json'), MAX = 3000;
 export const CLIPURI = /\.(mp4|mov|mxf|mts|m2ts|avi|mkv|braw|r3d|crm|insv|360|lrf|wav)$/i;
 
 /* ---------- Notele ---------- */
-const citeste = () => { try { const o = parseJson(readFileSync(FISIER, 'utf8')); return Array.isArray(o) ? o : []; } catch { return []; } };
+const citeste = () => { const o = citesteJsonPastrat(FISIER); return Array.isArray(o) ? o : []; }; // stricat: rămâne o copie .stricat.json
 const scrie = (l) => { writeFileSync(FISIER + '.nou', JSON.stringify(l)); renameSync(FISIER + '.nou', FISIER); };
 /** Toate notele, cele mai noi întâi. */
 export const note = () => citeste().sort((a, b) => Date.parse(b.la) - Date.parse(a.la));

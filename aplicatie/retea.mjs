@@ -1,10 +1,10 @@
 // Internetul: o verificare ieftină dacă se ajunge la serviciul motorului și coada cererilor care așteaptă întoarcerea lui.
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PRIVAT, config } from './config.mjs';
 
-import { parseJson } from './json-sigur.mjs';
+import { citesteJsonPastrat } from './json-sigur.mjs';
 /* ---------- Se ajunge la internet? ---------- */
 // O cerere HEAD la serviciul motorului ales. Orice răspuns, chiar și o eroare HTTP, înseamnă că se ajunge acolo.
 // JARVIS_NET_URL schimbă adresa verificată (teste, rețele care blochează adresa obișnuită).
@@ -38,7 +38,7 @@ export function urmaresteNet(laSchimbare, { fiecare = 30_000 } = {}) {
 
 /* ---------- Coada: cereri care au nevoie de internet, păstrate până revine ---------- */
 const FISIER = join(PRIVAT, 'coada.json'), MAXIM = 50;
-const citeste = () => { try { const l = parseJson(readFileSync(FISIER, 'utf8')); return Array.isArray(l) ? l : []; } catch { return []; } };
+const citeste = () => { const l = citesteJsonPastrat(FISIER); return Array.isArray(l) ? l : []; }; // stricat: rămâne o copie .stricat.json
 const scrie = (l) => { writeFileSync(FISIER + '.nou', JSON.stringify(l, null, 1)); renameSync(FISIER + '.nou', FISIER); };
 export const coada = () => (existsSync(FISIER) ? citeste() : []);
 /** Păstrează o cerere. Aceeași cerere pusă de două ori rămâne o singură dată. */

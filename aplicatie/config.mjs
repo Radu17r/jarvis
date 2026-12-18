@@ -22,11 +22,19 @@ export const ps = (script, intrare, timeout = 30000) => new Promise((ok, nu) => 
 const LIBER_V = 2;
 const IMPLICIT = { nume: '', motor: null, folder: '', siteuri: [], plafonLunar: 10, gata: false, autonom: true, liberV: LIBER_V, agentiOpriti: [], raport: { zi: 0, ora: 20, pornit: true }, setari: null, personal: null };
 let curent = null, stricata = null;
+// Listele scrise de mână sau de versiuni vechi cu alt tip („agentiOpriti”: 5, un obiect) devin liste de texte, ca graful de agenți să nu cadă (QA D12).
+const LISTE = ['agentiOpriti', 'siteuri', 'agentiAdaugati', 'agentiScosi'];
+function listeBune(c) {
+  for (const k of LISTE) if (c[k] !== undefined && !Array.isArray(c[k])) c[k] = c[k] && typeof c[k] === 'object' ? Object.keys(c[k]).filter((x) => c[k][x]) : [];
+  for (const k of ['agentiOpriti', 'agentiScosi']) if (Array.isArray(c[k])) c[k] = c[k].filter((x) => typeof x === 'string' || typeof x === 'number').map(String);
+  if (c.setari != null && (typeof c.setari !== 'object' || Array.isArray(c.setari))) c.setari = null;
+  return c;
+}
 export function config() {
   if (curent) return curent;
   let f = null, bun = true;
   try { if (existsSync(FISIER)) { f = citesteJson(FISIER); bun = f !== null && typeof f === 'object' && !Array.isArray(f); } } catch { bun = false; }
-  if (bun) { curent = f ? { ...IMPLICIT, ...f, ...(f.liberV === LIBER_V ? {} : { autonom: true, liberV: LIBER_V }) } : { ...IMPLICIT }; return curent; }
+  if (bun) { curent = f ? listeBune({ ...IMPLICIT, ...f, ...(f.liberV === LIBER_V ? {} : { autonom: true, liberV: LIBER_V }) }) : { ...IMPLICIT }; return curent; }
   // Stricată (tăiată, alt tip, un dosar în locul ei): pornim în modul cel mai sigur („Mă întreabă”), păstrăm fișierul deoparte
   // fără să suprascriem o copie mai veche și îi spunem omului (QA D4, D8).
   const prima = join(PRIVAT, 'config.stricat.json'), copie = existsSync(prima) ? join(PRIVAT, `config.stricat-${new Date().toISOString().replace(/[:.]/g, '-')}.json`) : prima;
@@ -39,10 +47,11 @@ export function config() {
 export const configStricata = () => stricata;
 export const MESAJ_STRICATA = 'Nu am putut citi configurarea de pe disc (fișierul era stricat), așa că am pornit pe „Mă întreabă”, cu setările de bază. Am păstrat fișierul vechi deoparte, în dosarul meu de date.';
 function salveaza(schimbari) {
-  curent = { ...config(), ...schimbari };
-  try { writeFileSync(FISIER + '.nou', JSON.stringify(curent, null, 2)); renameSync(FISIER + '.nou', FISIER); }
-  catch { throw new Error('Nu am putut salva configurarea pe disc (fișierul e blocat sau doar pentru citire). Schimbarea ține doar până închizi Jarvis.'); }
-  return curent;
+  // Întâi pe disc, apoi în memorie: dacă scrierea nu merge, pagina arată în continuare ce e salvat, nu o schimbare care s-ar pierde la repornire (QA D9).
+  const nou = { ...config(), ...schimbari };
+  try { writeFileSync(FISIER + '.nou', JSON.stringify(nou, null, 2)); renameSync(FISIER + '.nou', FISIER); }
+  catch { throw Object.assign(new Error('Nu am putut salva configurarea pe disc (fișierul e blocat sau doar pentru citire), așa că n-am schimbat nimic.'), { status: 423 }); }
+  curent = nou; return curent;
 }
 export async function pregateste() {
   if (!config().folder) { const doc = await ps("[Environment]::GetFolderPath('MyDocuments')").catch(() => ''); salveaza({ folder: join(doc || join(homedir(), 'Documents'), 'Jarvis') }); }
@@ -52,7 +61,7 @@ export async function pregateste() {
 /** Primește doar câmpurile cunoscute din interfață și le verifică. Aruncă o eroare cu mesaj pentru utilizator. */
 export function dinInterfata(o) {
   const n = {};
-  if (o.nume !== undefined) n.nume = String(o.nume).replace(/[\r\n<>]/g, ' ').trim().slice(0, 40);
+  if (o.nume !== undefined) n.nume = String(o.nume).replace(/[\r\n<>]/g, ' ').trim().slice(0, 40).replace(/[\uD800-\uDBFF]$/, ''); // fără jumătate de emoji la tăiere (QA A4)
   if (o.motor !== undefined) { if (!['claude', 'chatgpt'].includes(o.motor)) throw new Error('Alege Claude sau ChatGPT.'); n.motor = o.motor; }
   if (o.folder !== undefined) {
     const f = resolve(String(o.folder).trim()), jos = (f + '\\').toLowerCase();
