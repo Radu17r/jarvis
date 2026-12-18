@@ -196,7 +196,7 @@ test('mascarea în cerere: la model pleacă semne; ecranul și uneltele aprobate
   assert.match(ev.find((e) => e.tip === 'unealta').nume, /^date ascunse: .*iban ×1/); assert.ok(!JSON.stringify(ev.find((e) => e.tip === 'unealta')).includes('AAAA'), 'anunțul spune doar tipurile');
   S.puneSetariAtelier({ mascare: { pornit: false } }); let brut = null; await MS.cuMasca({ emite: () => {} }, async () => { brut = MS.ascunde(SENSIBIL); }); assert.equal(brut, SENSIBIL); S.puneSetariAtelier({ mascare: { pornit: true } });
   assert.equal(MS.ascunde(SENSIBIL), SENSIBIL, 'în afara unei cereri nu se schimbă nimic');
-  const c = sursa('creier.mjs'); assert.match(c, /export const ruleaza = \(text, o\) => Masca\.cuMasca\(o/); assert.equal((c.match(/Masca\.ascunde\(/g) ?? []).length, 4, 'judecata (prin SDK și directă, la API), Claude și ChatGPT'); assert.match(c, /masca\.aratAdanc\(m\.structured_output/);
+  const c = sursa('creier.mjs'); assert.match(c, /export const ruleaza = \(text, o\) => Masca\.cuMasca\(o/); assert.equal((c.match(/Masca\.ascunde\(/g) ?? []).length, 5, 'judecata (prin SDK și directă, la API), calea rapidă (1.9), Claude și ChatGPT'); assert.match(c, /masca\.aratAdanc\(m\.structured_output/);
   const p = await A.cere('mascare-proba', { text: 'IBAN RO49AAAA1B31007593840000' }); assert.equal(p.proba, 'IBAN [IBAN_1]'); assert.deepEqual(p.gasite, { iban: 1 });
 });
 

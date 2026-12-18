@@ -27,7 +27,8 @@ import { citesteMemoria, grupePentru, tineMinte, unelte } from './unelte.mjs';
 import { indiciuCasca } from './teren-setari.mjs';
 import { TREPTE, curata, ruteaza } from './web/router.mjs';
 import { acordCost, eComandaIdei, promptIdei, raspunsIdei } from './idei-server.mjs'; // reglajele TARS, carantina, „unde am rămas”, „analiză”, costul spus înainte
-import { POTRIVIRE_AFARA, carligCarantina, rezumatIntrare } from './carantina.mjs';
+import { POTRIVIRE_AFARA, carligCarantina, inveleste, rezumatIntrare, semneInjectie, sursaUneltei } from './carantina.mjs';
+import { raspundeRapid, regulaUrca } from './rapid.mjs';
 import { afara } from './urme.mjs';
 import { raspunsLocal } from './raspunsuri-locale.mjs';
 
@@ -220,6 +221,34 @@ export async function judecaDirect(text, d, { cheie, cere = fetch, ale = agentiA
   // Apelul s-a plătit chiar dacă răspunsul nu e bun: costul pleacă odată cu eroarea, ca să intre în contor.
   if (!j || !Number.isInteger(j.nivel) || j.nivel < 1 || j.nivel > 5 || (j.agent !== 'niciunul' && !ale.some((a) => a.id === j.agent))) throw Object.assign(new Error('judecătorul a răspuns altceva decât i s-a cerut'), { cost });
   return dinJudecata(d, j, cost);
+}
+const RAPID_FARA_PREAMBUL = ' Începi direct cu răspunsul: nu spui ce urmează să faci, dacă ai căutat sau de ce nu ai căutat.';
+/** Calea rapidă se potrivește: fără agent (în afară de Vreme), fără telefon, PC, fișiere, conversație veche, amintiri sau unelte care schimbă ceva. */
+export function eligibilRapid(text, d, { conversatie, lucrare } = {}) {
+  if (conversatie || d.telefon || d.pc || (d.agent && d.agent !== 'vreme') || (d.sigur && d.nivel !== 1) || (d.nivel === 1 && d.effort === 'medium')) return false;
+  if (lucrare && atasamente(lucrare).length) return false;
+  return grupePentru(text).every((g) => g === 'vreme');
+}
+/**
+ * Rulează cererea pe calea rapidă. Întoarce {text, cost} la răspuns, {urca, cost} când Haiku o urcă, null la orice eroare (cererea ia calea obișnuită).
+ * `laPrimul` anunță decizia chiar înainte de primul text sau prima unealtă, ca la o urcare să nu apară o decizie greșită.
+ */
+async function peCaleaRapida(text, d, { rap, emite, opreste, lucrare, deDecis, laPrimul }) {
+  const av = d.agent === 'vreme' ? agent('vreme') : null, ale = agentiActivi().filter((a) => a.val === 1);
+  const prog = unelte().find((u) => u.nume === 'prognoza'), cuPrognoza = av || grupePentru(text).includes('vreme');
+  const pazit = prog && { ...prog, ruleaza: async (a) => { const r = String(await prog.ruleaza(a)), sursa = sursaUneltei('mcp__jarvis__prognoza'); if (!sursa) return r; try { afara(lucrare, { unealta: 'mcp__jarvis__prognoza', sursa, ce: rezumatIntrare(a), injectie: semneInjectie(r) }); } catch (e) { console.error(e); } return inveleste(r, sursa); } };
+  let anuntat = false; const em = (e) => { if (!anuntat) { anuntat = true; laPrimul(); } emite(e); };
+  try {
+    const r = await raspundeRapid({ cheie: rap.cheie ?? await cheia('claude'), ...(rap.cere ? { cere: rap.cere } : {}), semnal: opreste.signal, emite: em,
+      sistem: despre() + CAUTARE + ' Răspunzi în 1-3 propoziții.' + RAPID_FARA_PREAMBUL, unelte: cuPrognoza && pazit ? [pazit] : [], urca: deDecis ? ale : null,
+      mesaj: Masca.ascunde(cuContext(text, { acum: despreAcum(), cunostinte: av ? promptAgent(av) : '' })) + (deDecis ? regulaUrca(ale) : ''), // datele sensibile pleacă doar ca semne
+      observa: (x) => { try { afara(lucrare, { ...x, sursa: sursaUneltei(x.unealta) ?? x.sursa }); } catch (e) { console.error(e); } } });
+    cheltuit(r.cost, r.cautari); return r;
+  } catch (e) {
+    if (e.cost) cheltuit(e.cost); if (opreste.signal.aborted) throw e;
+    console.error('calea rapidă:', e.message); if (e.aInceput) emite({ tip: 'unealta', nume: 'Claude' }); // textul început se șterge; răspunsul vine pe calea obișnuită
+    return null;
+  }
 }
 // Pe abonament nu există cheie: judecata trece prin SDK, ca orice altă cerere.
 async function judeca(query, text, d, env) {
@@ -537,6 +566,14 @@ async function ruleazaCuMasca(text, { autonom, emite, cereAcord, opreste, testMe
   }
 
   if (!testMediu && !instalat('claude')) return greseala('Claude nu e instalat încă. Deschide Setări, apoi pașii de configurare.');
+  // Calea rapidă (rapid.mjs): cererile mici din creditul API merg direct la API. Când regulile nu sunt sigure, același apel ține loc de judecător: Haiku răspunde sau urcă cererea.
+  const rap = fortat?.rapid ?? (testMediu ? null : {});
+  const pr = rap && eligibilRapid(text, d, { conversatie, lucrare }) ? aplicaPlata({ ...d, ...TREPTE[1], nivel: 1, agent: d.agent }, s, S.plata, agent(d.agent)?.nume) : null;
+  if (pr && !pr.eroare && pr.d.portofel === 'api' && s.api && s.creditApi > 0) {
+    const r = await peCaleaRapida(text, d, { rap, emite, opreste, lucrare, deDecis: !d.sigur, laPrimul: () => { d = { ...pr.d, ...TREPTE[1], nivel: 1, sigur: true, motiv: d.sigur ? d.motiv : 'a decis Haiku, regulile nu erau sigure' }; decizie(); emite({ tip: 'pas', agent: d.agent }); } });
+    if (r?.text) return incheie(r.text, r.cost);
+    if (r?.urca) { const j = dinJudecata(d, r.urca, r.cost); d = { ...j, ...ruteaza(text, { ...pentruRouter, nivelFix: j.nivel, agentFix: j.agent }), motiv: j.motiv }; }
+  }
   const sdk = await incarca('claude'), { query } = sdk; puneGranita(sdk.SYSTEM_PROMPT_DYNAMIC_BOUNDARY);
   const env = async (p) => testMediu ?? { ...mediuCurat(), ...(p === 'api' ? { ANTHROPIC_API_KEY: await cheia('claude') } : {}) };
   const plafonAtins = () => !testMediu && s.api && s.creditApi <= 0 && !s.abonament;

@@ -50,7 +50,7 @@ test('R2 + carantina: o sesiune Claude are paznicul claselor înaintea oricărui
 test('mascarea acoperă toate drumurile spre model, și judecata directă; ce se schimbă de la o cerere la alta stă după granița promptului stabil', () => {
   const s = sursa('creier.mjs');
   const jd = s.slice(s.indexOf('judecaDirect')); assert.match(s.slice(s.indexOf('async function judecaDirect') >= 0 ? s.indexOf('async function judecaDirect') : s.search(/judecaDirect\s*=/)).slice(0, 2500), /Masca\.ascunde\(/, 'judecata directă maschează textul'); assert.ok(jd.length > 0);
-  assert.equal((s.match(/Masca\.ascunde\(/g) ?? []).length, 4);
+  assert.equal((s.match(/Masca\.ascunde\(/g) ?? []).length, 5); // și calea rapidă (1.9)
   // Modul cască se schimbă din mers: indiciul lui e în partea dinamică, nu în promptul stabil.
   const stabil = s.slice(s.indexOf('\nfunction despre() {'), s.indexOf('\n}', s.indexOf('\nfunction despre() {')));
   assert.doesNotMatch(stabil, /indiciuCasca\(\)/); assert.match(s, /export const despreAcum = \(\) => `[^`]*\$\{indiciuCasca\(\)\}`/);

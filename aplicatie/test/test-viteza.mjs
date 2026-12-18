@@ -116,5 +116,78 @@ test('în aplicație: răspunsul fără model pleacă pe loc, gratuit, fără ni
   const v = await cer('Ce versiune ești?'); assert.match(v.gata.raspuns, /^Rulez versiunea \d+\.\d+\.\d+ a aplicației Jarvis\.$/); assert.equal(SDK.apeluri.length, 0);
 });
 
+/* ---------- 3. Calea rapidă: Haiku direct la API, răspunde sau urcă ---------- */
+const enc = new TextEncoder();
+const sse = (evs) => ({ ok: true, status: 200, body: new ReadableStream({ start(c) { for (const e of evs) c.enqueue(enc.encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`)); c.close(); } }) });
+const blocText = (i, bucati) => [{ type: 'content_block_start', index: i, content_block: { type: 'text', text: '' } }, ...bucati.map((t) => ({ type: 'content_block_delta', index: i, delta: { type: 'text_delta', text: t } })), { type: 'content_block_stop', index: i }];
+const mesajSse = (blocuri, oprire = 'end_turn', u = { input_tokens: 1000, cache_read_input_tokens: 2000, cache_creation_input_tokens: 0 }, iesire = 20, extra = {}) => sse([{ type: 'message_start', message: { usage: u } }, ...blocuri, { type: 'message_delta', delta: { stop_reason: oprire }, usage: { output_tokens: iesire, ...extra } }, { type: 'message_stop' }]);
+/** Dublul API-ului: joacă răspunsurile pe rând și ține minte cererile. */
+const apiDublu = (...raspunsuri) => { const cereri = []; return { cereri, cere: async (u, o) => { cereri.push({ u, o, corp: JSON.parse(o.body) }); const r = raspunsuri[Math.min(cereri.length, raspunsuri.length) - 1]; return typeof r === 'function' ? r() : r; } }; };
+const R3 = await import('../rapid.mjs');
+test('calea rapidă: o cerere sigură de nivel 1 pe credit API merge direct la API, fără procesul Claude Code; gândire oprită, efort mic, instrucțiunile în cache', async () => {
+  SDK.apeluri = []; SDK.judecati = []; const api = apiDublu(() => mesajSse(blocText(0, ['Leonardo ', 'da Vinci.'])));
+  const r = await cer('Cine a pictat Gioconda?', { plata: 'automat', rapid: { cheie: 'sk-ant-proba', cere: api.cere } });
+  assert.equal(r.gata?.raspuns, 'Leonardo da Vinci.'); assert.equal(r.text, 'Leonardo da Vinci.'); assert.equal(SDK.apeluri.length, 0); assert.equal(SDK.judecati.length, 0);
+  assert.equal(r.decizii.length, 1); assert.equal(r.decizie.model, 'Haiku 5.5'); assert.equal(r.decizie.portofel, 'api'); assert.equal(r.decizie.nivel, 1);
+  assert.ok(r.ev.findIndex((e) => e.tip === 'decizie') < r.ev.findIndex((e) => e.tip === 'text'), 'decizia vine înaintea textului');
+  assert.ok(Math.abs(r.gata.cost - (1000 * 0.10 + 2000 * 0.01 + 20 * 0.50) / 1e6) < 1e-12, 'costul din tokeni, cu citirea din cache');
+  const { u, o, corp } = api.cereri[0]; assert.equal(u, 'https://api.anthropic.com/v1/messages'); assert.equal(o.headers['x-api-key'], 'sk-ant-proba');
+  assert.equal(corp.model, 'claude-haiku-5-5'); assert.deepEqual(corp.thinking, { type: 'disabled' }); assert.deepEqual(corp.output_config, { effort: 'low' }); assert.equal(corp.max_tokens, 300); assert.equal(corp.stream, true);
+  assert.deepEqual(corp.system[0].cache_control, { type: 'ephemeral' }); assert.match(corp.system[0].text, /Ai căutare pe internet/); assert.match(corp.system[0].text, /Carantina/, 'regula de carantină e în instrucțiuni');
+  assert.doesNotMatch(corp.system[0].text, /cheltuit luna asta|Ultimul răspuns dat/, 'partea schimbătoare stă în mesaj, nu în prefixul din cache');
+  assert.deepEqual(corp.tools.map((t) => t.name), ['web_search'], 'doar căutarea: nimic care scrie sau trimite'); assert.equal(corp.temperature, undefined);
+  assert.doesNotMatch(corp.messages[0].content, /⟦URC/, 'o cerere sigură nu primește regula de urcare');
+});
+test('calea rapidă ține loc de judecător: Haiku urcă cererea cu un semn, fluxul se oprește, iar cererea merge pe nivelul ales, fără a doua judecată', async () => {
+  SDK.apeluri = []; SDK.judecati = []; SDK.joaca = () => bine('Iată textul.');
+  const api = apiDublu(() => mesajSse(blocText(0, ['⟦UR', 'C 2 niciunul⟧'])));
+  const r = await cer('Spune-mi o glumă scurtă despre fotografi.', { rapid: { cheie: 'k', cere: api.cere } });
+  assert.equal(api.cereri.length, 1); assert.match(api.cereri[0].corp.messages[0].content, /⟦URC n agent⟧/); assert.equal(SDK.judecati.length, 0, 'judecătorul separat nu mai e chemat');
+  assert.equal(r.text.includes('⟦'), false, 'semnul nu ajunge pe ecran'); assert.equal(r.decizii.length, 1, 'o singură decizie, cea bună');
+  assert.equal(r.decizie.nivel, 2); assert.equal(r.decizie.model, 'Sonnet 5.5'); assert.match(r.decizie.motiv, /a decis Haiku/); assert.equal(SDK.apeluri.length, 1); assert.equal(r.gata.raspuns, 'Iată textul.');
+  // Când Haiku răspunde, cererea nesigură se încheie acolo: decizia e nivelul 1.
+  SDK.apeluri = []; const api2 = apiDublu(() => mesajSse(blocText(0, ['Un fotograf ', 'intră într-un bar.'])));
+  const r2 = await cer('Spune-mi o glumă scurtă despre fotografi.', { rapid: { cheie: 'k', cere: api2.cere } });
+  assert.equal(r2.gata.raspuns, 'Un fotograf intră într-un bar.'); assert.equal(SDK.apeluri.length, 0); assert.equal(r2.decizie.nivel, 1); assert.match(r2.decizie.motiv, /a decis Haiku/);
+});
+test('calea rapidă cade fără urme: la eroare înainte de text ia calea obișnuită (cu judecătorul din 1.8 dacă trebuie); după un început de text îl șterge', async () => {
+  SDK.apeluri = []; SDK.judecati = []; SDK.joaca = () => bine('Pe calea obișnuită.');
+  const rau = apiDublu({ ok: false, status: 529, json: async () => ({ error: { type: 'overloaded_error' } }) });
+  const r = await cer('Cine a pictat Gioconda?', { rapid: { cheie: 'k', cere: rau.cere } }); assert.equal(r.gata.raspuns, 'Pe calea obișnuită.'); assert.equal(SDK.apeluri.length, 1); assert.equal(SDK.apeluri[0].model, 'claude-haiku-5-5');
+  SDK.judecata = { nivel: 2, agent: 'niciunul' }; SDK.apeluri = [];
+  const n = await cer('Spune-mi o glumă scurtă despre fotografi.', { rapid: { cheie: 'k', cere: rau.cere } }); assert.equal(SDK.judecati.length, 1, 'judecătorul din 1.8 rămâne rezerva'); assert.equal(n.decizie.nivel, 2);
+  // Fluxul se rupe după primul cuvânt: textul început e șters (o „unealtă” golește rândul), apoi vine răspunsul obișnuit.
+  SDK.judecata = null; SDK.apeluri = []; const rupt = apiDublu(() => ({ ok: true, status: 200, body: new ReadableStream({ start(c) { c.enqueue(enc.encode(`data: ${JSON.stringify({ type: 'message_start', message: { usage: { input_tokens: 10 } } })}\n\n`)); for (const e of blocText(0, ['Leo'])) c.enqueue(enc.encode(`data: ${JSON.stringify(e)}\n\n`)); setTimeout(() => c.error(new Error('rețea')), 30); } }) }));
+  const m = await cer('Cine a pictat Gioconda?', { rapid: { cheie: 'k', cere: rupt.cere } }); const iT = m.ev.findIndex((e) => e.tip === 'text'), iU = m.ev.findIndex((e) => e.tip === 'unealta');
+  assert.ok(iT >= 0 && iU > iT, 'începutul e șters'); assert.equal(m.gata.raspuns, 'Pe calea obișnuită.');
+});
+test('calea rapidă doar unde e sigur: nu pe abonament, nu cu agenți, telefon, fișiere, conversații vechi, amintiri sau unelte care schimbă ceva', async () => {
+  const api = apiDublu(() => mesajSse(blocText(0, ['Da.']))); SDK.joaca = () => bine('Pe abonament.');
+  await cer('Cine a pictat Gioconda?', { plata: 'abonament', rapid: { cheie: 'k', cere: api.cere } }); assert.equal(api.cereri.length, 0);
+  await cer('Cine a pictat Gioconda?', { stare: { api: false }, rapid: { cheie: 'k', cere: api.cere } }); assert.equal(api.cereri.length, 0);
+  const el = (t, d, o) => creier.eligibilRapid(t, { nivel: 1, sigur: true, agent: null, ...d }, o);
+  assert.equal(el('Cine a pictat Gioconda?'), true); assert.equal(el('ce vreme e mâine la Cluj', { agent: 'vreme' }), true);
+  assert.equal(el('x', { agent: 'windows' }), false); assert.equal(el('x', { telefon: true }), false); assert.equal(el('x', { pc: true }), false); assert.equal(el('x', {}, { conversatie: 'c1' }), false);
+  assert.equal(el('unde am rămas cu proiectul', { effort: 'medium' }), false, 'amintirile caută în conversații, pe calea obișnuită'); assert.equal(el('x', { nivel: 2 }), false);
+  assert.equal(el('cât am cheltuit pe credite de generare la proiect'), false, 'o grupă de unelte proprii (bugete) cere calea obișnuită');
+  assert.equal(el('x', { sigur: false, nivel: 3 }), true, 'cele nesigure trec pe aici: Haiku hotărăște');
+});
+test('calea rapidă: unealta prognoza rulează pe calculator, rezultatul se întoarce la model, căutarea se notează ca venită din afară', async () => {
+  const pasi = [{ type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'tu_1', name: 'prognoza', input: {} } }, { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: '{"loc":"Cluj",' } }, { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: '"zile":2}' } }, { type: 'content_block_stop', index: 0 }];
+  const unelte = [{ nume: 'prognoza', descriere: 'vreme', schema: { type: 'object', required: ['loc', 'zile'], properties: { loc: { type: 'string' }, zile: { type: 'integer' } } }, ruleaza: async (a) => `Mâine la ${a.loc}: 3 grade, vânt 10 km/h.` }];
+  const api = apiDublu(() => mesajSse(pasi, 'tool_use'), () => mesajSse(blocText(0, ['Mâine sunt 3 grade.']), 'end_turn', { input_tokens: 50 }, 10, { server_tool_use: { web_search_requests: 1 } }));
+  const ev = [], vazute = []; const r = await R3.raspundeRapid({ cheie: 'k', cere: api.cere, sistem: 'S', mesaj: 'M', unelte, emite: (e) => ev.push(e), observa: (x) => vazute.push(x) });
+  assert.equal(r.text, 'Mâine sunt 3 grade.'); assert.equal(api.cereri.length, 2); assert.equal(r.cautari, 1);
+  const doi = api.cereri[1].corp.messages; assert.equal(doi[1].role, 'assistant'); assert.deepEqual(doi[1].content[0], { type: 'tool_use', id: 'tu_1', name: 'prognoza', input: { loc: 'Cluj', zile: 2 } });
+  assert.deepEqual(doi[2].content[0], { type: 'tool_result', tool_use_id: 'tu_1', content: 'Mâine la Cluj: 3 grade, vânt 10 km/h.' });
+  assert.equal(api.cereri[0].corp.tools[1].input_schema.additionalProperties, false); assert.ok(ev.some((e) => e.tip === 'unealta' && e.nume === 'mcp__jarvis__prognoza'));
+  assert.ok(Math.abs(r.cost - ((1000 * 0.10 + 2000 * 0.01 + 20 * 0.5) / 1e6 + (50 * 0.10 + 10 * 0.5) / 1e6 + 0.01)) < 1e-12, 'costul: ambele runde și căutarea');
+  // O unealtă necunoscută cerută de model nu rulează nimic; o cerere fără cheie nu pleacă.
+  const api2 = apiDublu(() => mesajSse([{ ...pasi[0], content_block: { type: 'tool_use', id: 'tu_2', name: 'trimite_mail', input: {} } }, pasi[3]], 'tool_use'), () => mesajSse(blocText(0, ['Nu pot.'])));
+  await R3.raspundeRapid({ cheie: 'k', cere: api2.cere, sistem: 'S', mesaj: 'M', unelte }); assert.equal(api2.cereri[1].corp.messages[2].content[0].content, 'Unealta aceasta nu există.');
+  await assert.rejects(R3.raspundeRapid({ cheie: '', sistem: 'S', mesaj: 'M' }), /fără cheie/);
+  void vazute;
+});
+
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }
 rmSync(D, { recursive: true, force: true, maxRetries: 3 }); console.log(`\n${teste.length - rele} din ${teste.length} teste trecute.`); process.exit(rele ? 1 : 0);
