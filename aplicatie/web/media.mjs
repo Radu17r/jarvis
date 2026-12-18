@@ -1,11 +1,12 @@
 // Studio, în foaia din dreapta: randările și exporturile, previzualizarea cu „Aprob” și observații pe timecod, spațiul pe discuri și modul filmare.
 // Aceeași pagină pe calculator și pe telefon; datele le face calculatorul (media-server.mjs). app.mjs cheamă porneste() o dată, eveniment(e) pentru ce vine de la calculator și laLimba().
+import { cuFereastra, scrieCalea } from './alege-cale.mjs';
 import { limbaAscultare, loc, t, tn } from './i18n.mjs';
 import './texte-media.mjs';
 
 let o = { pePC: true, leg: () => null, local: null }, S = null, fila = 'randari', vazut = null, ceasReincarcare = null;
 const $ = (s) => document.querySelector(s), GB = 1073741824, MB = 1048576;
-const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (v == null) continue; if (k.startsWith('aria-') || k === 'role' || k === 'for') e.setAttribute(k, v); else e[k] = v; } e.append(...copii.flat().filter((x) => x != null)); return e; };
+const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (v == null) continue; if (k.startsWith('aria-') || k === 'role' || k === 'for') e.setAttribute(k, v); else e[k] = v; } e.append(...copii.flat(Infinity).filter((x) => x != null)); return e; };
 const nota = (text, clasa = 'nota') => h('p', { className: clasa, textContent: text });
 const buton = (text, onclick, clasa = 'buton mic') => h('button', { type: 'button', className: clasa, textContent: text, onclick });
 
@@ -60,7 +61,7 @@ function deseneaza() {
   if (!deschis() || !S) return;
   if (player && fila === 'previz') return player.aduLaZi(S.previz.find((p) => p.id === player.id));
   const sus = $('#sertar').scrollTop;
-  corp.replaceChildren(...({ randari: filaRandari, previz: filaPreviz, disc: filaDisc, filmare: filaFilmare })[fila]().flat().filter(Boolean));
+  corp.replaceChildren(...({ randari: filaRandari, previz: filaPreviz, disc: filaDisc, filmare: filaFilmare })[fila]().flat(Infinity).filter(Boolean));
   $('#sertar').scrollTop = sus;
 }
 const pune = (schimbare) => incearca(() => cere('setari', { pune: schimbare }));
@@ -83,7 +84,7 @@ function filaRandari() {
     R.lista.length ? h('ul', { className: 'md-lista' }, R.lista.map(randRandare)) : R.foldere.length ? nota(t('md.r.gol')) : null,
     h('h3', { textContent: t('md.r.foldere') }), nota(t('md.r.foldere.nota')),
     o.pePC ? [f.foldere.length ? h('ul', { className: 'md-lista' }, f.foldere.map((d) => h('li', {}, h('b', { textContent: d.nume || numeDosar(d.cale) }), nota(d.cale), h('div', { className: 'butoane' }, buton(t('md.scoate'), () => pune({ randari: { foldere: f.foldere.filter((x) => x.cale !== d.cale) } }), 'intreaba'))))) : null,
-      h('div', { className: 'butoane' }, buton(t('md.r.adauga'), () => incearca(() => cere('folder-alege')))),
+      h('div', { className: 'butoane' }, buton(t('md.r.adauga'), () => incearca(cuFereastra(spune, () => cere('folder-alege'))))), o.pePC ? scrieCalea({ laFolosire: (c) => incearca(() => cere('folder-alege', { cale: c })) }) : null,
       comutator(t('md.r.pornit'), f.pornit, (v) => pune({ randari: { pornit: v } })),
       comutator(t('md.r.intreaba'), f.intreaba, (v) => pune({ randari: { intreaba: v } }), t('md.r.intreaba.nota')),
       camp(t('md.r.stabil'), f.stabilSec, (v) => pune({ randari: { stabilSec: Number(v) } }), { type: 'number', min: 5, max: 600, inputMode: 'numeric' }),
@@ -105,7 +106,8 @@ function filaPreviz() {
   const fa = (date) => incearca(() => cere('previz-fa', { ...date, anunta: false }));
   return [
     S.ffmpeg ? nota(t('md.p.nota')) : nota(t('md.p.faraffmpeg'), 'nota alarma'),
-    S.ffmpeg ? h('div', { className: 'butoane' }, areExport ? buton(t('md.p.ultimul'), () => fa({})) : null, o.pePC ? buton(t('md.p.alege'), async () => { const r = await incearca(() => cere('clip-alege')); if (r?.fisier) fa({ sursa: r.fisier }); }) : null) : null,
+    S.ffmpeg ? h('div', { className: 'butoane' }, areExport ? buton(t('md.p.ultimul'), () => fa({})) : null, o.pePC ? buton(t('md.p.alege'), async () => { const r = await incearca(cuFereastra(spune, () => cere('clip-alege'))); if (r?.fisier) fa({ sursa: r.fisier }); }) : null) : null,
+    S.ffmpeg && o.pePC ? scrieCalea({ fel: 'fisier', laFolosire: (c) => fa({ sursa: c }) }) : null,
     S.previz.length ? h('ul', { className: 'md-lista' }, S.previz.map(randPreviz)) : nota(t('md.p.gol')),
     o.pePC ? [h('h3', { textContent: t('md.p.setari') }),
       comutator(t('md.p.lan'), f.lan, (v) => pune({ previz: { lan: v } }), t('md.p.lan.nota')),

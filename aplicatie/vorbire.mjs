@@ -6,6 +6,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PRIVAT, config } from './config.mjs';
 import { setari } from './setari.mjs';
+import { dinCamp, numeDinDate, surseReale, vocabular as faVocabular } from './vocabular.mjs';
 
 const simplu = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const cuvinte = (t) => String(t).match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? [];
@@ -68,7 +69,7 @@ const GOL = () => ({ v: 1, corectii: [], cuvinte: {}, pauze: [], taiate: [], mes
  * @param {{fisier: string, personale?: () => {gresit: string, corect: string}[], pornit?: () => boolean, acum?: () => number}} o
  * `personale` sunt corecturile din configurarea proprietarului: sigure din prima, dar se pot șterge ca oricare alta.
  */
-export function creeazaVorbire({ fisier, personale = () => [], pornit = () => true, acum = () => Date.now() }) {
+export function creeazaVorbire({ fisier, personale = () => [], pornit = () => true, acum = () => Date.now(), vocab = () => ({ manual: [], nume: [] }) }) {
   let d = null, ultima = null; // ultimul mesaj spus cu vocea: rămâne doar în memorie, două minute
   const citeste = () => { if (d) return d; try { d = existsSync(fisier) ? { ...GOL(), ...JSON.parse(readFileSync(fisier, 'utf8')) } : GOL(); } catch { d = GOL(); } return d; };
   const scrie = () => { d.la = new Date(acum()).toISOString(); try { writeFileSync(fisier + '.nou', JSON.stringify(d)); renameSync(fisier + '.nou', fisier); } catch (e) { console.error('Nu am putut scrie ce am învățat despre vorbire:', e.message); } };
@@ -154,12 +155,14 @@ export function creeazaVorbire({ fisier, personale = () => [], pornit = () => tr
 
   /** Cuvintele date recunoașterii, ca să le scrie corect: formele bune din corecturi și numele folosite de cel puțin trei ori. */
   function hotwords(max = 30) {
-    if (!pornit()) return [];
+    // Fără învățare rămân doar cuvintele scrise de om și numele din date.
+    if (!pornit()) { const v = vocab() ?? {}; return faVocabular({ manual: v.manual ?? [], nume: v.nume ?? [] }, { max, litere: 320 }); }
     const s = citeste(), r = new Map();
     for (const c of corectii()) if (c.sigura) for (const w of [c.corect]) r.set(simplu(w), w);
     for (const [k, e] of Object.entries(s.cuvinte).filter(([, e]) => e.n >= 3).sort((a, b) => b[1].n - a[1].n)) if (!r.has(simplu(k))) r.set(simplu(k), k);
-    const l = []; let lung = 0; for (const w of r.values()) { if (l.length >= max || lung + w.length > 320) break; l.push(w); lung += w.length + 2; }
-    return l;
+    // Vocabularul personal (vocabular.mjs): cuvintele scrise de om primele, apoi ce s-a învățat, apoi numele din date.
+    const v = vocab() ?? {};
+    return faVocabular({ manual: v.manual ?? [], nume: [...r.values(), ...(v.nume ?? [])] }, { max, litere: 320 });
   }
 
   /** Cât se așteaptă după tăcere, în ms: `scurt` după o bucată încheiată, `lung` cât încă se aude ceva, `local` pentru înregistrarea locală,
@@ -213,4 +216,8 @@ export function citesteVoce(v) {
 }
 
 /** Cea a acestui Jarvis: fișierul stă în folderul de date; corecturile personale vin din configurarea proprietarului. */
-export const vorbire = creeazaVorbire({ fisier: join(PRIVAT, 'vorbire.json'), personale: () => config().personal?.vorbire?.corectii ?? [], pornit: () => setari().voce.invata !== false });
+// Numele din date se recitesc cel mult o dată pe minut, în fundal; cuvintele scrise de om se văd pe loc.
+let numeDate = [], cititeLa = 0;
+const numeProaspete = () => { if (Date.now() - cititeLa > 60_000) { cititeLa = Date.now(); numeDinDate(surseReale(PRIVAT)).then((l) => { numeDate = l; }, () => {}); } return numeDate; };
+export const vocabularPersonal = () => ({ manual: dinCamp(setari().voce.cuvinte), nume: numeProaspete() });
+export const vorbire = creeazaVorbire({ fisier: join(PRIVAT, 'vorbire.json'), personale: () => config().personal?.vorbire?.corectii ?? [], pornit: () => setari().voce.invata !== false, vocab: vocabularPersonal });

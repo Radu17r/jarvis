@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const D = mkdtempSync(join(tmpdir(), 'jarvis-media-')); process.env.JARVIS_DATE = join(D, 'date'); process.env.JARVIS_FARA_CEASURI = '1'; mkdirSync(process.env.JARVIS_DATE);
+const D = mkdtempSync(join(tmpdir(), 'jarvis-media-')); process.env.JARVIS_DATE = join(D, 'date'); process.env.JARVIS_FARA_CEASURI = '1'; process.env.JARVIS_TOATE_MODULELE = '1'; mkdirSync(process.env.JARVIS_DATE);
 writeFileSync(join(process.env.JARVIS_DATE, 'config.json'), JSON.stringify({ nume: 'Ana', motor: 'claude', folder: join(D, 'lucru'), gata: true }));
 const AICI = join(dirname(fileURLToPath(import.meta.url)), '..'), sursa = (...f) => readFileSync(join(AICI, ...f), 'utf8');
 const teste = [], test = (n, f) => teste.push([n, f]);

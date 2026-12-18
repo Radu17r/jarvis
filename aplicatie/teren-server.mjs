@@ -1,8 +1,12 @@
 // „Teren”, legat de server într-un singur loc: paznicul cardurilor și sănătatea discurilor, notele de filmare, orele pe proiect,
 // vremea pentru cadre și vânt cu jurnalul de ieșiri, modul cască și telefonul ca telecomandă pentru previzualizările din Studio.
 // server.mjs îl leagă cu câteva rânduri; logica stă în card.mjs, note-filmare.mjs, ore-proiect.mjs, vant.mjs și teren-setari.mjs.
-import { basename } from 'node:path';
+import { statSync } from 'node:fs';
+import { basename, isAbsolute, resolve } from 'node:path';
 import { ps } from './config.mjs';
+import { ceasActiv, poarta, pornit } from './module.mjs';
+import { alegeDosar as alegeNativ, scriptDosar } from './alegeri-native.mjs';
+import * as K from './clienti.mjs';
 import * as C from './card.mjs';
 import * as N from './note-filmare.mjs';
 import * as O from './ore-proiect.mjs';
@@ -13,14 +17,31 @@ import { lucrari } from './lucrari.mjs';
 import { puneSetariTeren, setariTeren } from './teren-setari.mjs';
 
 // De pe telefon se văd toate și se fac cele care nu cer o cale de pe calculator (destinația, un dosar ales).
-const DE_PE_TELEFON = new Set(['stare', 'card-copiaza', 'card-opreste', 'sanatate', 'nota', 'nota-sterge', 'note-lista', 'ore-porneste', 'ore-opreste', 'ore-adauga', 'ore-sterge', 'ore-intrari',
+const DE_PE_TELEFON = new Set(['stare', 'card-copiaza', 'card-opreste', 'sanatate', 'nota', 'nota-sterge', 'note-lista', 'ore-proiect-nou', 'ore-porneste', 'ore-opreste', 'ore-adauga', 'ore-sterge', 'ore-intrari',
   'vreme-loc', 'vreme-loc-sterge', 'vreme-cadru', 'vreme-cadru-sterge', 'vreme-cauta', 'iesire', 'iesire-sterge', 'casca', 'tc-comanda', 'tc-marcheaza', 'note-decalaj']);
 let semnaleaza = () => {}, anunta = () => {}, intreaba = null, ceasuri = [], copiere = null, ultimaCautare = null, tc = null, oreCache = null;
 const eObiect = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const pc = (dePe) => dePe === 'calculator';
 const doarPC = (dePe) => { if (!pc(dePe)) throw new Error('Asta se face doar de pe calculator.'); };
 const semn = (ce, extra = {}) => semnaleaza({ tip: 'teren', ce, ...extra });
-const ALEGE_DOSAR = (titlu) => `Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d = New-Object Windows.Forms.FolderBrowserDialog; $d.Description = '${titlu}'; if ($d.ShowDialog($f) -eq 'OK') { $d.SelectedPath }`;
+// Fereastra de alegere a unui dosar, în fața tuturor (alegeri-native.mjs). Renunțarea întoarce un text gol.
+export const ALEGE_DOSAR = scriptDosar;
+async function alegeDosar(titlu) { return alegeNativ(titlu); }
+/** O cale scrisă de mână: trebuie să fie un dosar care există pe calculator. */
+export function dosarScris(v) {
+  const c = String(v ?? '').trim().replace(/^"(.*)"$/, '$1'); if (!c) throw new Error('Scrie calea dosarului, de exemplu D:\\Copii carduri.');
+  if (!isAbsolute(c)) throw new Error('Scrie calea întreagă, cu litera discului, de exemplu D:\\Copii carduri.');
+  let st = null; try { st = statSync(c); } catch {} if (!st?.isDirectory()) throw new Error(`Nu găsesc dosarul „${c.slice(0, 120)}”.`);
+  return resolve(c);
+}
+/** Un proiect nou, direct din Ore: clientul se găsește după nume sau se face; fără client, „Proiecte proprii”. Întoarce id-ul proiectului. */
+function proiectNou({ titlu, client }) {
+  const t = String(titlu ?? '').trim(); if (!t) throw new Error('Scrie numele proiectului.');
+  const nume = String(client ?? '').trim() || 'Proiecte proprii', simplu = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  const d = K.citeste(), c = d.clienti.find((x) => simplu(x.nume) === simplu(nume)) ?? K.schimba('client-pune', { nume });
+  const p = c.proiecte?.find((x) => simplu(x.titlu) === simplu(t)) ?? K.schimba('proiect-pune', { client: c.id, titlu: t });
+  return { id: p.id, titlu: p.titlu, client: c.nume };
+}
 
 /* ---------- Ce arată foaia ---------- */
 const faraCale = (r) => ({ ...r, sursa: basename(r.sursa) || r.sursa.slice(0, 3), destinatie: basename(r.destinatie), raport: '' });
@@ -83,13 +104,19 @@ function stareTc(date) {
 /** Toate cererile foii, de pe calculator și de pe telefon. Aruncă erori cu mesaj pentru om. */
 export async function cere(ce, date = {}, dePe = 'calculator') {
   if (!eObiect(date)) date = {};
+  poarta('teren', ce); // o funcție oprită din Setări › Funcții: comanda nu se face
   if (!pc(dePe) && !DE_PE_TELEFON.has(ce)) throw new Error('Asta se face doar de pe calculator.');
   const gata = async (ce2) => { semn(ce2); return stareTeren(dePe); };
   switch (ce) {
     case 'stare': return stareTeren(dePe);
     case 'setari': puneSetariTeren(date.pune); return gata('setari');
-    case 'card-destinatie': { const f = await ps(ALEGE_DOSAR('Alege unde se fac copiile cardurilor (Jarvis face câte un dosar nou pentru fiecare card)'), '', 300_000); if (f) puneSetariTeren({ card: { destinatie: f } }); return gata('setari'); }
-    case 'card-alege': return { tip: 'teren', dosar: await ps(ALEGE_DOSAR('Alege cardul sau dosarul de copiat (doar citesc din el)'), '', 300_000) };
+    case 'card-destinatie': {
+      // Cu `cale`: calea scrisă de mână. Altfel fereastra de alegere; renunțarea nu schimbă nimic și se spune.
+      const f = date.cale !== undefined ? dosarScris(date.cale) : await alegeDosar('Alege unde se fac copiile cardurilor (Jarvis face câte un dosar nou pentru fiecare card)');
+      if (!f) return { ...(await stareTeren(dePe)), anulat: true };
+      puneSetariTeren({ card: { destinatie: f } }); return { ...(await gata('setari')), destinatie: f };
+    }
+    case 'card-alege': return { tip: 'teren', dosar: await alegeDosar('Alege cardul sau dosarul de copiat (doar citesc din el)') };
     case 'card-copiaza': {
       // De pe telefon: doar un disc văzut acum care arată a card. De pe calculator: și un dosar ales.
       const disc = String(date.disc ?? '').toUpperCase(), d = C.litereAcum().find((x) => x.disc === disc);
@@ -107,7 +134,8 @@ export async function cere(ce, date = {}, dePe = 'calculator') {
       const s = setariTeren().note, r = await N.faLista(dosar, { decalajSec: s.decalajSec, fereastraMin: s.fereastraMin, ffprobe: await P.program('ffprobe') });
       return { ...(await stareTeren(dePe)), lista: pc(dePe) ? r : { ...r, md: basename(r.md), csv: basename(r.csv) } };
     }
-    case 'note-alege': return { tip: 'teren', dosar: await ps(ALEGE_DOSAR('Alege dosarul cu clipurile filmării (doar citesc din el)'), '', 300_000) };
+    case 'note-alege': return { tip: 'teren', dosar: await alegeDosar('Alege dosarul cu clipurile filmării (doar citesc din el)') };
+    case 'ore-proiect-nou': { const p = proiectNou(date); if (date.porneste !== false) O.porneste(p.id); return { ...(await gata('ore')), proiectNou: p, pornit: date.porneste !== false ? p.titlu : null }; }
     case 'ore-porneste': { const r = O.porneste(date.proiect); return { ...(await gata('ore')), pornit: r.proiect.titlu }; }
     case 'ore-opreste': O.opreste(); return gata('ore');
     case 'ore-adauga': O.adaugaOre(date.proiect, date.ore, { zi: date.zi, nota: date.nota }); return gata('ore');
@@ -116,11 +144,14 @@ export async function cere(ce, date = {}, dePe = 'calculator') {
     case 'vreme-loc': case 'vreme-cadru': {
       const s = setariTeren().vreme, cheie = ce === 'vreme-loc' ? 'locuri' : 'cadre', x = eObiect(date.x) ? date.x : {}, l = s[cheie];
       const lista = x.id && l.some((y) => y.id === x.id) ? l.map((y) => (y.id === x.id ? { ...y, ...x } : y)) : [...l, x];
-      puneSetariTeren({ vreme: { [cheie]: lista } }); return gata('setari');
+      // Un loc nou se caută întâi în prognoză („Belis” → Beliș, Cluj): un nume pe care prognoza nu-l găsește se spune acum, nu seara.
+      let gasit = null; const nou = !x.id || !l.some((y) => y.id === x.id), unde = String(x.loc || x.nume || '').trim();
+      if (nou && unde) { try { gasit = (await V.gasesteLoc(unde, { fetch: geo })).nume; } catch (e) { if (/Nu găsesc/.test(e.message)) throw e; } }
+      puneSetariTeren({ vreme: { [cheie]: lista } }); return { ...(await gata('setari')), adaugat: nou ? { nume: String(x.nume ?? '').trim(), gasit } : null };
     }
     case 'vreme-loc-sterge': case 'vreme-cadru-sterge': { const cheie = ce === 'vreme-loc-sterge' ? 'locuri' : 'cadre'; puneSetariTeren({ vreme: { [cheie]: setariTeren().vreme[cheie].filter((y) => y.id !== date.id) } }); return gata('setari'); }
-    case 'vreme-cauta': ultimaCautare = { la: Date.now(), ...(await V.cauta(setariTeren().vreme, { calendar: await calendar() })) }; return gata('vreme');
-    case 'iesire': await V.adaugaIesire(date, { sursa: V.ceSursa(setariTeren().vreme.sursa) }); return gata('vreme');
+    case 'vreme-cauta': { const v = setariTeren().vreme; if (!v.locuri.length && !v.cadre.length) throw new Error('Nu am ce căuta: adaugă întâi un loc de vânt sau un cadru dorit, mai jos.'); ultimaCautare = { la: Date.now(), ...(await V.cauta(v, { calendar: await calendar() })) }; return gata('vreme'); }
+    case 'iesire': { const x = await V.adaugaIesire(date, { sursa: V.ceSursa(setariTeren().vreme.sursa) }); return { ...(await gata('vreme')), iesire: { loc: x.loc, cuVreme: !!x.vreme } }; }
     case 'iesire-sterge': V.stergeIesire(date.id); return gata('vreme');
     case 'casca': { const c = {}; for (const k of ['pornit', 'scurt', 'anunturi', 'acordVoce']) if (typeof date[k] === 'boolean') c[k] = date[k]; puneSetariTeren({ casca: c }); semn('casca', { casca: setariTeren().casca }); return stareTeren(dePe); }
     case 'tc-stare': return { tip: 'teren', tc: stareTc(date) };
@@ -175,18 +206,19 @@ export function pornesteTeren({ semnaleaza: s, anunta: a, intreabaSiFa = null })
   semnaleaza = s; anunta = a; intreaba = intreabaSiFa;
   if (process.env.JARVIS_FARA_CEASURI) return;
   let vazute = C.litereAcum();
-  const carduri = setInterval(() => { try { const acum = C.litereAcum(), noi = C.carduriNoi(vazute, acum); vazute = acum; if (noi.length) { semn('card'); for (const d of noi) laCardNou(d); } } catch (e) { console.error(e); } }, 10_000);
+  const carduri = setInterval(() => { if (!ceasActiv('card-nou')) return; try { const acum = C.litereAcum(), noi = C.carduriNoi(vazute, acum); vazute = acum; if (noi.length) { semn('card'); for (const d of noi) laCardNou(d); } } catch (e) { console.error(e); } }, 10_000);
   const sanatate = async () => {
-    const st = setariTeren().card; if (!st.sanatate) return; const u = C.ultimaSanatate(); if (u && Date.now() - u.la < 7 * 864e5) return;
+    const st = setariTeren().card; if (!st.sanatate || !ceasActiv('sanatate-discuri')) return; const u = C.ultimaSanatate(); if (u && Date.now() - u.la < 7 * 864e5) return;
     try { const r = await C.citesteSanatatea(ps); if (r.schimbate.length) anunta(`Sănătatea discurilor: ${r.discuri.filter((d) => r.schimbate.includes(d.nume)).map((d) => `${d.nume}${d.litere.length ? ' (' + d.litere.join(', ') + ')' : ''} – ${d.verdict.motive.join(', ') || d.verdict.nivel}`).join('; ')}. Fă o copie a ce e pe el cât mai curând.`, { panou: 'teren-card' }); semn('card'); } catch (e) { console.error(e); }
   };
   const vreme = async () => {
-    const st = setariTeren().vreme; if (!V.eOra(st)) return; V.marcheazaVerificat();
+    const st0 = setariTeren().vreme, st = { ...st0, locuri: pornit('aerliber') ? st0.locuri : [], cadre: pornit('aerliber') ? st0.cadre : [] }; if (!ceasActiv('vant-seara') || !V.eOra(st)) return; V.marcheazaVerificat();
     try { ultimaCautare = { la: Date.now(), ...(await V.cauta(st, { calendar: await calendar() })) }; const d = V.deAnuntat(ultimaCautare); if (d && !linisteActiva()) { anunta(d.text, { panou: 'teren-vreme' }); V.marcheazaAnuntate(d.chei); } semn('vreme'); } catch (e) { console.error(e); }
   };
   ceasuri = [carduri, setInterval(sanatate, 6 * 3600e3), setInterval(vreme, 10 * 60_000)];
   for (const c of ceasuri) c.unref();
-  setTimeout(sanatate, 120_000).unref(); setTimeout(vreme, 60_000).unref(); setTimeout(() => ore().catch(() => {}), 30_000).unref();
+  setTimeout(sanatate, 120_000).unref(); setTimeout(vreme, 60_000).unref(); setTimeout(() => { if (ceasActiv('estimare-ore')) ore().catch(() => {}); }, 30_000).unref();
 }
 export const opresteTeren = () => { for (const c of ceasuri) clearInterval(c); ceasuri = []; };
-export const _test = { laCardNou, pornesteCopierea, pune: (o) => { semnaleaza = o.semnaleaza ?? semnaleaza; anunta = o.anunta ?? anunta; intreaba = o.intreaba ?? null; }, asteaptaCopierea: async () => { while (copiere) await new Promise((r) => setTimeout(r, 20)); } };
+let geo = globalThis.fetch;
+export const _test = { geo: (f) => { geo = f ?? globalThis.fetch; }, laCardNou, pornesteCopierea, pune: (o) => { semnaleaza = o.semnaleaza ?? semnaleaza; anunta = o.anunta ?? anunta; intreaba = o.intreaba ?? null; }, asteaptaCopierea: async () => { while (copiere) await new Promise((r) => setTimeout(r, 20)); } };

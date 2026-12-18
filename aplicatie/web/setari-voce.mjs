@@ -50,6 +50,10 @@ export function parteVorbire(u, d, vorbire, laDate) {
   return [
     h('h3', { textContent: t('s.vorb.titlu') }),
     rand(t('s.vorb.invata'), t('s.vorb.invata.nota'), comutator(s.voce.invata, (x) => pune({ voce: { invata: x } }))),
+    // Cuvintele tale: nume pe care recunoașterea trebuie să le scrie corect. Se salvează la ieșirea din câmp.
+    rand(t('s.vorb.ale'), t('s.vorb.ale.nota'), h('textarea', { className: 'set-cuvinte', rows: 2, maxLength: 600, spellcheck: false, value: s.voce.cuvinte ?? '', placeholder: t('s.vorb.ale.ex'), 'aria-label': t('s.vorb.ale'),
+      onchange: (e) => pune({ voce: { cuvinte: e.currentTarget.value } }) })),
+    rand(t('s.vorb.claude'), t('s.vorb.claude.nota'), comutator(s.voce.corectura !== false, (x) => pune({ voce: { corectura: x } }))),
     h('p', { className: 'nota', textContent: t('s.vorb.stare', v.mesaje, secunde(v.tacere.scurt)) + (v.cuvintePeMinut ? t('s.vorb.stare.ritm', v.cuvintePeMinut) : '') }),
     h('div', { className: 'set-bloc' }, h('p', { textContent: t('s.vorb.corectii') }),
       v.corectii.length ? h('ul', { className: 'set-lista' }, v.corectii.map((c) => h('li', {}, h('span', {}, h('b', { textContent: c.gresit }), ' → ', h('b', { textContent: c.corect }), h('span', { className: 'nota', textContent: ' · ' + felul(c) + (c.context ? ' · ' + t('s.vorb.doar', c.context) : '') })), buton(t('s.sterge'), () => fa({ sterge: { corectie: c.gresit } }), { 'aria-label': t('s.vorb.scoate', c.gresit) })))) : h('p', { className: 'nota', textContent: t('s.vorb.corectii.gol') }),

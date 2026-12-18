@@ -1,12 +1,13 @@
 // Atelierul, în foaia din dreapta: markere din observații, transcriere locală, generările descărcate, programări, dictare și mascarea datelor.
 // Aceeași pagină pe calculator și pe telefon; datele le face calculatorul (atelier-server.mjs). app.mjs cheamă porneste() o dată, eveniment(e) și laLimba().
 // Folosește clasele Studioului (media.css), deci merge pe ambele teme fără culori noi.
+import { cuFereastra, scrieCalea } from './alege-cale.mjs';
 import { loc, t, tn } from './i18n.mjs';
 import './texte-atelier.mjs';
 
 let o = { pePC: true, leg: () => null, local: null }, S = null, fila = 'markere', ceas = null;
 const $ = (s) => document.querySelector(s);
-const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (v == null) continue; if (k.startsWith('aria-') || k === 'role' || k === 'for') e.setAttribute(k, v); else e[k] = v; } e.append(...copii.flat().filter((x) => x != null)); return e; };
+const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (v == null) continue; if (k.startsWith('aria-') || k === 'role' || k === 'for') e.setAttribute(k, v); else e[k] = v; } e.append(...copii.flat(Infinity).filter((x) => x != null)); return e; };
 const nota = (text, clasa = 'nota') => h('p', { className: clasa, textContent: text });
 const buton = (text, onclick, clasa = 'buton mic') => h('button', { type: 'button', className: clasa, textContent: text, onclick });
 const cand = (iso) => { const d = new Date(iso); return d.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' }); };
@@ -33,7 +34,8 @@ function filaMarkere() {
   const m = S.markere;
   return [nota(t('at.m.nota')),
     m.surse.length ? h('ul', { className: 'md-lista' }, m.surse.map(randMarkere)) : nota(t('at.m.gol')),
-    o.pePC ? h('div', { className: 'butoane' }, buton(t('at.m.alege'), () => incearca(() => cere('markere-alege'), (r) => (r.facut ? t('at.m.gata', tn(r.facut.markere, 'at.m.markere')) : '')))) : null,
+    o.pePC ? h('div', { className: 'butoane' }, buton(t('at.m.alege'), () => incearca(cuFereastra(spune, () => cere('markere-alege')), (r) => (r.facut ? t('at.m.gata', tn(r.facut.markere, 'at.m.markere')) : '')))) : null,
+    o.pePC ? scrieCalea({ fel: 'fisier', ph: 'D:\\Proiecte\\observatii.md', laFolosire: (c) => incearca(() => cere('markere-fa', { fisier: c }), (r) => (r?.facut ? t('at.m.gata', tn(r.facut.markere, 'at.m.markere')) : '')) }) : null,
     m.alese.length ? h('ul', { className: 'md-lista' }, m.alese.map((x) => h('li', {}, h('b', { textContent: x.nume }), h('p', { className: 'stadiu', textContent: t('at.m.facut', tn(x.markere, 'at.m.markere'), cand(x.la)) }), nota(x.xml)))) : null,
     nota(t('at.m.import'))];
 }
@@ -51,7 +53,8 @@ function randTranscriere(x) {
 function filaTranscriere() {
   const T = S.transcriere, s = S.setari.transcriere, asteapta = T.coada.some((x) => x.stare === 'asteapta'), terminate = T.coada.some((x) => ['gata', 'esuat'].includes(x.stare));
   return [nota(t('at.t.nota')), !T.stt ? nota(t('at.t.farastt'), 'nota alarma') : null, !T.ffmpeg ? nota(t('at.t.faraffmpeg'), 'nota alarma') : null,
-    o.pePC ? h('div', { className: 'butoane' }, buton(t('at.t.fisier'), () => incearca(() => cere('tr-alege'), (r) => (r?.puse ? tn(r.puse, 'at.t.puse') : ''))), buton(t('at.t.dosar'), () => incearca(() => cere('tr-dosar'), (r) => (r?.puse ? tn(r.puse, 'at.t.puse') : '')))) : null,
+    o.pePC ? h('div', { className: 'butoane' }, buton(t('at.t.fisier'), () => incearca(cuFereastra(spune, () => cere('tr-alege')), (r) => (r?.puse ? tn(r.puse, 'at.t.puse') : ''))), buton(t('at.t.dosar'), () => incearca(cuFereastra(spune, () => cere('tr-dosar')), (r) => (r?.puse ? tn(r.puse, 'at.t.puse') : '')))) : null,
+    o.pePC ? scrieCalea({ fel: 'oricare', laFolosire: (c) => incearca(() => cere('tr-adauga', { cale: c }), (r) => (r?.puse ? tn(r.puse, 'at.t.puse') : '')) }) : null,
     T.coada.length ? h('ul', { className: 'md-lista' }, [...T.coada].reverse().map(randTranscriere)) : nota(t('at.t.gol')),
     asteapta || terminate ? h('div', { className: 'butoane' }, asteapta && !T.ruleaza ? buton(t('at.t.acum.buton'), () => incearca(() => cere('tr-porneste'))) : null, terminate ? buton(t('at.t.goleste'), () => incearca(() => cere('tr-goleste'))) : null) : null,
     h('h3', { textContent: t('at.t.setari') }),
@@ -82,13 +85,13 @@ function filaGenerari() {
     G.lista.length ? h('ul', { className: 'md-lista' }, G.lista.map((x) => randGenerare(x, G.proiecte))) : nota(t('at.g.gol')),
     h('h3', { textContent: t('at.g.setari') }),
     o.pePC ? [comutator(t('at.g.pornit'), s.pornit, (v) => pune({ generari: { pornit: v } }), t('at.g.pornit.nota')),
-      h('div', { className: 'butoane' }, buton(t('at.g.alegedosar'), () => incearca(() => cere('gen-dosar')))),
+      h('div', { className: 'butoane' }, buton(t('at.g.alegedosar'), () => incearca(cuFereastra(spune, () => cere('gen-dosar'))))), scrieCalea({ laFolosire: (c) => incearca(() => cere('gen-dosar', { cale: c })) }),
       camp(t('at.g.tipar'), s.tipar, (v) => pune({ generari: { tipar: v } }), { maxLength: 60 }),
       camp(t('at.g.pret'), s.pret || '', (v) => pune({ generari: { pret: v || 0 } }), { inputMode: 'decimal' })] : doarPC()];
 }
 
 /* ---------- Programări ---------- */
-let ciorna = null, fraza = '';
+let ciorna = null, fraza = '', sablon = null; // `sablon`: agentul care a deschis calendarul (de exemplu ieșirile în aer liber) își pune exemplul în câmp
 const ziSapt = (i) => new Date(2026, 0, 4 + i).toLocaleDateString(loc(), { weekday: 'long' });
 /** Programarea pe scurt, în limba paginii. */
 function descriere(dec, act) {
@@ -103,7 +106,7 @@ function randProgramare(x) {
     h('div', { className: 'butoane' }, o.pePC ? buton(t('at.p.acum'), () => incearca(() => cere('pr-acum', { id: x.id }), t('at.p.pornit'))) : null, buton(t('at.p.sterge'), () => incearca(() => cere('pr-sterge', { id: x.id }), t('at.p.stearsa')))));
 }
 function filaProgramate() {
-  const P = S.programate, camp0 = h('input', { value: fraza, maxLength: 1000, placeholder: t('at.p.ph'), 'aria-label': t('at.p.fraza'), oninput: (e) => { fraza = e.target.value; ciorna = null; } });
+  const P = S.programate, camp0 = h('input', { value: fraza, maxLength: 1000, placeholder: t(sablon ? 'at.p.ph.' + sablon : 'at.p.ph'), 'aria-label': t('at.p.fraza'), oninput: (e) => { fraza = e.target.value; ciorna = null; } });
   return [nota(t('at.p.nota')),
     o.pePC ? [h('label', { className: 'md-sub' }, h('span', { textContent: t('at.p.fraza') }), camp0), nota(t('at.p.exemple')),
       h('div', { className: 'butoane' }, buton(t('at.p.intelege'), async () => { const r = await incearca(() => cere('pr-intelege', { fraza })); if (r?.ciorna) { ciorna = r.ciorna; deseneaza(); } }),
@@ -192,7 +195,7 @@ function filaTriere() {
   const R = T.ruleaza;
   return [nota(t('at.f.nota')), !T.ffmpeg ? nota(t('at.t.faraffmpeg'), 'nota alarma') : null, nota(T.ochi ? t('at.f.cuochi') : t('at.f.faraochi')),
     R ? [h('p', { className: 'stadiu', textContent: t('at.f.lucru', R.facute, R.total || '…') }), h('progress', { max: R.total || 1, value: R.facute }), h('div', { className: 'butoane' }, buton(t('at.f.opreste'), () => incearca(() => cere('fo-opreste'))))]
-      : [comutator(t('at.f.subdosare'), tri.recursiv, (v) => { tri.recursiv = v; }), h('div', { className: 'butoane' }, buton(t('at.f.alege'), () => incearca(() => cere('fo-alege', { recursiv: tri.recursiv }), t('at.f.pornit'))))],
+      : [comutator(t('at.f.subdosare'), tri.recursiv, (v) => { tri.recursiv = v; }), h('div', { className: 'butoane' }, buton(t('at.f.alege'), () => incearca(cuFereastra(spune, () => cere('fo-alege', { recursiv: tri.recursiv })), t('at.f.pornit')))), scrieCalea({ laFolosire: (c) => incearca(() => cere('fo-porneste', { dosar: c, recursiv: tri.recursiv }), t('at.f.pornit')) })],
     T.sesiuni.length ? h('ul', { className: 'md-lista' }, T.sesiuni.map((x) => h('li', {}, h('b', { textContent: x.dosar.split(/[\\/]/).filter(Boolean).pop() ?? x.dosar }), nota(x.dosar, 'nota tf-cale'),
       h('p', { className: 'stadiu', textContent: [cand(x.pornit), x.stare === 'lucru' ? t('at.f.lucru', x.facute, x.total) : despreTotaluri(x.totaluri), x.stare === 'oprit' ? t('at.f.oprit') : null, x.xmp.length ? t('at.f.xmpfacute', x.xmp.reduce((a, y) => a + y.scrise, 0)) : null].filter(Boolean).join(' · ') }),
       x.stare !== 'lucru' ? h('div', { className: 'butoane' }, buton(t('at.f.deschide'), () => incearca(() => deschideTriere(x.id, 'toate')))) : null))) : nota(t('at.f.gol')),
@@ -201,9 +204,9 @@ function filaTriere() {
 
 /* ---------- Foaia ---------- */
 const FILE = { markere: filaMarkere, transcriere: filaTranscriere, triere: filaTriere, generari: filaGenerari, programate: filaProgramate, dictare: filaDictare, mascare: filaMascare };
-/** Deschide Atelierul, la fila cerută. */
-export function deschide(care) {
-  if (FILE[care]) fila = care;
+/** Deschide Atelierul, la fila cerută. `sablon`: un agent care folosește calendarul (exemplul din câmp e al lui). */
+export function deschide(care, { sablon: s0 = null } = {}) {
+  if (FILE[care]) fila = care; sablon = s0;
   const foaie = $('#sertar');
   stare = h('p', { className: 'nota md-stare', role: 'status' }); corp = h('div', { className: 'md-corp' }, nota(t('s.incarca')));
   const file = h('div', { className: 'md-file', role: 'tablist', 'aria-label': t('at.titlu') }, Object.keys(FILE).map((f) => h('button', { type: 'button', role: 'tab', id: 'at-fila-' + f, 'aria-selected': String(f === fila), textContent: t('at.fila.' + f), onclick: () => { fila = f; deschide(f); } })));
@@ -214,7 +217,7 @@ export function deschide(care) {
 const deschis = () => !!corp?.isConnected && $('#sertar')?.open;
 function deseneaza() {
   if (!deschis() || !S) return;
-  const sus = $('#sertar').scrollTop; corp.replaceChildren(...FILE[fila]().flat().filter(Boolean)); $('#sertar').scrollTop = sus;
+  const sus = $('#sertar').scrollTop; corp.replaceChildren(...FILE[fila]().flat(Infinity).filter(Boolean)); $('#sertar').scrollTop = sus;
 }
 
 /* ---------- Legăturile cu pagina ---------- */

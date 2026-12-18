@@ -68,6 +68,10 @@ export const reciteste = () => { curent = null; return config(); };
 
 /** Setările din meniul Setări, deja verificate de setari.mjs. */
 export const scrieSetari = (s) => salveaza({ setari: s }).setari;
+/** Semnul că funcțiile au fost potrivite o dată după ce folosea omul deja (module.mjs). */
+export const puneModuleV = (v) => salveaza({ moduleV: v }).moduleV;
+/** Echipa: sub-agenții adăugați de om și agenții scoși din echipă (datele lor rămân). */
+export const salveazaEchipa = (o) => { const p = {}; if (Array.isArray(o.agentiAdaugati)) p.agentiAdaugati = o.agentiAdaugati.slice(0, 200); if (Array.isArray(o.agentiScosi)) p.agentiScosi = [...new Set(o.agentiScosi.map(String))].slice(0, 300); return salveaza(p); };
 
 /** Agenții opriți din pagina Agenți. Lista vine deja verificată de cine o schimbă. */
 export const puneAgentiOpriti = (lista) => salveaza({ agentiOpriti: [...new Set(lista.map(String))].slice(0, 100) }).agentiOpriti;

@@ -1,13 +1,22 @@
 /* Studio: randările, previzualizarea, spațiul pe discuri și modul filmare, toate în foaia din dreapta. Doar culori din temă (stil.css), deci merg pe întunecat și pe luminos. */
 
 /* ---------- Filele ---------- */
-#sertar .md-file { display: flex; gap: 4px; margin: 6px 0 4px; border-bottom: 1px solid var(--linie); overflow-x: auto; scrollbar-width: none; }
+/* Filele se rup pe mai multe rânduri: niciuna nu rămâne ascunsă în dreapta pe un ecran îngust. */
+#sertar .md-file { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 4px; border-bottom: 1px solid var(--linie); }
+/* Deschisă dintr-un card (Lucru, Studio, Setări), foaia arată o singură funcție: fără rândul de file. */
+#sertar.una .md-file { display: none; }
 #sertar .md-file button { flex: none; min-height: 46px; padding: 8px 14px; color: var(--stins); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 #sertar .md-file button:hover { color: var(--text); }
 #sertar .md-file button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--jarvis); font-weight: 600; }
 #sertar .md-stare { min-height: 24px; margin: 8px 0 2px; }
 #sertar .md-stare.alarma { color: var(--alarma); }
-#sertar .md-corp { display: grid; gap: 8px; }
+#sertar .md-raspuns { margin: 6px 0 4px; color: var(--text); }
+#sertar .md-raspuns.alarma { color: var(--alarma); }
+#sertar button[aria-busy="true"] { cursor: progress; }
+#sertar .md-corp { display: grid; gap: 8px; min-width: 0; }
+/* Căile lungi, numele de fișiere și adresele se rup, ca nimic să nu iasă din foaie pe telefon. */
+#sertar :is(.md-corp p, .md-corp li, .md-corp b, .stadiu, .nota, .md-stare, .md-raspuns) { overflow-wrap: anywhere; }
+#sertar .md-corp > *, #sertar .md-lista > li { min-width: 0; }
 #sertar .md-corp h4 { margin: 18px 0 2px; font-size: 15px; font-weight: 600; color: var(--stins); }
 
 /* ---------- Listele: randări, previzualizări, discuri ---------- */
@@ -19,7 +28,13 @@
 /* ---------- Rândurile de setări ---------- */
 #sertar .md-rand { display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--linie); }
 #sertar .md-rand small { display: block; color: var(--stins); font-size: 14px; }
+#sertar .md-rand > span { min-width: 0; }
 #sertar .md-rand input:not(.comutator) { flex: none; width: 8.5em; margin: 0; }
+/* Câmpurile de text și alegerile: eticheta deasupra, câmpul pe toată lățimea; numerele și orele rămân scurte, pe același rând. */
+#sertar .md-rand:has(> input:not(.comutator, [type="number"], [type="time"], [type="date"], [type="checkbox"], [type="range"]), > select) { flex-direction: column; align-items: stretch; gap: 6px; }
+#sertar .md-rand > input:not(.comutator, [type="number"], [type="time"], [type="date"], [type="checkbox"], [type="range"]), #sertar .md-rand > select { width: 100%; }
+#sertar :is(.md-rand, .md-forma, .md-corp) select { font: inherit; color: var(--text); background: var(--fond); border: 1px solid var(--contur); border-radius: 10px; min-height: 46px; padding: 8px 12px; margin: 0; max-width: 100%; }
+#sertar :is(.md-rand, .md-forma, .md-corp) input:not(.comutator, [type="checkbox"], [type="range"]) { min-width: 0; max-width: 100%; }
 
 /* ---------- Playerul și observațiile ---------- */
 #sertar .md-video { display: block; width: 100%; max-height: 56dvh; border-radius: 10px; background: var(--adanc); }

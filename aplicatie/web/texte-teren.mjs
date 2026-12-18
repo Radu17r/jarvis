@@ -4,6 +4,12 @@ import { TEXTE } from './i18n.mjs';
 
 export const TEXTE_TEREN = {
   ro: {
+    'tr.lucrez': 'Se lucrează…', 'tr.facut': 'Gata.', 'tr.e.retea': 'Nu am primit răspuns de la Jarvis de pe calculator. Verifică dacă rulează și încearcă din nou.', 'tr.e.gresit': 'Ceva nu a mers. Încearcă din nou.',
+    'tr.c.dest.anulat': 'Nu ai ales niciun dosar; destinația a rămas cum era.', 'tr.c.dest.pusa': 'Copiile cardurilor merg în {0}.', 'tr.c.dest.mana': 'Sau scrie calea dosarului', 'tr.c.dest.scrie': 'Calea dosarului', 'tr.c.dest.foloseste': 'Folosește calea',
+    'tr.o.nou': 'Un proiect nou', 'tr.o.nou.nume': 'Numele proiectului', 'tr.o.nou.nume.ph': 'de exemplu Reel nunta mai', 'tr.o.nou.client': 'Clientul (dacă e)', 'tr.o.nou.client.ph': 'gol: Proiecte proprii', 'tr.o.nou.porneste': 'Adaugă și pornește cronometrul',
+    'tr.o.nou.pornit': 'Am făcut proiectul „{0}” și cronometrul merge. Îl oprești cu „Oprește” de sus.', 'tr.o.nou.tarif': 'Tariful pe oră apare după ce pui prețul ofertei la proiect, în Clienți.',
+    'tr.v.cautat.r': 'Am căutat în prognoză: {0} ferestre de vânt, {1} cadre potrivite.', 'tr.v.adaugat': 'Am adăugat „{0}”; în prognoză e {1}.', 'tr.v.adaugat.fara': 'Am adăugat „{0}”. Prognoza nu a răspuns acum; îl caut la prima căutare.',
+    'tr.j.notat.fara': 'Am trecut ieșirea în jurnal, fără vreme: prognoza nu a răspuns acum.',
     'tr.titlu': 'Teren', 'tr.deschide': 'Deschide în Teren', 'tr.doarpc': 'Setările acestea se schimbă de pe calculator.', 'tr.setari': 'Setări', 'tr.adauga': 'Adaugă', 'tr.sterge': 'Șterge', 'tr.sigur': 'Sigur?',
     'tr.dicteaza': 'Dictează', 'tr.dicteaza.stop': 'Gata', 'tr.dictare.e': 'Nu te pot asculta acum.', 'tr.depe.tel': 'de pe telefon', 'tr.depe.pc': 'de pe calculator',
     'tr.fila.card': 'Card', 'tr.fila.note': 'Note', 'tr.fila.ore': 'Ore', 'tr.fila.vreme': 'Vreme', 'tr.fila.casca': 'Cască', 'tr.fila.tc': 'Telecomandă',
@@ -32,7 +38,7 @@ export const TEXTE_TEREN = {
     'tr.n.calculeaza': 'Calculează diferența', 'tr.n.decalaj.gata': 'Diferența: {0} secunde.', 'tr.n.fereastra': 'Notele de după clip, până la (minute)',
     // Orele
     'tr.o.nota': 'Orele sigure sunt cele cronometrate și cele trecute de mână. Estimarea vine din aplicațiile de lucru (Premiere, Lightroom…), în zilele în care proiectul a avut lucru. Împărțite la ofertă, dau cât câștigi de fapt pe oră.',
-    'tr.o.gol': 'Niciun proiect încă. Proiectele se pun în Clienți.', 'tr.o.proiect': 'Proiectul', 'tr.o.porneste': 'Pornește cronometrul', 'tr.o.muta': 'Mută cronometrul aici', 'tr.o.pornit': 'Cronometrul merge.', 'tr.o.opreste': 'Oprește cronometrul', 'tr.o.oprit': 'Oprit; orele sunt trecute.',
+    'tr.o.gol': 'Niciun proiect încă. Fă unul chiar aici, mai jos, sau în Clienți; apoi pornești cronometrul.', 'tr.o.proiect': 'Proiectul', 'tr.o.porneste': 'Pornește cronometrul', 'tr.o.muta': 'Mută cronometrul aici', 'tr.o.pornit': 'Cronometrul merge.', 'tr.o.opreste': 'Oprește cronometrul', 'tr.o.oprit': 'Oprit; orele sunt trecute.',
     'tr.o.merge': 'Cronometrul merge pe {0}: {1}', 'tr.o.mana': 'Trece ore de mână', 'tr.o.cate': 'Câte ore', 'tr.o.zi': 'În ziua', 'tr.o.adauga': 'Trece orele', 'tr.o.deschise': 'Proiecte deschise', 'tr.o.incheiate': 'Proiecte încheiate',
     'tr.o.ore': '{0} ore sigure', 'tr.o.estimare': '(+{0} estimate din aplicații)', 'tr.o.tarif': '{0} {1}/oră', 'tr.o.tarif.est': '{0} {1}/oră cu estimarea', 'tr.o.faraoferta': 'fără ofertă trecută', 'tr.o.fara': 'Încă nicio oră.',
     'tr.o.oferta': 'Oferta: {0} {1} · {2}', 'tr.o.zile.1': 'o zi de lucru', 'tr.o.zile.n': '{0} zile de lucru', 'tr.o.aplicatii': 'Aplicațiile de lucru', 'tr.o.aplicatii.nota': 'Numele proceselor, despărțite cu |. Doar ele intră în estimare.',
@@ -49,7 +55,7 @@ export const TEXTE_TEREN = {
     'tr.v.licenta': 'Prognoza: Open-Meteo (open-meteo.com, CC BY 4.0), gratuită pentru folosire necomercială.',
     'tr.j.titlu': 'Jurnalul ieșirilor', 'tr.j.nota': 'Pescuit, vânt sau altceva. Vremea de atunci se adaugă singură. După destule ieșiri notate, Jarvis îți arată tiparele tale.', 'tr.j.nou': 'O ieșire nouă', 'tr.j.fel': 'Ce', 'tr.j.ph': 'Cum a fost…', 'tr.j.prins': 'Ce ai prins', 'tr.j.bun': 'A mers?', 'tr.j.notat': 'Am trecut ieșirea în jurnal.',
     'tr.j.f.pescuit': 'Pescuit', 'tr.j.f.vant': 'Vânt', 'tr.j.f.altul': 'Altceva', 'tr.j.b.nestiut': 'Nu spun', 'tr.j.b.da': 'a mers', 'tr.j.b.nu': 'nu a mers',
-    'tr.j.tipare': 'Din {0} ieșiri notate, {1} au mers:', 'tr.j.putine': '{0} ieșiri, {1} notate. Tiparele apar de la {2} notate.', 'tr.j.presiune': 'presiunea medie: {0} hPa când a mers, {1} când nu', 'tr.j.vant': 'vântul mediu: {0} noduri când a mers, {1} când nu',
+    'tr.j.tipare': 'Din {0} ieșiri notate, {1} au mers:', 'tr.j.putine.1': '{0} ieșire, {1} cu „A mers?” completat. Tiparele apar de la {2}.', 'tr.j.putine.n': '{0} ieșiri, {1} cu „A mers?” completat. Tiparele apar de la {2}.', 'tr.j.presiune': 'presiunea medie: {0} hPa când a mers, {1} când nu', 'tr.j.vant': 'vântul mediu: {0} noduri când a mers, {1} când nu',
     'tr.j.loc': '{0}: {1} din {2}', 'tr.j.faza': '{0}: {1} din {2}', 'tr.j.vreme': '{0} °C, vânt {1} noduri {2}, {3} hPa', 'tr.j.faravreme': 'fără vreme', 'tr.j.prins.r': 'Prins: {0}',
     'tr.luna.noua': 'lună nouă', 'tr.luna.crai-nou': 'crai nou', 'tr.luna.primul-patrar': 'primul pătrar', 'tr.luna.crestere': 'lună în creștere', 'tr.luna.plina': 'lună plină', 'tr.luna.descrestere': 'lună în descreștere', 'tr.luna.ultimul-patrar': 'ultimul pătrar', 'tr.luna.scadere': 'lună în scădere',
     // Modul cască
@@ -64,6 +70,12 @@ export const TEXTE_TEREN = {
     'srv.tr.card': 'Copiez cardul, cu verificare?', 'srv.tr.motiv': 'card nou',
   },
   en: {
+    'tr.lucrez': 'Working…', 'tr.facut': 'Done.', 'tr.e.retea': 'No answer from Jarvis on the computer. Check that it is running and try again.', 'tr.e.gresit': 'Something went wrong. Try again.',
+    'tr.c.dest.anulat': 'You did not pick a folder; the destination stays as it was.', 'tr.c.dest.pusa': 'Card copies go to {0}.', 'tr.c.dest.mana': 'Or type the folder path', 'tr.c.dest.scrie': 'Folder path', 'tr.c.dest.foloseste': 'Use this path',
+    'tr.o.nou': 'A new project', 'tr.o.nou.nume': 'Project name', 'tr.o.nou.nume.ph': 'for example Wedding reel May', 'tr.o.nou.client': 'Client (if any)', 'tr.o.nou.client.ph': 'empty: Own projects', 'tr.o.nou.porneste': 'Add and start the timer',
+    'tr.o.nou.pornit': 'Made the project “{0}” and the timer is running. Stop it with “Stop” above.', 'tr.o.nou.tarif': 'The hourly rate shows once you set the offer price on the project, in Clients.',
+    'tr.v.cautat.r': 'Searched the forecast: {0} wind windows, {1} matching shots.', 'tr.v.adaugat': 'Added “{0}”; the forecast knows it as {1}.', 'tr.v.adaugat.fara': 'Added “{0}”. The forecast did not answer now; I will look it up at the next search.',
+    'tr.j.notat.fara': 'Logged the outing, without weather: the forecast did not answer now.',
     'tr.titlu': 'Field', 'tr.deschide': 'Open in Field', 'tr.doarpc': 'These settings are changed on the computer.', 'tr.setari': 'Settings', 'tr.adauga': 'Add', 'tr.sterge': 'Delete', 'tr.sigur': 'Sure?',
     'tr.dicteaza': 'Dictate', 'tr.dicteaza.stop': 'Done', 'tr.dictare.e': 'I cannot listen right now.', 'tr.depe.tel': 'from the phone', 'tr.depe.pc': 'from the computer',
     'tr.fila.card': 'Card', 'tr.fila.note': 'Notes', 'tr.fila.ore': 'Hours', 'tr.fila.vreme': 'Weather', 'tr.fila.casca': 'Earbuds', 'tr.fila.tc': 'Remote',
@@ -89,7 +101,7 @@ export const TEXTE_TEREN = {
     'tr.n.ceas': 'Camera clock', 'tr.n.ceas.nota': 'If the camera clock is off, film the phone clock and write what both showed. Jarvis remembers the difference.', 'tr.n.decalaj': 'Difference (seconds)', 'tr.n.cam': 'Time on the camera', 'tr.n.real': 'Time on the phone',
     'tr.n.calculeaza': 'Work out the difference', 'tr.n.decalaj.gata': 'Difference: {0} seconds.', 'tr.n.fereastra': 'Notes after a clip, up to (minutes)',
     'tr.o.nota': 'Sure hours are the timed ones and the ones added by hand. The estimate comes from work apps (Premiere, Lightroom…), on days the project had work. Divided into the offer, they give what you really earn per hour.',
-    'tr.o.gol': 'No projects yet. Projects are added in Clients.', 'tr.o.proiect': 'Project', 'tr.o.porneste': 'Start the timer', 'tr.o.muta': 'Move the timer here', 'tr.o.pornit': 'The timer is running.', 'tr.o.opreste': 'Stop the timer', 'tr.o.oprit': 'Stopped; the hours are recorded.',
+    'tr.o.gol': 'No projects yet. Make one right here, below, or in Clients; then start the timer.', 'tr.o.proiect': 'Project', 'tr.o.porneste': 'Start the timer', 'tr.o.muta': 'Move the timer here', 'tr.o.pornit': 'The timer is running.', 'tr.o.opreste': 'Stop the timer', 'tr.o.oprit': 'Stopped; the hours are recorded.',
     'tr.o.merge': 'Timer running on {0}: {1}', 'tr.o.mana': 'Add hours by hand', 'tr.o.cate': 'How many hours', 'tr.o.zi': 'On the day', 'tr.o.adauga': 'Record the hours', 'tr.o.deschise': 'Open projects', 'tr.o.incheiate': 'Finished projects',
     'tr.o.ore': '{0} sure hours', 'tr.o.estimare': '(+{0} estimated from apps)', 'tr.o.tarif': '{0} {1}/hour', 'tr.o.tarif.est': '{0} {1}/hour with the estimate', 'tr.o.faraoferta': 'no offer recorded', 'tr.o.fara': 'No hours yet.',
     'tr.o.oferta': 'Offer: {0} {1} · {2}', 'tr.o.zile.1': 'one working day', 'tr.o.zile.n': '{0} working days', 'tr.o.aplicatii': 'Work apps', 'tr.o.aplicatii.nota': 'Process names, separated by |. Only these count towards the estimate.',
@@ -105,7 +117,7 @@ export const TEXTE_TEREN = {
     'tr.v.licenta': 'Forecast: Open-Meteo (open-meteo.com, CC BY 4.0), free for non-commercial use.',
     'tr.j.titlu': 'Outing log', 'tr.j.nota': 'Fishing, wind or anything else. The weather at the time is added by itself. After enough rated outings, Jarvis shows you your own patterns.', 'tr.j.nou': 'A new outing', 'tr.j.fel': 'What', 'tr.j.ph': 'How it went…', 'tr.j.prins': 'What you caught', 'tr.j.bun': 'Did it go well?', 'tr.j.notat': 'Outing logged.',
     'tr.j.f.pescuit': 'Fishing', 'tr.j.f.vant': 'Wind', 'tr.j.f.altul': 'Other', 'tr.j.b.nestiut': 'Not saying', 'tr.j.b.da': 'went well', 'tr.j.b.nu': 'did not go well',
-    'tr.j.tipare': 'Of {0} rated outings, {1} went well:', 'tr.j.putine': '{0} outings, {1} rated. Patterns appear from {2} rated ones.', 'tr.j.presiune': 'average pressure: {0} hPa when it went well, {1} when not', 'tr.j.vant': 'average wind: {0} knots when it went well, {1} when not',
+    'tr.j.tipare': 'Of {0} rated outings, {1} went well:', 'tr.j.putine.1': '{0} outing, {1} with “Did it go well?” answered. Patterns appear from {2}.', 'tr.j.putine.n': '{0} outings, {1} with “Did it go well?” answered. Patterns appear from {2}.', 'tr.j.presiune': 'average pressure: {0} hPa when it went well, {1} when not', 'tr.j.vant': 'average wind: {0} knots when it went well, {1} when not',
     'tr.j.loc': '{0}: {1} of {2}', 'tr.j.faza': '{0}: {1} of {2}', 'tr.j.vreme': '{0} °C, wind {1} knots {2}, {3} hPa', 'tr.j.faravreme': 'no weather', 'tr.j.prins.r': 'Caught: {0}',
     'tr.luna.noua': 'new moon', 'tr.luna.crai-nou': 'waxing crescent', 'tr.luna.primul-patrar': 'first quarter', 'tr.luna.crestere': 'waxing gibbous', 'tr.luna.plina': 'full moon', 'tr.luna.descrestere': 'waning gibbous', 'tr.luna.ultimul-patrar': 'last quarter', 'tr.luna.scadere': 'waning crescent',
     'tr.m.nota': 'For the car or with earbuds in: on the phone, Jarvis answers briefly, reads important announcements by itself and asks you by voice. Sending, deleting, paying and commands still need a tap on the screen.',

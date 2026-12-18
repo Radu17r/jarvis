@@ -10,6 +10,7 @@ export const DE_PE_TELEFON_MICI = ['sunete', 'nuDeranja'];
 // Cererile funcțiilor mici pe care le poate face telefonul prin releu, cu câmpurile lor (releu-pc.mjs lasă să treacă doar ce e aici).
 export const CERERI_TELEFON_MICI = { costuri: {}, liniste: {}, lucrari: {}, fisier: { id: 'string', nume: 'string', parte: 'number', din: 'number', date: 'string' },
   clienti: { ce: 'string', date: 'object' }, bugete: { ce: 'string', date: 'object' }, gust: { ce: 'string', date: 'object' }, // foile Clienți și Gust și bugetele din Costuri (evidenta-server.mjs)
+  echipa: { ce: 'string', date: 'object' }, // Echipa: sub-agenți noi, scoși, angajați din catalog (graf.mjs)
   idei: { ce: 'string', date: 'object' } }; // însoțitorul: analiza, „unde am rămas”, ciornele, promisiunile (idei-server.mjs)
 
 const eObiect = (x) => x && typeof x === 'object' && !Array.isArray(x);

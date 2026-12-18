@@ -8,8 +8,10 @@ import { PARTI_LEGAL } from './setari-legal.mjs';
 import { acorduriLegale } from './acorduri-legal.mjs';
 import { PARTI_IDEI } from './setari-idei.mjs';
 
-const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (v == null) continue; if (k.startsWith('aria-') || k === 'role' || k === 'for') e.setAttribute(k, v); else e[k] = v; } e.append(...copii.flat().filter((x) => x != null)); return e; };
-const GRUPURI = ['general', 'voce', 'model', 'acces', 'memorie', 'dispozitive', 'raport', 'notificari', 'confidentialitate', 'despre'];
+const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (v == null) continue; if (k.startsWith('aria-') || k === 'role' || k === 'for') e.setAttribute(k, v); else e[k] = v; } e.append(...copii.flat(Infinity).filter((x) => x != null)); return e; };
+// Cel mult șase secțiuni, cu nume de zi cu zi; fiecare adună părțile vechi care țin de ea. Setările unui agent stau în pagina lui din Echipa, nu aici.
+const SECTIUNI = { voce: ['general', 'voce'], dispozitive: ['dispozitive', 'acces'], model: ['model'], confidentialitate: ['confidentialitate', 'memorie'], notificari: ['notificari', 'raport'], despre: ['despre'] };
+const GRUPURI = Object.keys(SECTIUNI);
 const TASTE = ['', 'F2', 'F4', 'F8', 'F9', 'Insert', 'ControlRight', 'AltRight'];
 const TASTE_PC = ['Ctrl+Alt+Esc', 'Ctrl+Alt+Pause', 'Ctrl+Alt+F12', 'Ctrl+Shift+F12', 'Ctrl+Alt+Q', ''];
 const cand = (d) => new Date(d).toLocaleString(limba() === 'en' ? 'en-GB' : 'ro-RO', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
@@ -26,7 +28,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
     try { const r = await leg.setari(schimbare, alt); if (a !== tura) return; d = r; stareText = t('s.salvat'); deseneaza(); }
     catch (e) { if (a === tura) { deseneaza(); stare(e.message, true); } }
   }
-  async function incarca() { const a = ++tura; try { const r = await leg.setari(); if (a !== tura) return; d = r; deseneaza(); } catch (e) { if (a === tura && !d) corp.replaceChildren(h('p', { className: 'nota', textContent: e.message })); } }
+  async function incarca() { const a = ++tura; try { const r = await leg.setari(); if (a !== tura) return; d = r; deseneaza(); } catch (e) { console.error(e); if (a === tura) corp.replaceChildren(h('p', { className: 'nota', textContent: e.message })); } }
 
   /* ---------- Piese ---------- */
   let nr = 0;
@@ -186,12 +188,13 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
   const FOCUSABILE = 'button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])';
   function deseneaza() {
     if (!d || !deschis) return;
+    const s = d.setari;
     // Lista se redesenează la fiecare schimbare: rămâne unde era și cu același câmp în focus, pe calculator și pe telefon.
     const vechi = corp.querySelector('.set-continut'), sus = vechi ? Math.max(vechi.scrollTop, pozitie) : pozitie, activ = corp.querySelector('.set-nav [aria-current]')?.dataset.grup ?? GRUPURI[0];
     const el = document.activeElement, focus = el && vechi?.contains(el) ? { id: el.id, al: [...vechi.querySelectorAll(FOCUSABILE)].indexOf(el) } : null; nr = 0;
-    const sectiuni = GRUPURI.map((g) => h('section', { id: 'set-' + g, className: 'set-grup', 'aria-labelledby': 'set-t-' + g }, h('h2', { id: 'set-t-' + g, textContent: t('s.g.' + g) }), PARTI[g](s).filter(Boolean)));
+    const sectiuni = GRUPURI.map((g) => h('section', { id: 'set-' + g, className: 'set-grup', 'aria-labelledby': 'set-t-' + g }, h('h2', { id: 'set-t-' + g, textContent: t('set.t.' + g) }), SECTIUNI[g].map((p, i) => [i && SECTIUNI[g].length > 1 ? h('h3', { id: 'set-p-' + p, className: 'set-sub', textContent: t('s.g.' + p) }) : null, PARTI[p](s).filter(Boolean)]), g === 'despre' ? h('p', { className: 'nota', textContent: t('set.agenti') }) : null));
     const continut = h('div', { className: 'set-continut', tabIndex: -1 }, sectiuni);
-    const nav = h('nav', { className: 'set-nav', 'aria-label': t('s.titlu') }, GRUPURI.map((g) => h('button', { type: 'button', textContent: t('s.g.' + g), onclick: () => { continut.querySelector('#set-' + g).scrollIntoView({ block: 'start' }); marcheaza(g); } })));
+    const nav = h('nav', { className: 'set-nav', 'aria-label': t('s.titlu') }, GRUPURI.map((g) => h('button', { type: 'button', textContent: t('set.t.' + g), onclick: () => { continut.querySelector('#set-' + g).scrollIntoView({ block: 'start' }); marcheaza(g); } })));
     nav.querySelectorAll('button').forEach((b, i) => { b.dataset.grup = GRUPURI[i]; });
     const marcheaza = (g) => nav.querySelectorAll('button').forEach((b) => { if (b.dataset.grup === g) { b.setAttribute('aria-current', 'true'); if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = b.offsetLeft - 16; } else b.removeAttribute('aria-current'); });
     // Grupul din capul listei e cel marcat în meniu.
@@ -210,5 +213,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
     /** Setările s-au schimbat pe alt ecran, internetul a căzut sau a revenit: ecranul deschis se aduce la zi. */
     eveniment(e) { if (!deschis || !d) return; if (e.tip === 'setari') { d.setari = { ...e.setari, local: { ...e.setari.local, pornesteVoce: pePC ? e.setari.local.pornesteVoce : d.setari.local.pornesteVoce } }; deseneaza(); } else if (e.tip === 'retea' || e.tip === 'autonom' || e.tip === 'telefon-stare' || e.tip === 'vorbire') incarca(); },
     redeseneaza() { deseneaza(); },
+    /** Deschide setările la o secțiune sau parte (din căutare): voce, general, dispozitive, model, confidentialitate, notificari, despre… */
+    la(parte) { if (!deschis) this.deschide(); const g0 = GRUPURI.find((g) => g === parte || SECTIUNI[g][0] === parte); const mergi = () => { const x = corp.querySelector('#set-p-' + parte) ?? (g0 ? corp.querySelector('#set-' + g0) : null); if (x) { x.scrollIntoView({ block: 'start' }); x.classList.add('gasit'); setTimeout(() => x.classList.remove('gasit'), 1600); return true; } }; if (!mergi()) { let n = 0; const c = setInterval(() => { if (mergi() || ++n > 30) clearInterval(c); }, 100); } },
   };
 }

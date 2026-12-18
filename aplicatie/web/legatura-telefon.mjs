@@ -227,6 +227,7 @@ export function creeazaLegatura({ laStare } = {}) {
     async agenti() { return cerut(await scurt({ tip: 'agenti' }, 'agenti')); },
     async agent(id) { return cerut(await scurt({ tip: 'agent', id: String(id ?? '') }, 'agent')); },
     async comutaAgent(id, pornit) { return cerut(await scurt({ tip: 'comutaAgent', id: String(id), pornit: pornit === true }, 'agent-comutat')); },
+    async echipa(ce, date) { return cerut(await scurt({ tip: 'echipa', ce: String(ce), date: date ?? {} }, 'echipa')); },
     async raport(id, vazut) { return cerut(await scurt({ tip: 'raport', ...(id ? { id: String(id) } : {}), vazut: vazut === true }, 'raport')); },
     async punte(ce, date) { return cerut(await scurt({ tip: 'punte', ce: String(ce), date: date ?? {} }, 'punte')); },
     async flux(ce, date) { return cerut(await scurt({ tip: 'flux', ce: String(ce), date: date ?? {} }, 'flux')); },

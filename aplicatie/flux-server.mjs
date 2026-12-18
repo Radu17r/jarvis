@@ -98,11 +98,11 @@ export function creeazaFlux(d) {
     let ultima = null;
     // Un pas „cere” e o cerere obișnuită dată lui Jarvis, în aceeași lucrare: modelul, uneltele și cardurile de acord sunt ale lui.
     const cere = d.ruleaza ? async (text) => { let x = null; try { await d.ruleaza(text, { autonom, opreste, lucrare: id, deLa, cereAcord, emite: (e) => { if (e.tip === 'gata') x = { raspuns: e.raspuns, cost: e.cost || 0 }; else if (e.tip === 'eroare') x = { raspuns: e.mesaj, eroare: true }; else { if (e.tip === 'decizie') ultima = e; emite(e.tip === 'decizie' ? { ...e, ...meta } : e); } } }); } catch (e) { if (opreste.signal.aborted) throw e; x = { raspuns: peRand(e.message, 300), eroare: true }; } return x ?? { raspuns: '', eroare: true }; } : null;
-    let rez; try { rez = await R.ruleazaReteta(r, dati, { baza: config().folder, cereAcord, semnal: opreste.signal, emite, intreaba, cere }); } catch (e) { if (opreste.signal.aborted) throw e; return emite({ tip: 'eroare', mesaj: peRand(e.message, 300) }); }
+    let rez; try { rez = await R.ruleazaReteta(r, dati, { baza: config().folder, cereAcord, semnal: opreste.signal, emite, intreaba, cere, pas: (p) => emite(fara(`Rețeta „${r.nume}”, pasul ${p}`, meta)) }); } catch (e) { if (opreste.signal.aborted) throw e; return emite({ tip: 'eroare', mesaj: peRand(e.message, 300) }); }
     if (opreste.signal.aborted) throw new Error('oprit');
     const rele = rez.pasi.filter((x) => x.stare === 'eroare' || x.stare === 'refuzat').length;
     K.noteaza({ fel: 'reteta', lucrare: id, reteta: r.id, proiect, titlu: `Rețeta „${r.nume}”${proiect ? ': ' + proiect : ''}`, rezumat: rez.text, stare: rele ? 'cu-lipsuri' : 'gata', pasi: rez.pasi.length, cost: rez.cost });
-    if (ultima) emite({ ...ultima, motiv: 'rețetă învățată', ...meta });
+    emite(ultima ? { ...ultima, motiv: `Rețeta „${r.nume}”, gata`, ...meta } : fara(`Rețeta „${r.nume}”, gata`, meta)); // panoul Model: rețeta a rulat, nu a fost învățată acum
     emite({ tip: 'gata', raspuns: rez.text, cost: rez.cost });
   };
   const descrie = (r) => `„${r.nume}”, cu ${r.pasi.length === 1 ? 'un pas' : r.pasi.length + ' pași'}:\n${r.pasi.map((p, i) => `${i + 1}. ${p.titlu}`).join('\n')}\n\nO pornești cu: „${r.fraza}”. O poți schimba la Rețete.`;

@@ -38,16 +38,16 @@ test('releul lasă să treacă cererile tuturor ecranelor de pe telefon și nimi
   // Și serverul are un răspuns pentru fiecare.
   for (const c of ['punte', 'vorbire', 'setari', 'memorie']) assert.match(server, new RegExp(`c\\.tip === '${c}'`), c);
 });
-test('meniul de panouri: foile secundare stau sub un singur buton, fiecare cu numele lui', () => {
-  const pagina = citeste('web', 'index.html'), meniu = pagina.match(/<div id="meniu-panouri">[\s\S]*?<\/div>\s*<\/div>/)[0];
-  assert.match(meniu, /<button id="b-panouri" data-i18n="b\.panouri" aria-haspopup="true" aria-expanded="false" aria-controls="lista-panouri">/); assert.match(meniu, /<div id="lista-panouri" hidden>/);
+test('navigarea: patru destinații (Acasă, Echipa, Activitate, Setări), Caută și Conversațiile la un clic; foile vechi rămân la îndemână prin Echipa și Caută', () => {
+  const pagina = citeste('web', 'index.html'), nav = pagina.match(/<nav id="navigare"[\s\S]*?<\/nav>/)[0];
+  assert.deepEqual([...nav.matchAll(/data-nav="([\w-]*)"/g)].map((m) => m[1]), ['', 'agenti', 'activitate', 'setari']);
+  assert.match(pagina, /<button type="button" id="b-cauta" aria-keyshortcuts="Control\+K">/); assert.match(pagina, /<button id="b-conversatii" hidden>/);
+  // Foile secundare își pun încă butonul în lista ascunsă (de acolo le găsește Caută), iar fiecare agent își deschide pagina lui din Echipa.
+  const meniu = pagina.match(/<div id="lista-panouri" hidden>[\s\S]*?<\/div>/)[0];
   for (const id of ['b-retete', 'b-cronologie', 'b-noaptea']) assert.ok(meniu.includes(`id="${id}"`), id);
-  // Celelalte și le pun singure modulele, tot în listă: Studio (media.mjs), Clienți și Gust (evidenta.mjs), Costuri (mici.mjs).
   assert.match(citeste('web', 'media.mjs'), /id: 'b-studio'[\s\S]{0,160}\$\('#lista-panouri'\)/); assert.match(citeste('web', 'evidenta.mjs'), /#b-noaptea'\)\?\.before\(/); assert.match(citeste('web', 'mici.mjs'), /#lista-panouri'\)\?\.append\([\s\S]{0,120}id: 'b-costuri-meniu'/);
-  // În antet rămân doar butonul meniului și vederile mari.
-  const antet = pagina.match(/<div id="butoane">[\s\S]*?<button id="b-setari"/)[0].replace(meniu, ''); assert.deepEqual([...antet.matchAll(/<button (?:id="([\w-]+)"|class="ingust")/g)].map((m) => m[1] ?? 'model'), ['b-proiecte', 'b-conversatii', 'b-agenti', 'b-raport', 'model', 'b-setari']);
-  const app = citeste('web', 'app.mjs'); assert.match(app, /listaPanouri\.addEventListener\('click'/); assert.match(app, /e\.key === 'Escape'\) \{ if \(!listaPanouri\.hidden\)/);
-  const stil = citeste('web', 'stil.css'); assert.match(stil, /#lista-panouri \{ position: absolute;/); assert.match(stil, /#lista-panouri \{ position: fixed;/, 'pe telefon lista ține toată lățimea');
+  const app = citeste('web', 'app.mjs'); assert.match(app, /document\.querySelectorAll\('#lista-panouri button, #b-proiecte'\)/, 'Caută găsește foile din listă'); assert.match(app, /async function deschidePagina\(p, titlu\)/);
+  const stil = citeste('web', 'stil.css'); assert.match(stil, /#b-hamburger, #butoane, #b-setari, #agenti, #decizie:not\(\.deschis\), #voci/); assert.match(stil, /#sertar\.una :is\(\.md-file, \.flux-file\) \{ display: none; \}/);
 });
 test('„Studio” e un singur lucru: foaia cu randări, previzualizări, spațiu și filmare; clienții, bugetele și gustul au fișierele lor de evidență', () => {
   const web = readdirSync(join(AICI, 'web')), radacina = readdirSync(AICI);
@@ -61,8 +61,8 @@ test('tabla de lucrări primește tura de noapte, rulările Claude Code și expo
   assert.match(citeste('noapte.mjs'), /lucrari\.pune\(\{ id: 'noapte:' \+ t\.id, fel: 'noapte'/); assert.match(citeste('flux-server.mjs'), /d\.lucrari\?\.pune\(\{ id: 'cc:' \+ r\.id, fel: 'claude-code'/); assert.match(citeste('media-server.mjs'), /lucrari\.pune\(\{ id, fel: 'randare'/);
   assert.match(server, /creeazaFlux\(\{ lucrari, /); assert.match(citeste('interfata-server.mjs'), /lucrari\.leaga\(semnaleaza\)/);
 });
-test('versiunea 2.0.7 pe calculator, 1.6.1 pe telefon', () => {
-  assert.equal(JSON.parse(citeste('package.json')).version, '2.0.7');
+test('versiunea 2.0.8 pe calculator, 1.6.1 pe telefon', () => {
+  assert.equal(JSON.parse(citeste('package.json')).version, '2.0.8');
   const gradle = citeste('..', 'android', 'app', 'build.gradle.kts'); assert.match(gradle, /versionName = "1\.6\.1"/); assert.match(gradle, /versionCode = 10\b/);
 });
 

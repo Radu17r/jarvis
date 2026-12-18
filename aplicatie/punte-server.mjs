@@ -13,6 +13,7 @@ import { prognoza } from './unelte.mjs';
 import { adaugaInCoada } from './transcriere.mjs';
 import { setariAtelier } from './atelier-setari.mjs';
 import { ps } from './config.mjs';
+import { alegeDosar } from './alegeri-native.mjs';
 
 // Sesiunile pe care le pornește Jarvis însuși (motorul moștenește mediul) nu primesc context de la el și nu intră în coada lui.
 process.env.JARVIS_SESIUNE = '1';
@@ -89,7 +90,7 @@ export function creeazaPunte(d, { ceasuri = true } = {}) {
     // Analiza materialului: dosarul se alege pe calculator; lucrarea rulează la noapte, fără model.
     if (ce === 'noapte-material') {
       doarPC(dePe);
-      const f = date.dosar ? String(date.dosar) : await ps(`Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d = New-Object Windows.Forms.FolderBrowserDialog; $d.Description = 'Alege dosarul cu material de analizat la noapte'; if ($d.ShowDialog($f) -eq 'OK') { $d.SelectedPath }`, '', 600_000).then((x) => String(x ?? '').trim(), () => '');
+      const f = date.dosar ? String(date.dosar) : await alegeDosar('Alege dosarul cu material de analizat la noapte');
       if (f) N.adaugaTask({ dosar: f }, { sursa: 'tu' }); return paginaNoapte(dePe);
     }
     if (ce === 'noapte-schimba') { N.schimbaTask(date.id, { ...(date.ales !== undefined ? { ales: date.ales } : {}), ...(date.ce !== undefined ? { ce: date.ce } : {}), ...(date.model !== undefined ? { model: date.model } : {}) }); return paginaNoapte(dePe); }

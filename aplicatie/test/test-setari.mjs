@@ -117,7 +117,7 @@ test('fiecare cheie folosită în pagină există în tabel', () => {
   const folosite = new Set();
   for (const m of sursa('index.html').matchAll(/data-i18n(?:-aria|-ph)?="([^"]+)"/g)) folosite.add(m[1]);
   // Toate modulele paginii, mai puțin tabelele înseși (textele cu „m.” au testul lor în test-mici.mjs).
-  const module = readdirSync(WEB).filter((f) => f.endsWith('.mjs') && !['i18n.mjs', 'texte-mici.mjs', 'texte-flux.mjs', 'texte-evidenta.mjs', 'texte-interfata.mjs', 'texte-teren.mjs', 'texte-idei.mjs', 'texte-legal.mjs'].includes(f)); assert.ok(module.length > 25, 'am găsit doar ' + module.length + ' module');
+  const module = readdirSync(WEB).filter((f) => f.endsWith('.mjs') && !['i18n.mjs', 'texte-mici.mjs', 'texte-flux.mjs', 'texte-evidenta.mjs', 'texte-interfata.mjs', 'texte-teren.mjs', 'texte-idei.mjs', 'texte-legal.mjs', 'texte-locuri.mjs'].includes(f)); assert.ok(module.length > 25, 'am găsit doar ' + module.length + ' module');
   for (const f of module) {
     for (const m of sursa(f).matchAll(/\b[tT]\(\s*(?:[\w.]+ \? )?'([a-z0-9][\w.]*[\w])'(?: : '([\w.]+)')?/g)) { folosite.add(m[1]); if (m[2]) folosite.add(m[2]); }
     for (const m of sursa(f).matchAll(/\btn\(\s*[^,()]+,\s*'([a-z0-9][\w.]*[\w])'/g)) { folosite.add(m[1] + '.1'); folosite.add(m[1] + '.n'); } // textele cu număr: forma pentru unu și cea pentru mai mulți
@@ -128,7 +128,10 @@ test('fiecare cheie folosită în pagină există în tabel', () => {
   assert.match(sursa('i18n.mjs'), /k\.startsWith\('srv\.'\)/); for (const k of Object.keys(TEXTE.ro)) if (k.startsWith('srv.')) folosite.add(k);
   // Chei alcătuite din bucăți: starea, dispozitivul, portofelul, tastele și grupurile de setări.
   for (const k of ['st.repaus', 'st.ascult', 'st.gandesc', 'st.vorbesc', 'dev.calculator', 'dev.telefon', 'plata.gratuit', 'plata.api', 'plata.abonament', 'plata.chatgpt', 'plata.openai', 'sursa.gratuit', 'sursa.api', 'sursa.abonament', 'sursa.chatgpt', 'sursa.openai',
-    ...['F2', 'F4', 'F8', 'F9', 'Insert', 'ControlRight', 'AltRight'].map((x) => 's.tasta.' + x), ...['general', 'voce', 'model', 'acces', 'memorie', 'dispozitive', 'raport', 'notificari', 'confidentialitate', 'despre'].map((x) => 's.g.' + x)]) folosite.add(k);
+    ...['F2', 'F4', 'F8', 'F9', 'Insert', 'ControlRight', 'AltRight'].map((x) => 's.tasta.' + x), ...['general', 'voce', 'model', 'acces', 'memorie', 'dispozitive', 'raport', 'notificari', 'confidentialitate', 'despre'].map((x) => 's.g.' + x),
+    ...['voce', 'dispozitive', 'model', 'confidentialitate', 'notificari', 'despre'].map((x) => 'set.t.' + x)]) folosite.add(k);
+  // Echipa, Activitate, căutarea și turul (texte-locuri.mjs): cheile alcătuite din bucăți (agenții „ag.<id>”, zonele, stările, sinonimele căutării) se verifică în test-echipa.mjs.
+  for (const k of Object.keys(TEXTE.ro)) if (/^(ag|ec|cat|act|urm|cauta|tur|nav|ac|lc|set)\./.test(k)) folosite.add(k);
   const lipsa = [...folosite].filter((k) => !k.endsWith('.') && !(k in TEXTE.ro)); assert.deepEqual(lipsa, []);
   assert.ok(folosite.size > 200, 'am găsit doar ' + folosite.size);
   const nefolosite = Object.keys(TEXTE.ro).filter((k) => !folosite.has(k)); assert.deepEqual(nefolosite, [], 'chei rămase fără folos');
@@ -165,8 +168,8 @@ test('tema luminoasă păstrează portocaliul și nu lasă culori închise scris
 });
 
 /* ---------- Pachetul ---------- */
-test('versiunea 2.0.7 și fișierele noi sunt în lista de construire și în cea a paginii de telefon', () => {
-  const p = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')); assert.equal(p.version, '2.0.7'); assert.match(p.homepage, /^https:\/\/github\.com\//);
+test('versiunea 2.0.8 și fișierele noi sunt în lista de construire și în cea a paginii de telefon', () => {
+  const p = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')); assert.equal(p.version, '2.0.8'); assert.match(p.homepage, /^https:\/\/github\.com\//);
   const sw = sursa('sw.js'); for (const f of ['i18n.mjs', 'setari.mjs']) assert.ok(sw.includes(`'${f}'`), f + ' lipsește din sw.js');
   const server = readFileSync(join(AICI, 'server.mjs'), 'utf8'); for (const f of ['i18n.mjs', 'setari.mjs', 'voce-locala.mjs']) assert.ok(server.includes(`'${f}'`), f + ' nu e servit');
 });
@@ -179,9 +182,9 @@ test('M8: de pe telefon lista de aplicații blocate doar crește, iar Autonom nu
   const ses = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'sesiune.mjs'), 'utf8'); assert.match(ses, /!\(deLa === 'telefon' && autonom\)/);
   const { locNesigur } = await import('../setari.mjs'); for (const c of ['C:\\Users\\a\\Downloads\\v.cmd', '\\\\server\\x\\v.cmd', join(tmpdir(), 'v.cmd')]) assert.equal(locNesigur(c), true, c); assert.equal(locNesigur('C:\\Jarvis\\voce\\porneste.cmd'), false);
 });
-test('2.0.7: „Cât de liber lucrează” e Autonom din oficiu, iar configurările vechi trec pe el o singură dată; „Mă întreabă” ales după aceea rămâne', async () => {
+test('2.0.8: „Cât de liber lucrează” e Autonom din oficiu, iar configurările vechi trec pe el o singură dată; „Mă întreabă” ales după aceea rămâne', async () => {
   const { writeFileSync } = await import('node:fs'), C = await import('../config.mjs'), f = join(D, 'config.json');
-  writeFileSync(f, JSON.stringify({ motor: 'claude', gata: true, autonom: false })); assert.equal(C.reciteste().autonom, true, 'configurarea de dinainte de 2.0.7 trece pe Autonom');
+  writeFileSync(f, JSON.stringify({ motor: 'claude', gata: true, autonom: false })); assert.equal(C.reciteste().autonom, true, 'configurarea de dinainte de 2.0.8 trece pe Autonom');
   C.dinInterfata({ autonom: false }); assert.equal(JSON.parse(readFileSync(f, 'utf8')).liberV, 2); assert.equal(C.reciteste().autonom, false, 'alegerea lui rămâne');
   C.dinInterfata({ autonom: true }); assert.equal(C.reciteste().autonom, true);
   rmSync(f); assert.equal(C.reciteste().autonom, true, 'o instalare nouă pornește pe Autonom');

@@ -1,6 +1,7 @@
 // Ce adaugă funcțiile mici în server, într-un singur loc: comenzile paginii, cererile venite de pe telefon prin releu și ceasurile lor.
 // server.mjs le leagă cu câte o linie; logica stă în fișierele fiecărei funcții.
 import { cheia, dinInterfata, ps, reciteste, scrieCheia } from './config.mjs';
+import { alegeFisier } from './alegeri-native.mjs';
 import { exporta, pornesteCopie, puneCopie, restaureaza, stareCopie } from './copie.mjs';
 import { LIMITE, pentruEcran, primesteBucata, primesteCale, primesteFlux } from './fisiere.mjs';
 import { pornesteLiniste, puneCalendar, stareLiniste } from './liniste.mjs';
@@ -31,13 +32,13 @@ export const COMENZI_MICI = {
     json(res, 200, { fisier: pentruEcran(await primesteFlux(req, { nume })) });
   },
   '/api/fisier/alege': async (_, res, json) => {
-    const ales = await ps("Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d = New-Object Windows.Forms.OpenFileDialog; $d.Title = 'Alege fișierele pentru Jarvis'; $d.Multiselect = $true; if ($d.ShowDialog($f) -eq 'OK') { $d.FileNames -join \"`n\" }", '', 300_000);
+    const ales = (await alegeFisier('Alege fișierele pentru Jarvis', '', { multi: true })).join('\n');
     json(res, 200, { fisiere: ales.split(/\r?\n/).filter(Boolean).slice(0, LIMITE.cate).map((c) => pentruEcran(primesteCale(c))) });
   },
   // Copia de siguranță: doar de aici, de pe calculator. Parola vine de la pagina de pe același calculator și nu se scrie nicăieri.
   '/api/copie': async (b, res, json) => json(res, 200, Object.keys(b).length ? puneCopie(b) : stareCopie()),
   '/api/copie/export': async (b, res, json) => json(res, 200, exporta({ parola: b.parola, chei: b.chei === true ? { claude: await cheia('claude'), chatgpt: await cheia('chatgpt') } : null })),
-  '/api/copie/alege': async (b, res, json) => json(res, 200, { fisier: await ps("Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d = New-Object Windows.Forms.OpenFileDialog; $d.Title = 'Alege copia de siguranță Jarvis'; $d.Filter = 'Copie Jarvis (*.zip)|*.zip'; if ($d.ShowDialog($f) -eq 'OK') { $d.FileName }", '', 300_000) }),
+  '/api/copie/alege': async (b, res, json) => json(res, 200, { fisier: await alegeFisier('Alege copia de siguranță Jarvis', 'Copie Jarvis (*.zip)|*.zip') }),
   '/api/copie/restaureaza': async (b, res, json) => json(res, 200, await restaureaza({ fisier: b.fisier, parola: b.parola, scrieCheia, dupa: dupaRestaurare })),
 };
 

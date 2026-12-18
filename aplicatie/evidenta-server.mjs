@@ -1,6 +1,7 @@
 // Lipiciul dintre server și cele trei lucruri de studio: clienții, bugetele pe proiect și gustul învățat.
 // mici-server.mjs le leagă cu câte o linie: comenzile paginii, cererile de pe telefon, ceasul amintirilor. Logica stă în fișierele fiecăruia.
-import { ps } from './config.mjs';
+import { alegeFisier } from './alegeri-native.mjs';
+import { cerePornit } from './module.mjs';
 import * as B from './bugete.mjs';
 import * as K from './clienti.mjs';
 import * as G from './gust.mjs';
@@ -17,6 +18,7 @@ let anuntaEvidenta = null, semn = () => {}; // semnul pentru toate ecranele: foa
 const cuOre = (p) => ({ ...p, ore: ultimaSocoteala() ?? [] });
 /** Toate cererile foii Clienți. Fiecare schimbare întoarce foaia întreagă. De pe telefon nu se aduc tabele și nu se văd căile contractelor. */
 export function cereClienti(ce, date, dePe = 'calculator', acum = Date.now()) {
+  cerePornit('clienti');
   const pePC = dePe === 'calculator'; date = obiect(date);
   if (ce === 'stare') return cuOre(K.pagina({ acum, pePC }));
   if (ce === 'ciorna') return { tip: 'clienti', ciorna: K.ciorna(date, acum) };
@@ -30,6 +32,7 @@ export function cereClienti(ce, date, dePe = 'calculator', acum = Date.now()) {
 export const costuriCuBugete = (acum = new Date()) => B.cuBugete(costuri({ acum: new Date(acum) }));
 /** Cererile secțiunii de bugete din panoul Costuri. Fiecare schimbare întoarce panoul întreg și verifică pragul de 80%. */
 export function cereBugete(ce, date, acum = Date.now()) {
+  cerePornit('clienti');
   if (ce !== 'stare') { B.schimba(ce, obiect(date), { acum }); semn({ tip: 'bugete' }); try { verificaBugete({ acum }); } catch { /* anunțul nu oprește salvarea */ } }
   return { tip: 'bugete', costuri: costuriCuBugete(acum) };
 }
@@ -43,6 +46,7 @@ export function verificaBugete({ anunta = anuntaEvidenta, acum = Date.now() } = 
 /* ---------- Gustul învățat ---------- */
 /** Cererile foii Gust. De pe telefon se văd regulile și se pot confirma, șterge sau adăuga; fișierul de gust se alege și se schimbă doar de pe calculator. */
 export function cereGust(ce, date, dePe = 'calculator', acum = Date.now()) {
+  cerePornit('gust');
   const pePC = dePe === 'calculator'; date = obiect(date);
   if (ce === 'aproba') { doarPC(pePC); const r = G.aplicaPropunere(date.chei, { aprobat: date.aprobat === true, pePC, acum }); semn({ tip: 'gust' }); return { ...G.pagina({ pePC, acum }), adaugate: r.adaugate }; }
   if (ce !== 'stare') { if (!G.eSchimbare(ce)) throw new Error('Cerere necunoscută.'); G.schimba(ce, ce === 'noteaza' ? { ...date, explicit: true, sursa: 'om' } : date, { acum, pePC }); semn({ tip: 'gust' }); }
@@ -56,8 +60,7 @@ export const gustPentruPropuneri = () => G.pentruPropuneri();
 export const unelteEvidenta = () => [...K.unelteClienti(), ...B.unelteBugete(() => costuri()), ...G.unelteGust()];
 
 /* ---------- Ce se leagă în server ---------- */
-const ALEGE = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d = New-Object Windows.Forms.OpenFileDialog; $d.Title = '{titlu}'; $d.Filter = '{filtru}'; if ($d.ShowDialog($f) -eq 'OK') { $d.FileName }";
-const alege = (titlu, filtru) => ps(ALEGE.replace('{titlu}', titlu).replace('{filtru}', filtru), '', 300_000);
+const alege = (titlu, filtru) => alegeFisier(titlu, filtru);
 /** Comenzile POST ale paginii de pe calculator: (corp, res, json) → răspuns. */
 export const COMENZI_EVIDENTA = {
   '/api/clienti': async (b, res, json) => json(res, 200, cereClienti(String(b.ce ?? 'stare'), b.date, 'calculator')),

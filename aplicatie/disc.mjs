@@ -1,5 +1,6 @@
 // Spațiul pe discuri, în timp real: cât e liber pe fiecare, avertizare sub prag, câte ore de filmare mai încap și ce dosare vechi și mari s-ar putea muta.
 // Doar citește și propune. Nu șterge și nu mută nimic, niciodată: mutarea o face omul.
+import { ceasActiv } from './module.mjs';
 import { readFileSync, renameSync, statfsSync, writeFileSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { join, parse } from 'node:path';
@@ -97,7 +98,7 @@ export function cautaPropuneri(disc, { laSfarsit = () => {}, optiuni = {} } = {}
 export function pornesteDisc({ semnaleaza, anunta, interval = 60_000 }) {
   let ultima = '';
   const tura = () => {
-    const s = setariMedia().disc; if (!s.pornit) return;
+    const s = setariMedia().disc; if (!s.pornit || !ceasActiv('spatiu')) return;
     const st = stareDisc({ s }), cheie = st.discuri.map((d) => `${d.disc}${d.nivel}${Math.round(d.liber / GB)}`).join('|');
     if (cheie !== ultima) { ultima = cheie; semnaleaza({ tip: 'media', ce: 'disc', disc: st }); }
     const { noi, deAnuntat } = schimbari(citeste(F_NIVEL, {}), st);

@@ -1,3 +1,5 @@
+// Calendarul lui Jarvis: o singură listă pentru tot ce e programat. O dată („sâmbătă la 7, sesiune de pescuit la lac”) sau repetat.
+// Un eveniment poate avea un loc și verificarea vremii (prognoza se adaugă la amintire) și un șablon (de exemplu pescuit: locul din lista de locuri de pescuit).
 // Sarcini programate și declanșatoare: „în fiecare luni la 9 …”, „în fiecare zi la 8:30 …”, „când termină exportul …”, „când apare un fișier nou în … ”, „când primesc mail de la …”.
 // Ce pornesc: o rețetă (pașii care scriu pe disc cer acord, ca de obicei), o cerere obișnuită către Jarvis (fără modul Autonom: orice schimbare cere acord),
 // un memento sau transcrierea fișierului nou. Nimic nu trimite, nu șterge și nu plătește fără „Da”. Totul stă în programate.json, cu jurnalul rulărilor.
@@ -8,7 +10,7 @@ import { PRIVAT } from './config.mjs';
 
 const FISIER = join(PRIVAT, 'programate.json');
 export const ZILE = ['duminica', 'luni', 'marti', 'miercuri', 'joi', 'vineri', 'sambata'];
-export const FELURI = ['orar', 'export', 'fisier', 'mail'], ACTIUNI = ['reteta', 'cerere', 'anunt', 'transcrie'];
+export const FELURI = ['data', 'orar', 'export', 'fisier', 'mail'], ACTIUNI = ['reteta', 'cerere', 'anunt', 'transcrie'];
 const scurt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const simplu = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[șş]/g, 's').replace(/[țţ]/g, 't');
 
@@ -44,6 +46,20 @@ export function dinFraza(text) {
   return { declansator: d, rest };
 }
 
+/**
+ * O singură dată: „sâmbătă la 7 …”, „mâine la 9 …”, „pe 20 decembrie la 8 …”, „programează … sâmbătă la 7 …”. Ora lipsă: 9:00.
+ * Întoarce { declansator: { fel: 'data', la }, rest } sau null. `termen` vine din promisiuni.mjs (aceeași citire a zilelor peste tot).
+ */
+export function dinFrazaOData(text, termen, acum = Date.now()) {
+  const orig = scurt(text, 1000), t = simplu(orig); const zi = termen(orig, acum); if (!zi) return null;
+  const o = t.match(/\b(?:la|la ora|pe la|de la)\s+(\d{1,2})(?:[:.](\d{2}))?(?:\s*(dimineata|seara|dupa-?amiaza|pm|am))?\b(?!\s*(?:lei|ron|euro|%|grade))/);
+  let h = o ? +o[1] : 9; const min = o ? +(o[2] ?? 0) : 0; if (o?.[3] && /seara|dupa|pm/.test(o[3]) && h < 12) h += 12; if (h > 23 || min > 59) return null;
+  const [an, lu, zz] = zi.split('-').map(Number), la = new Date(an, lu - 1, zz, h, min, 0, 0);
+  if (la.getTime() < acum - 60_000) return null;
+  const rest = orig.replace(/^\s*(?:programeaza(?:-mi)?|programează(?:-mi)?|pune(?:-mi)? in calendar|pune(?:-mi)? în calendar|planifica|planifică|schedule)\s*/i, '').trim();
+  return { declansator: { fel: 'data', la: la.toISOString() }, rest };
+}
+
 /** Acțiunea din restul frazei: o rețetă cunoscută (după nume sau după frază), un memento („amintește-mi …”), transcrierea, altfel o cerere obișnuită. */
 export function actiuneDin(rest, retete = []) {
   const t = simplu(rest);
@@ -60,6 +76,7 @@ export function actiuneDin(rest, retete = []) {
 /* ---------- Ce urmează ---------- */
 /** Următoarea pornire a unui orar, după `dupa` (ms). */
 export function urmatoarea(d, dupa = Date.now()) {
+  if (d.fel === 'data') { const t = Date.parse(d.la) - (d.inainte ?? 0) * 60_000; return t > dupa ? t : null; }
   if (d.fel !== 'orar') return null; const [h, m] = d.ora.split(':').map(Number);
   for (let i = 0; i < 8; i++) { const x = new Date(dupa); x.setDate(x.getDate() + i); x.setHours(h, m, 0, 0); if (x.getTime() > dupa && d.zile.includes(x.getDay())) return x.getTime(); }
   return null;
@@ -75,6 +92,7 @@ export function verifica(p) {
   const d = p?.declansator, a = p?.actiune; if (!d || !FELURI.includes(d.fel)) throw new Error('Nu știu când să pornească. Începe cu „în fiecare luni la 9”, „când termină exportul”, „când apare un fișier nou în …” sau „când primesc mail de la …”.');
   if (!a || !ACTIUNI.includes(a.fel)) throw new Error('Spune și ce să fac atunci.');
   const dec = { fel: d.fel };
+  if (d.fel === 'data') { const t = Date.parse(d.la); if (!Number.isFinite(t)) throw new Error('Spune ziua și ora.'); const ina = Math.max(0, Math.min(7 * 1440, Math.round(Number(d.inainte) || 0))); Object.assign(dec, { la: new Date(t).toISOString(), inainte: ina }); }
   if (d.fel === 'orar') { const z = [...new Set((d.zile ?? []).map(Number))].filter((x) => x >= 0 && x <= 6).sort(); if (!z.length || !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.ora ?? '')) throw new Error('Orarul are nevoie de zile și de o oră.'); Object.assign(dec, { zile: z, ora: d.ora }); }
   if (d.fel === 'fisier') { const f = String(d.dosar ?? ''); if (!isAbsolute(f) || !existsSync(f) || !statSync(f).isDirectory()) throw new Error('Nu găsesc dosarul ' + f + '. Scrie calea completă.'); dec.dosar = f; }
   if (d.fel === 'mail') { const de = scurt(d.de, 120); if (de.length < 2) throw new Error('Spune de la cine e mailul.'); dec.de = de; }
@@ -82,10 +100,13 @@ export function verifica(p) {
   if (a.fel === 'reteta') { if (!a.id) throw new Error('Rețeta lipsește.'); Object.assign(act, { id: scurt(a.id, 40), nume: scurt(a.nume, 60) }); }
   if (a.fel === 'cerere' || a.fel === 'anunt') { const tx = scurt(a.text, 1000); if (!tx) throw new Error('Spune ce să fac.'); act.text = tx; }
   if (a.fel === 'transcrie' && d.fel !== 'fisier' && d.fel !== 'export') throw new Error('Transcrierea merge doar la un fișier nou sau la un export terminat.');
-  return { declansator: dec, actiune: act };
+  // Locul, vremea și șablonul (pescuit, vânt, filmare…): aceleași câmpuri pentru orice eveniment.
+  const extra = {}; const loc = scurt(p.loc, 80); if (loc) extra.loc = loc; if (p.vreme === true && loc) extra.vreme = true; const sab = scurt(p.sablon, 30); if (sab) extra.sablon = sab;
+  return { declansator: dec, actiune: act, ...extra };
 }
 export function adauga(p, { acum = Date.now() } = {}) {
   const v = verifica(p), d = citeste(); if (d.lista.length >= 100) throw new Error('Sunt deja 100 de programări. Scoate din cele vechi.');
+  if (v.declansator.fel === 'data' && Date.parse(v.declansator.la) < acum - 60_000) throw new Error('Ziua aleasă a trecut.');
   const x = { id: randomUUID().slice(0, 8), nume: scurt(p.nume || p.fraza || '', 160), fraza: scurt(p.fraza, 1000), ...v, pornit: true, facut: new Date(acum).toISOString(), ultima: null, rulari: [], vazute: v.declansator.fel === 'fisier' ? fisiereDin(v.declansator.dosar) : [], dela: acum };
   d.lista.push(x); scrie(d); return x;
 }
@@ -93,7 +114,7 @@ export function schimba(id, o = {}) {
   const d = citeste(), x = d.lista.find((y) => y.id === id); if (!x) throw new Error('Programarea aceasta nu mai există.');
   if (typeof o.pornit === 'boolean') { x.pornit = o.pornit; if (o.pornit) x.dela = Date.now(); }
   if (o.nume != null) x.nume = scurt(o.nume, 160);
-  if (o.declansator || o.actiune) Object.assign(x, verifica({ declansator: o.declansator ?? x.declansator, actiune: o.actiune ?? x.actiune }));
+  if (o.declansator || o.actiune || o.loc !== undefined) Object.assign(x, verifica({ declansator: o.declansator ?? x.declansator, actiune: o.actiune ?? x.actiune, loc: o.loc ?? x.loc, vreme: o.vreme ?? x.vreme, sablon: x.sablon }));
   scrie(d); return x;
 }
 export function sterge(id) { const d = citeste(), n = d.lista.length; d.lista = d.lista.filter((x) => x.id !== id); if (d.lista.length === n) throw new Error('Programarea aceasta nu mai există.'); scrie(d); }
@@ -110,6 +131,7 @@ export async function trece(deps, { acum = Date.now() } = {}) {
   const exporturi = d.lista.some((x) => x.pornit && x.declansator.fel === 'export') ? (deps.exporturi?.() ?? []) : [];
   for (const x of d.lista) {
     if (!x.pornit) continue; const dec = x.declansator;
+    if (dec.fel === 'data') { const u = urmatoarea(dec, 0); if (u && u <= acum) { x.pornit = false; x.facuta = true; await ruleaza(x, { despre: 'calendar' }); } continue; }
     if (dec.fel === 'orar') { const u = urmatoarea(dec, Math.max(x.dela ?? 0, Date.parse(x.ultima ?? 0) || 0)); if (u && u <= acum && acum - u < 6 * 3600_000) await ruleaza(x, { despre: 'orar ' + dec.ora }); else if (u && acum - u >= 6 * 3600_000) { x.dela = acum; schimbat = true; } continue; }
     if (dec.fel === 'export') { const vazute = new Set(x.vazute ?? []); for (const e of exporturi) if (!vazute.has(e.id)) { vazute.add(e.id); if (Date.parse(e.la ?? 0) >= (x.dela ?? 0) || !e.la) await ruleaza(x, { despre: 'export: ' + e.titlu, fisier: e.cale, nume: e.titlu }); } x.vazute = [...vazute].slice(-200); schimbat = true; continue; }
     if (dec.fel === 'fisier') { const acumF = fisiereDin(dec.dosar), vechi = new Set(x.vazute ?? []); for (const f of acumF) if (!vechi.has(f)) await ruleaza(x, { despre: 'fișier nou: ' + f, fisier: join(dec.dosar, f), nume: f }); if (acumF.length !== vechi.size || acumF.some((f) => !vechi.has(f))) { x.vazute = acumF; schimbat = true; } continue; }
@@ -124,7 +146,7 @@ export async function trece(deps, { acum = Date.now() } = {}) {
 /** Programarea pe scurt, în română, pentru listă și pentru carduri. */
 export function descrie(x) {
   const d = x.declansator, z = d.zile?.length === 7 ? 'în fiecare zi' : d.zile?.join(',') === '1,2,3,4,5' ? 'în zilele lucrătoare' : 'în fiecare ' + (d.zile ?? []).map((i) => ['duminică', 'luni', 'marți', 'miercuri', 'joi', 'vineri', 'sâmbătă'][i]).join(', ');
-  const cand = d.fel === 'orar' ? `${z} la ${d.ora}` : d.fel === 'export' ? 'când se termină un export' : d.fel === 'fisier' ? `când apare un fișier nou în ${basename(d.dosar)}` : `când primești mail de la ${d.de}`;
+  const cand = d.fel === 'data' ? new Date(d.la).toLocaleString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + (x.loc ? ` la ${x.loc}` : '') : d.fel === 'orar' ? `${z} la ${d.ora}` : d.fel === 'export' ? 'când se termină un export' : d.fel === 'fisier' ? `când apare un fișier nou în ${basename(d.dosar)}` : `când primești mail de la ${d.de}`;
   const a = x.actiune, ce = a.fel === 'reteta' ? `pornesc rețeta „${a.nume}”` : a.fel === 'anunt' ? `îți amintesc: ${a.text}` : a.fel === 'transcrie' ? 'transcriu fișierul' : `fac: ${a.text}`;
   return `${cand}, ${ce}`;
 }

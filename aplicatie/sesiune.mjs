@@ -3,7 +3,10 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { PRIVAT, config, dinInterfata } from './config.mjs';
-import { lucrareReala, ruleaza } from './creier.mjs';
+import { lucrareReala, noteazaCheltuiala, ruleaza } from './creier.mjs';
+import { cheia } from './config.mjs';
+import { setari } from './setari.mjs';
+import { creeazaCorectura } from './corectura.mjs';
 import { comutaAgent } from './graf.mjs';
 import { leagaFisiere } from './fisiere.mjs';
 import { adauga, ultimele } from './istoric.mjs';
@@ -77,11 +80,27 @@ export function trimite({ id, text, autonom, conversatie, voce, fisiere, specula
   // De pe telefon nu se pornește Autonom (M8): o cerere de acolo poate fi doar mai prudentă decât setarea de pe calculator.
   autonom = typeof autonom === 'boolean' && !(deLa === 'telefon' && autonom) ? autonom : config().autonom === true;
   // „Fă tu în Claude Code”, o rețetă pornită cu fraza ei: lucrarea o face flux-server.mjs, tot aici, în conversație.
-  let lucru = null; if (!conversatie) { try { lucru = legat.prinde?.(l.text, { deLa }) ?? null; } catch (e) { console.error(e); } }
-  if (speculativ && !lucru) asteaptaConfirmarea(l);
-  executa(l, lucru ? cuLucru(l, lucru, autonom) : { autonom, conversatie });
+  const porneste = () => {
+    let lucru = null; if (!conversatie) { try { lucru = legat.prinde?.(l.text, { deLa }) ?? null; } catch (e) { console.error(e); } }
+    if (speculativ && !lucru) asteaptaConfirmarea(l);
+    executa(l, lucru ? cuLucru(l, lucru, autonom) : { autonom, conversatie });
+  };
+  // Ce a fost rostit și pare auzit greșit (un nume care seamănă cu unul din vocabular) trece și prin corectura cu Claude: cel mult ~600 ms,
+  // apoi lucrarea pornește oricum. Textul nou înlocuiește pe ecran pe cel auzit, care rămâne vizibil la „corectat”.
+  if (l.vorbit && !speculativ) corectura.corecteaza(l.text).then((r) => {
+    if (r.original && !l.opreste.signal.aborted) { l.original ??= r.original; l.text = r.text; publica(id, { tip: 'cerere', text: l.text, original: l.original, deLa, la: l.la, corectat: 'claude' }); }
+  }, () => {}).finally(porneste);
+  else porneste();
   return { tip: 'primit', id };
 }
+
+/* ---------- Corectura vorbirii ---------- */
+const corectura = creeazaCorectura({
+  cheie: () => cheia('claude'), pornit: () => setari().voce.corectura !== false, noteaza: noteazaCheltuiala,
+  vocabular: () => vorbire.hotwords(40),
+  replici: () => { try { return ultimele(6).filter((x) => !x.anunt).slice(-3).map((x) => ({ tu: x.cerere, jarvis: x.raspuns })); } catch { return []; } },
+});
+export const _corectura = corectura;
 
 /* ---------- Cererea speculativă ---------- */
 // Pleacă la o tăcere scurtă după o frază încheiată. Calea rapidă (fără unelte care schimbă ceva) poate lucra deja; orice altceva așteaptă confirmarea (creier.mjs).
@@ -186,10 +205,10 @@ async function executa(l, { autonom, conversatie, lucru }) {
   const cereAcord = (unealta, intrare, o) => new Promise((raspunde) => {
     // Curățarea cerută de model prin unealtă: cardul arată ce scrie în raport, nu ce a scris modelul.
     let dinRaport = null; if (unealta === 'mcp__jarvis__aplica_curatare') { try { dinRaport = descriereActiune(intrare?.raport, intrare?.id); } catch {} }
-    const q = { id: randomUUID(), titlu: dinRaport?.titlu ?? titluAcord(unealta, o), detalii: dinRaport?.detalii ?? detaliiAcord(intrare), ...(o.voce ? { voce: String(o.voce).slice(0, 200) } : {}), ...(o.urgent ? { urgent: true } : {}), ...(acordCuVocea(unealta, intrare, { foldere: [config().folder] }) ? {} : { faraVoce: true }) }; // urgent: trece și de „nu deranja”; faraVoce: în modul cască nu se răspunde cu „da” spus (clase-actiuni.mjs)
+    const q = { id: randomUUID(), titlu: dinRaport?.titlu ?? titluAcord(unealta, o), detalii: dinRaport?.detalii ?? detaliiAcord(intrare), ...(o.voce ? { voce: String(o.voce).slice(0, 200) } : {}), ...(o.urgent ? { urgent: true } : {}), ...(o.reteta ? { reteta: { nume: String(o.reteta.nume ?? '').slice(0, 80), pas: String(o.reteta.pas ?? '').slice(0, 12) } } : {}), ...(acordCuVocea(unealta, intrare, { foldere: [config().folder] }) ? {} : { faraVoce: true }) }; // urgent: trece și de „nu deranja”; faraVoce: în modul cască nu se răspunde cu „da” spus (clase-actiuni.mjs)
     const inchide = (da, motiv) => { if (!acorduri.delete(q.id)) return; clearTimeout(ceas); if (da && dinRaport) { try { daAcord(intrare?.raport, intrare?.id); } catch { da = false; motiv = 'Propunerea nu mai există în raport.'; } } l.intrebari = l.intrebari.filter((x) => x !== q); publica(id, { tip: 'acord-inchis', acord: q.id }); try { legat.laAcord?.({ lucrare: id, titlu: q.titlu, da: !!da }); } catch (e) { console.error(e); } raspunde(da ? { behavior: 'allow', updatedInput: intrare } : { behavior: 'deny', message: motiv }); };
     const ceas = setTimeout(() => inchide(false, 'Utilizatorul nu a răspuns în 10 minute.'), 600_000);
-    acorduri.set(q.id, (da) => inchide(da, 'Utilizatorul a spus nu. Nu încerca pe altă cale.'));
+    acorduri.set(q.id, (da) => { if (da === 'opreste') { inchide(false, 'Utilizatorul a oprit toată lucrarea.'); try { l.opreste.abort(); } catch {} return; } inchide(da, 'Utilizatorul a spus nu. Nu încerca pe altă cale.'); });
     o.signal.addEventListener('abort', () => inchide(false, 'Oprit.'));
     goleste(); l.intrebari.push(q); publica(id, { tip: 'acord', acord: q });
   });
@@ -235,7 +254,8 @@ function reiaPC(id, text, deLa) {
   return { tip: 'primit', id };
 }
 /** Acordul se poate da de pe orice ecran; primul răspuns contează. */
-export const acord = (id, da) => { const f = acorduri.get(id); f?.(da === true); return !!f; };
+// `da`: true, false sau „opreste” (oprește toată lucrarea, de exemplu o rețetă).
+export const acord = (id, da) => { const f = acorduri.get(id); f?.(da === 'opreste' ? 'opreste' : da === true); return !!f; };
 export const opresteTot = () => { for (const l of lucrari.values()) l.opreste.abort('utilizator'); return lucrari.size; };
 export function puneAutonom(v) { dinInterfata({ autonom: v === true }); publica(null, { tip: 'autonom', v: v === true }); }
 

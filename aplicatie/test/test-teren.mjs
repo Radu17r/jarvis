@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RADACINA = process.env.JARVIS_TEST_TMP || tmpdir(); mkdirSync(RADACINA, { recursive: true });
-const D = mkdtempSync(join(RADACINA, 'jarvis-teren-')); process.env.JARVIS_DATE = join(D, 'date'); process.env.JARVIS_FARA_CEASURI = '1'; mkdirSync(process.env.JARVIS_DATE);
+const D = mkdtempSync(join(RADACINA, 'jarvis-teren-')); process.env.JARVIS_DATE = join(D, 'date'); process.env.JARVIS_FARA_CEASURI = '1'; process.env.JARVIS_TOATE_MODULELE = '1'; mkdirSync(process.env.JARVIS_DATE);
 writeFileSync(join(process.env.JARVIS_DATE, 'config.json'), JSON.stringify({ nume: 'Ana', motor: 'claude', folder: join(D, 'lucru'), gata: true }));
 const AICI = join(dirname(fileURLToPath(import.meta.url)), '..'), sursa = (...f) => readFileSync(join(AICI, ...f), 'utf8');
 const teste = [], test = (n, f) => teste.push([n, f]);
@@ -237,8 +237,8 @@ test('legăturile: serverul, releul, uneltele, briefingul, pagina, pachetul și 
   const constr = sursa('..', 'construire', 'construieste.mjs'); for (const f of ['card.mjs', 'note-filmare.mjs', 'ore-proiect.mjs', 'vant.mjs', 'teren-server.mjs', 'teren-setari.mjs', 'teren-unelte.mjs']) assert.match(constr, new RegExp(`'${f}'`), f);
   assert.equal(constr.match(/'teren\.mjs', 'texte-teren\.mjs', 'casca\.mjs'/g).length, 2, 'pachetul și pagina de pe hosting');
   assert.match(sursa('releu-pc.mjs'), /SCURTE\.teren = /); assert.match(sursa('unelte-mcp.mjs'), /unelteTeren\(\)/); assert.match(sursa('punte-server.mjs'), /sectiuniTeren\(\)/);
-  const { unelteTeren } = await import('../teren-unelte.mjs'), u = unelteTeren(); assert.deepEqual(u.map((x) => x.nume), ['nota_filmare', 'ore_proiect', 'jurnal_iesire', 'jurnal_tipare', 'teren_stare']);
-  for (const x of u) { assert.equal(x.schema.type, 'object'); assert.ok(x.descriere.length > 60); } await arunca(() => u[4].ruleaza({}), /nu e pornit/);
+  const { unelteTeren } = await import('../teren-unelte.mjs'), u = unelteTeren(); assert.deepEqual(u.map((x) => x.nume), ['nota_filmare', 'ore_proiect', 'jurnal_iesire', 'calendar_programeaza', 'jurnal_tipare', 'teren_stare']); // calendarul e o capacitate generală: orice ieșire, întâlnire sau drum
+  for (const x of u) { assert.equal(x.schema.type, 'object'); assert.ok(x.descriere.length > 60, x.nume); } await arunca(() => u.find((x) => x.nume === 'teren_stare').ruleaza({}), /nu e pornit/);
   assert.doesNotMatch(sursa('teren-unelte.mjs'), /from '\.\/(config|teren-server|card)\.mjs'/, 'procesul de unelte nu încarcă serverul');
   const app = sursa('web', 'app.mjs'); for (const x of ['teren.porneste(', 'teren.eveniment(e)', 'casca.eveniment(e)', 'casca.laAnunt(e)', 'casca.laAcord(e.acord)', 'teren.laAnunt(e, t.el)', 'teren.laLimba()', 'casca.porneste(']) assert.ok(app.includes(x), x);
   const media = sursa('web', 'media.mjs'); assert.match(media, /ce: 'tc-stare'/); assert.match(media, /export function telecomanda/);
@@ -247,6 +247,38 @@ test('legăturile: serverul, releul, uneltele, briefingul, pagina, pachetul și 
     ...['disc', 'prima', 'verificare', 'ritm', 'al-treilea'].map((p) => 'tr.k.pas.' + p), ...V.FAZE.map((f) => 'tr.luna.' + f), ...TS.CONDITII.map((c) => 'tr.v.c.' + c), ...V.FELURI_IESIRE.map((f) => 'tr.j.f.' + f)];
   for (const k of chei) { assert.ok(TEXTE.ro[k], k); assert.ok(TEXTE.en[k], k); }
   assert.match(sursa('card.mjs'), /m\.push\('nesanatos'\)/); for (const m of ['avertizare', 'operational', 'erori', 'uzura-mare', 'uzura', 'cald']) assert.match(sursa('card.mjs'), new RegExp(`'${m}'`));
+});
+
+test('Teren (2.0.7): destinația aleasă în față sau scrisă de mână, renunțarea spusă; proiect nou din Ore; locul „Belis” găsit; căutarea fără nimic spune ce lipsește', async () => {
+  // Fereastra de alegere: un formular invizibil, deasupra tuturor, adus în față și folosit ca părinte; ghilimelele din titlu nu strică scriptul.
+  const sc = T.ALEGE_DOSAR("Alege dosarul lui O'Neil"); assert.match(sc, /TopMost=\$true/); assert.match(sc, /\$f\.Show\(\); \$f\.Activate\(\); \$f\.BringToFront\(\)/); assert.match(sc, /ShowDialog\(\$f\)/); assert.match(sc, /O''Neil/);
+  assert.match(sursa('alegeri-native.mjs'), /PICKER_MS = 240_000/);
+  const dest = join(D, 'copii-scrise'); mkdirSync(dest);
+  const r = await T.cere('card-destinatie', { cale: '"' + dest + '"' }); assert.equal(r.destinatie, dest); assert.equal(TS.setariTeren().card.destinatie, dest);
+  await arunca(() => T.cere('card-destinatie', { cale: join(D, 'nu-exista') }), /Nu găsesc dosarul/); await arunca(() => T.cere('card-destinatie', { cale: 'relativ\\dosar' }), /calea întreagă/); await arunca(() => T.cere('card-destinatie', { cale: '' }), /Scrie calea/);
+  await arunca(() => T.cere('card-destinatie', { cale: dest }, 'telefon'), /doar de pe calculator/);
+  // Ore: proiect nou cu client nou (sau „Proiecte proprii”), cronometrul pornește; același nume nu face un al doilea proiect.
+  if (O.cronometru()) O.opreste();
+  const p = await T.cere('ore-proiect-nou', { titlu: 'Reel de probă', client: '' }); assert.equal(p.proiectNou.client, 'Proiecte proprii'); assert.equal(p.ore.cronometru.proiect, p.proiectNou.id); assert.equal(p.pornit, 'Reel de probă');
+  const p2 = await T.cere('ore-proiect-nou', { titlu: 'reel de proba', client: 'proiecte proprii' }, 'telefon'); assert.equal(p2.proiectNou.id, p.proiectNou.id, 'același proiect, fără dublură');
+  await arunca(() => T.cere('ore-proiect-nou', { titlu: '  ' }), /Scrie numele proiectului/); T.cere('ore-opreste');
+  // Locul nou se caută în prognoză: „Belis” → Beliș (România întâi); un nume negăsit se spune acum; fără rețea, locul se adaugă oricum.
+  const geo = (rezultate) => async (u) => ({ ok: true, json: async () => ({ results: /name=Belis/.test(u) ? rezultate : [] }) });
+  T._test.geo(geo([{ name: 'Bélis', country_code: 'FR', latitude: 44, longitude: 0 }, { name: 'Beliș', admin1: 'Cluj', country_code: 'RO', latitude: 46.65, longitude: 23.03 }]));
+  const l = await T.cere('vreme-loc', { x: { nume: 'Lac', loc: 'Belis', fel: 'vant' } }); assert.deepEqual(l.adaugat, { nume: 'Lac', gasit: 'Beliș, Cluj' });
+  const c = await T.cere('vreme-cadru', { x: { nume: 'Ceață pe lac', loc: 'Belis', conditie: 'ceata' } }); assert.equal(c.adaugat.gasit, 'Beliș, Cluj');
+  await arunca(() => T.cere('vreme-loc', { x: { nume: 'Nicăieri', loc: 'Xyzzy' } }), /Nu găsesc locul „Xyzzy”/);
+  T._test.geo(async () => { throw new Error('fără rețea'); }); assert.deepEqual((await T.cere('vreme-cadru', { x: { nume: 'Apus', loc: 'Arad', conditie: 'apus' } })).adaugat, { nume: 'Apus', gasit: null });
+  T._test.geo(null);
+  const id = l.setari.vreme.locuri.find((x) => x.nume === 'Lac').id; assert.equal((await T.cere('vreme-loc', { x: { id, minKn: 12 } })).adaugat, null, 'o schimbare nu e un loc nou');
+  const vechi = TS.setariTeren().vreme; TS.puneSetariTeren({ vreme: { locuri: [], cadre: [] } }); await arunca(() => T.cere('vreme-cauta'), /adaugă întâi un loc de vânt sau un cadru/); TS.puneSetariTeren({ vreme: { locuri: vechi.locuri, cadre: vechi.cadre } });
+  // Pagina: fiecare buton arată „Se lucrează…” cât așteaptă, iar răspunsul (sau eroarea, în cuvinte simple) stă chiar sub el; formularele deschise rămân deschise.
+  const w = sursa('web', 'teren.mjs'), tx = sursa('web', 'texte-teren.mjs');
+  assert.match(w, /b\.disabled = true; b\.setAttribute\('aria-busy', 'true'\); b\.textContent = t\('tr\.lucrez'\)/); assert.match(w, /loc\.after\(h\('p', \{ className: 'nota md-raspuns'/); assert.match(w, /details\[open\] > summary/);
+  assert.match(w, /cere\('card-destinatie', \{ cale: c\.i\.value \}\)/); assert.match(w, /r\?\.anulat \? t\('tr\.c\.dest\.anulat'\)/); assert.match(w, /cere\('ore-proiect-nou', \{ titlu: pn\.i\.value, client: pc2\.i\.value \}\)/);
+  assert.match(w, /if \(!O\.proiecte\.length\) return \[nota\(t\('tr\.o\.gol'\)\), h\('h3', \{ textContent: t\('tr\.o\.nou'\) \}\), \.\.\.formaNou\]/);
+  for (const k of ['tr.lucrez', 'tr.e.retea', 'tr.c.dest.anulat', 'tr.c.dest.pusa', 'tr.o.nou.pornit', 'tr.o.nou.tarif', 'tr.v.cautat.r', 'tr.v.adaugat', 'tr.j.notat.fara']) assert.equal(tx.split(`'${k}':`).length, 3, k);
+  assert.match(sursa('web', 'media.css'), /#sertar \.md-raspuns \{/);
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

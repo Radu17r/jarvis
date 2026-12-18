@@ -4,7 +4,7 @@ import { dinServer, limba, t } from './i18n.mjs';
 import './texte-mici.mjs';
 
 const SVG = 'http://www.w3.org/2000/svg';
-const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (v == null) continue; if (k.startsWith('aria-') || k === 'role') e.setAttribute(k, v); else e[k] = v; } e.append(...copii.flat().filter((x) => x != null)); return e; };
+const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (v == null) continue; if (k.startsWith('aria-') || k === 'role') e.setAttribute(k, v); else e[k] = v; } e.append(...copii.flat(Infinity).filter((x) => x != null)); return e; };
 const s = (tag, p = {}, ...copii) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(p)) e.setAttribute(k, v); e.append(...copii); return e; };
 /** „$0.0042”, „$1.20”. */
 export const bani = (n) => '$' + (n > 0 && n < 0.01 ? n.toFixed(4) : n.toFixed(2));

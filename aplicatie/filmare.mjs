@@ -1,5 +1,6 @@
 // Modul filmare: pentru filmările din calendar (aceeași sursă ca la „Nu deranja”), Jarvis pregătește ziua.
 // Cu o seară înainte amintește de baterii și carduri și spune cât loc e pe disc; dimineața dă vremea de la locul filmării și lista de echipament. În timpul filmării, „Nu deranja” pornește singur (liniste.mjs).
+import { ceasActiv } from './module.mjs';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -121,7 +122,7 @@ export async function improspateazaVremea({ calendar, vreme, acum = Date.now(), 
   return v;
 }
 export function pornesteFilmare(deps, { interval = 5 * 60_000 } = {}) {
-  const tura = () => pas(deps).catch((e) => console.error(e));
+  const tura = () => (ceasActiv('filmare') ? pas(deps).catch((e) => console.error(e)) : Promise.resolve());
   const ceas = setInterval(tura, interval); ceas.unref(); setTimeout(tura, 45_000).unref();
   return { acum: tura, opreste: () => clearInterval(ceas) };
 }

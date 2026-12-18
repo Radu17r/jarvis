@@ -25,7 +25,7 @@ export async function urcaInBucati(fisier, cere, laProgres = () => {}) {
  */
 export function pornesteFisiere({ pePC, local, leg, laSchimbare = () => {} }) {
   const $ = (s) => document.querySelector(s), forma = $('#intrare'), camp = $('#camp'); if (!forma) return null;
-  const el = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.filter((x) => x != null)); return e; };
+  const el = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.flat(Infinity).filter((x) => x != null)); return e; };
   let lista = []; // { cheie, nume, marime, stare: 'urc' | 'gata' | 'rau', procent, mesaj, fisier }
   const zona = el('div', { id: 'fisiere', hidden: true }); zona.setAttribute('role', 'list'); forma.before(zona);
   const alegere = el('input', { type: 'file', multiple: true, hidden: true, id: 'fisier-ales' }); forma.after(alegere);

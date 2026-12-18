@@ -7,11 +7,12 @@ import { DE_PE_TELEFON_MICI, IMPLICITE_MICI, verificaMici } from './setari-mici.
 import { IMPLICITE_INTERFATA, verificaInterfata } from './interfata.mjs';
 import { IMPLICITE_LEGAL, verificaLegal } from './legal-setari.mjs';
 import { DE_PE_TELEFON_IDEI, IMPLICITE_IDEI, verificaIdei } from './caracter.mjs';
+import { IMPLICITE_MODULE, MODUL } from './web/module.mjs';
 
 export const IMPLICITE = {
   limba: 'ro', tema: 'intunecat', text: 'normal',
   // `ro` și `en`: vocea aleasă pe limbă (gol = o alege Jarvis); `efect`: tratamentul ușor „Jarvis”; `invata`: învață din mers cum vorbești.
-  voce: { nume: 'Emil', viteza: 1.05, sensibilitate: 0.5, tasta: '', intrerupere: false, ro: '', en: '', efect: false, invata: true, rapid: false },
+  voce: { nume: 'Emil', viteza: 1.05, sensibilitate: 0.5, tasta: '', intrerupere: false, ro: '', en: '', efect: false, invata: true, rapid: false, cuvinte: '', corectura: true },
   mod: 'automat', plata: 'automat', avertizare80: true,
   // Piesele pentru lucrul fără internet. Adresele goale înseamnă „nu am așa ceva”; Ollama se caută singur la adresa lui obișnuită.
   local: { ollama: 'http://127.0.0.1:11434', model: '', stt: '', tts: '', pornesteVoce: '', pentruMici: false },
@@ -24,6 +25,8 @@ export const IMPLICITE = {
   // Copiile din „Primite” (fișierele trase în chat) mai vechi de atâtea zile pleacă în Coșul de reciclare. 0 = niciodată.
   primite: { zile: 0 },
   notificari: { retea: true, raport: true, plafon: true, sistem: false, acorduri: true },
+  // Funcțiile opționale (web/module.mjs), pornite sau oprite din Setări › Funcții.
+  module: { ...IMPLICITE_MODULE },
   ...IMPLICITE_MICI, // sunetele și „nu deranja”
   ...IMPLICITE_INTERFATA, // HUD-ul, paleta de comenzi și „Ce e pe ecran” (interfata.mjs)
   ...IMPLICITE_LEGAL, // confidențialitatea și înlocuirile pentru uz comercial (legal-setari.mjs)
@@ -32,7 +35,7 @@ export const IMPLICITE = {
 export const TASTE_PC = ['Ctrl+Alt+Esc', 'Ctrl+Alt+Pause', 'Ctrl+Alt+F12', 'Ctrl+Shift+F12', 'Ctrl+Alt+Q', ''];
 const ALEGERI = { limba: ['ro', 'en'], tema: ['intunecat', 'luminos', 'sistem'], text: ['mic', 'normal', 'mare'], mod: ['automat', 'internet', 'local'], plata: ['automat', 'api', 'abonament'] };
 // De pe telefon nu se pot schimba adresele și comenzile de pe calculator și nici ce ține de memoria de pe el.
-const DE_PE_TELEFON = new Set(['limba', 'tema', 'text', 'voce', 'mod', 'plata', 'avertizare80', 'aplicatiiBlocate', 'notificari', 'local.pentruMici', 'locatie', ...DE_PE_TELEFON_MICI, ...DE_PE_TELEFON_IDEI]);
+const DE_PE_TELEFON = new Set(['limba', 'tema', 'text', 'voce', 'mod', 'plata', 'avertizare80', 'aplicatiiBlocate', 'notificari', 'local.pentruMici', 'locatie', 'module', ...DE_PE_TELEFON_MICI, ...DE_PE_TELEFON_IDEI]);
 
 export const ZILE_PRIMITE = [0, 7, 30, 90, 365];
 const eObiect = (x) => x && typeof x === 'object' && !Array.isArray(x);
@@ -84,6 +87,9 @@ export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {})
       if (v.efect !== undefined) n.voce.efect = bool(v.efect, 'Efectul Jarvis');
       if (v.invata !== undefined) n.voce.invata = bool(v.invata, 'Învățarea vorbirii');
       if (v.rapid !== undefined) n.voce.rapid = bool(v.rapid, 'Opus rapid pe voce'); // cost dublu: oprit din fabrică
+      // `cuvinte`: vocabularul scris de om (nume, despărțite prin virgulă); `corectura`: Claude corectează numele auzite greșit (cost mic, doar când textul pare nesigur).
+      if (v.cuvinte !== undefined) { const c = String(v.cuvinte).replace(/[<>\r]/g, ' '); if (c.length > 600) throw new Error('Lista de cuvinte e prea lungă (cel mult 600 de litere).'); n.voce.cuvinte = c.trim(); }
+      if (v.corectura !== undefined) n.voce.corectura = bool(v.corectura, 'Corectura cu Claude');
     } else if (k === 'local') {
       if (!eObiect(v)) throw new Error('Setările pentru modul local nu sunt bune.');
       for (const c of Object.keys(v)) { if (!(c in IMPLICITE.local)) throw new Error('Setare necunoscută pentru modul local.'); permis('local.' + c); }
@@ -116,6 +122,9 @@ export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {})
     } else if (k === 'locatie') {
       if (!eObiect(v)) throw new Error('Localitatea nu e bună.');
       if (v.oras !== undefined) n.locatie.oras = String(v.oras).replace(/[^\p{L}\p{N} .'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    } else if (k === 'module') {
+      if (!eObiect(v)) throw new Error('Funcțiile se dau ca listă de pornit și oprit.');
+      for (const [c, x] of Object.entries(v)) { if (!MODUL[c]) throw new Error('Funcție necunoscută.'); n.module[c] = bool(x, MODUL[c].nume); }
     } else if (k === 'memorie' || k === 'notificari') {
       if (!eObiect(v)) throw new Error('Setarea nu e bună.');
       for (const [c, x] of Object.entries(v)) { if (!(c in IMPLICITE[k])) throw new Error('Setare necunoscută.'); n[k][c] = bool(x, c); }

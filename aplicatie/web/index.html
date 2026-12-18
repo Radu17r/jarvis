@@ -19,14 +19,23 @@
 <body data-st="repaus">
 <canvas id="scena" aria-hidden="true"></canvas>
 <main>
+  <nav id="navigare" aria-label="Navigare" data-i18n-aria="nav.eticheta">
+    <button type="button" data-nav="" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span data-i18n="nav.acasa">Acasă</span></button>
+    <button type="button" data-nav="agenti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.4"/><path d="M3.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.2 0 3.7 1.4 4.2 4"/></svg><span data-i18n="nav.echipa">Echipa</span></button>
+    <button type="button" data-nav="activitate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h12"/><circle cx="19" cy="6" r="2"/></svg><span data-i18n="nav.activitate">Activitate</span></button>
+    <button type="button" data-nav="setari"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/></svg><span data-i18n="nav.setari">Setări</span></button>
+  </nav>
   <header>
     <div id="titlu"><h1>Jarvis</h1> <span id="stare" role="status">în așteptare</span> <span id="retea" class="insigna" role="status" hidden>Offline</span></div>
     <button id="opreste" data-i18n="b.opreste" hidden>Oprește</button>
     <p id="nota" role="status"></p>
+    <div id="cap-unelte">
+      <button type="button" id="b-cauta" aria-keyshortcuts="Control+K"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span data-i18n="nav.cauta">Caută</span></button>
+      <button id="b-conversatii" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span data-i18n="nav.recente">Conversații</span></button>
+    </div>
     <button id="b-hamburger" aria-label="Meniu" data-i18n-aria="b.panouri" aria-expanded="false" aria-controls="butoane"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <div id="butoane">
       <button id="b-proiecte" data-i18n="b.proiecte" hidden>Proiecte</button>
-      <button id="b-conversatii" data-i18n="b.conversatii" hidden>Conversații</button>
       <div id="meniu-panouri">
         <button id="b-panouri" data-i18n="b.panouri" aria-haspopup="true" aria-expanded="false" aria-controls="lista-panouri">Meniu</button>
         <div id="lista-panouri" hidden>
@@ -55,12 +64,11 @@
   <div id="loc" aria-hidden="true"></div>
   <section id="discutie" aria-label="Conversația" data-i18n-aria="discutie" tabindex="0"><button id="mai-vechi" data-i18n="mai.vechi" hidden>Arată mesajele mai vechi</button><div id="ture" aria-live="polite"></div></section>
 
-  <section id="graf" aria-label="Agenți" data-i18n-aria="b.agenti" hidden>
-    <button type="button" id="graf-acord" class="buton plin" data-i18n="g.acord" hidden>Îți cere acordul · Vezi</button>
-    <button type="button" id="graf-raport" class="buton" data-i18n="g.raport">Raportul săptămânii</button>
-    <div id="graf-plansa"><svg id="graf-fire" aria-hidden="true"></svg><div id="graf-miez" aria-hidden="true"></div><div id="graf-noduri"></div><p id="graf-total" role="status"></p></div>
-    <div id="graf-detalii" role="complementary" aria-label="Detalii agent" data-i18n-aria="g.detalii" hidden></div>
-  </section>
+  <section id="graf" aria-label="Echipa" data-i18n-aria="nav.echipa" tabindex="-1" hidden></section>
+
+  <div id="urmeaza" hidden></div>
+
+  <section id="activitate" aria-label="Activitate" data-i18n-aria="nav.activitate" tabindex="-1" hidden></section>
 
   <section id="raport" aria-label="Raport săptămânal" data-i18n-aria="s.g.raport" tabindex="-1" hidden><div id="raport-corp"></div></section>
 

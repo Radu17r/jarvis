@@ -129,6 +129,32 @@ const REGULI = [
   { nivel: 1, motiv: 'întrebare scurtă', chei: ['ce e ', 'ce inseamna', 'cat e', 'cat costa', 'cati ', 'cate ', 'cat am ', 'cat mai am', 'cine', 'cand', 'unde', 'cum e', 'cum va fi', 'am mail', 'ce mai am', 'bate vantul', 'ploua', 'status', 'in ce stadiu', 'lista'] },
 ];
 
+/**
+ * Echipa pe niveluri: agentul cu cheia cea mai lungă, apoi coborârea la cel mai adânc sub-agent care se potrivește.
+ * Doi copii la fel de potriviți: rămâne la părinte. Un grup (Mail, Calculator) nu lucrează singur: merge la singurul copil activ sau la cel implicit;
+ * altfel întoarce `intreaba` (copiii între care trebuie ales, cu o întrebare de un rând). Agenții „după conectare” (val 2) nu primesc cereri singuri.
+ */
+export function alegeInEchipa(t, lista) {
+  const scor = (a) => Math.max(0, ...(a.chei ?? []).filter((c) => are(t, c)).map((c) => c.length));
+  const ids = new Set(lista.map((x) => x.id)), copii = (id) => lista.filter((x) => (id === null ? !x.parinte || !ids.has(x.parinte) : x.parinte === id));
+  // Valoarea unei ramuri: potrivirea agentului plus cea mai bună potrivire de sub el (un drum cu mai multe cuvinte potrivite bate unul cu mai puține).
+  const memo = new Map(), val = (a) => { if (!memo.has(a.id)) { memo.set(a.id, 0); memo.set(a.id, scor(a) + Math.max(0, ...copii(a.id).map(val))); } return memo.get(a.id); };
+  const activ = (x) => x.val !== 2 && x.fel !== 'functie';
+  let agent = null;
+  for (let pas = 0; pas < 10; pas++) {
+    const c = copii(agent?.id ?? null).map((x) => [val(x), x]).filter(([s, x]) => s > 0 && (activ(x) || scor(x) > 0)).sort((p, q) => q[0] - p[0]);
+    if (c.length && (c.length === 1 || c[0][0] > c[1][0])) { agent = c[0][1]; continue; }
+    if (c.length > 1) { if (!agent) { agent = c.map(([, x]) => x).sort((p, q) => scor(q) - scor(p))[0]; continue; } break; } // la egalitate rămâne la părinte
+    if (!agent || agent.fel !== 'grup') break;
+    const activi = copii(agent.id).filter(activ), imp = activi.find((x) => x.id === agent.implicit);
+    if (imp) { agent = imp; continue; }
+    if (activi.length === 1) { agent = activi[0]; continue; }
+    break;
+  }
+  if (agent?.fel === 'grup') return { agent, intreaba: copii(agent.id).filter(activ).map((x) => x.nume) };
+  return { agent, intreaba: null };
+}
+
 /** @param {string} text @param {{agenti?: object[], ore5?: number|null, creditApi?: number|null, zileRamase?: number|null}} [stare] */
 export function ruteaza(text, stare = {}) {
   const AGENTI = stare.agenti ?? [];
@@ -149,11 +175,14 @@ export function ruteaza(text, stare = {}) {
     nivel = 6; motiv = 'ai cerut capacitatea maximă';
   }
 
-  // 2. Agentul potrivit: cheia cea mai lungă câștigă.
-  let agent = null, lung = 0;
-  for (const a of AGENTI) for (const c of a.chei) if (c.length > lung && are(t, c)) { agent = a; lung = c.length; }
+  // 2. Agentul potrivit: cheia cea mai lungă câștigă, apoi se coboară în echipă până la cel mai adânc sub-agent sigur (alegeInEchipa).
+  const ales = alegeInEchipa(t, AGENTI);
+  let agent = ales.agent, intreabaPe = ales.intreaba;
 
-  if (stare.agentFix) agent = AGENTI.find((a) => a.id === stare.agentFix) ?? agent;
+  // „Pentru <agent>: …” (butonul „Vorbește cu …” din Echipa): cererea merge la agentul numit, ca și cum l-ai fi ales.
+  const pentru = t.match(/^(?:pentru|for) ([^:]{1,80}):/), numit = pentru ? AGENTI.find((x) => curata(x.nume ?? '') === pentru[1].trim()) : null;
+  if (numit && !stare.agentFix) stare = { ...stare, agentFix: numit.id };
+  if (stare.agentFix) { agent = AGENTI.find((a) => a.id === stare.agentFix) ?? agent; intreabaPe = null; }
 
   // Întrebările despre ce s-a lucrat sau s-a vorbit țin de memorie, nu de agentul aplicației pomenite.
   const amintire = areUna(t, ['unde am ramas', 'am ramas', 'am hotarat', 'am decis', 'am stabilit', 'ce prefer', 'ce am vorbit', 'am vorbit', 'ti-am spus', 'ce am facut', 'ce am lucrat', 'conversati', 'proiectele', 'proiect', 'taskuri', 'task-uri', 'ce am de facut', 'ce mai am de']) && !areUna(t, ['premiere', 'lightroom', 'prproj']);
@@ -229,6 +258,7 @@ export function ruteaza(text, stare = {}) {
   else if (nivel <= 4 && stare.zileRamase <= 7 && stare.creditApi >= 30) { portofel = 'api'; dece = 'creditul ar expira nefolosit'; }
   else { dece = 'lucrare mare, ar consuma repede creditul'; }
 
-  return { ...TREPTE[nivel], ...(efort && nivel === 1 ? { effort: efort } : {}), nivel, motiv, sigur, agent: agent?.id ?? null, pasi, portofel, dece, doarAbonament: !!doarAbonament, ...(peTelefon ? { telefon: true } : {}), ...(pePC ? { pc: true } : {}),
+  if (!agent) intreabaPe = null;
+  return { ...TREPTE[nivel], ...(efort && nivel === 1 ? { effort: efort } : {}), nivel, motiv, sigur, agent: agent?.id ?? null, ...(intreabaPe?.length ? { intreabaPe } : {}), pasi, portofel, dece, doarAbonament: !!doarAbonament, ...(peTelefon ? { telefon: true } : {}), ...(pePC ? { pc: true } : {}),
     aplicatie: nivel === 0 && deschide ? deschide : null, actiune: /^(te rog )?inchide/.test(t) ? 'inchide' : 'deschide', intrebare: /\b(ce data|ce zi)\b/.test(t) ? 'data' : 'ora' };
 }

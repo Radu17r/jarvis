@@ -17,6 +17,11 @@ import { leagaAcorduri } from './acorduri-legal.mjs';
 import * as teren from './teren.mjs';
 import * as casca from './casca.mjs';
 import * as atelier from './atelier.mjs';
+import { creeazaActivitate } from './activitate.mjs';
+import { creeazaCautare, creeazaUrmeaza, turul } from './cauta.mjs';
+import { deschideClienti, deschideGust } from './evidenta.mjs';
+import { MODULE } from './module.mjs';
+import './texte-locuri.mjs';
 const PC = ['127.0.0.1', 'localhost'].includes(location.hostname), tactil = matchMedia('(pointer: coarse)').matches;
 // Acordurile de la prima folosire (microfon, ecran, notificări, ce pleacă de pe calculator): acorduri-legal.mjs.
 const acL = leagaAcorduri({ cere: (cale, date) => local(cale, date), pePC: PC });
@@ -42,7 +47,7 @@ sistemLuminos.addEventListener('change', aplicaAspectul);
 /** Limba s-a schimbat: textele fixe din pagină și cele care depind de stare se rescriu. */
 function aplicaTextele() {
   puneLimba(S.limba); aplicaLimba(); pune(st); puneLiber(liber); camp.placeholder = MODURI()[mod]; puneZilele(); if (ultimaDecizie) arata(ultimaDecizie); if (stareJ) arataConturile(stareJ); puneRetea(); punctRaport(!$('#raport-punct').hidden); setari.redeseneaza(); mici.laLimba(); media.laLimba(); teren.laLimba(); atelier.laLimba();
-  if (stareJ) { agentiPusi = ''; puneAgentii(stareJ.agenti); } graf.laLimba(); raport.laLimba();
+  if (stareJ) { agentiPusi = ''; puneAgentii(stareJ.agenti); } graf.laLimba(); raport.laLimba(); activitate.laLimba(); urmeaza.deseneaza();
 }
 function aplicaSetari(nou) {
   const veche = S.limba; S = { ...S, ...nou }; try { localStorage.setItem('jarvis-aspect', JSON.stringify({ limba: S.limba, tema: S.tema, text: S.text })); } catch {}
@@ -147,7 +152,7 @@ async function local(cale, date) {
 let leg = {
   stare: () => local('/api/stare'), sesiune: () => local('/api/sesiune'), proiecte: () => local('/api/proiecte'), conversatii: (cautare) => local('/api/conversatii', { cautare }),
   trimite: (m) => local('/api/trimite', m), istoric: async (inainte) => (await local('/api/istoric', { inainte })).lista,
-  agenti: () => local('/api/agenti'), agent: (id) => local('/api/agent', { id }), comutaAgent: (id, pornit) => local('/api/agent/comuta', { id, pornit }),
+  agenti: () => local('/api/agenti'), agent: (id) => local('/api/agent', { id }), comutaAgent: (id, pornit) => local('/api/agent/comuta', { id, pornit }), echipa: (ce, date) => local('/api/echipa', { ce, date }),
   punte: (ce, date) => local('/api/punte', { ce, date }),
   flux: (ce, date) => local('/api/flux', { ce, date }),
   raport: (id, vazut) => local('/api/raport', { id, vazut }), raportActiune: (raport, id) => local('/api/raport/actiune', { raport, id }), raportAcum: () => local('/api/raport/acum', {}), raportSetari: (s) => local('/api/raport/setari', s),
@@ -163,7 +168,29 @@ let leg = {
   },
 };
 // Pagina Agenți vorbește cu calculatorul prin legătura de acum (pe telefon ea se schimbă după pornire).
-const graf = creeazaGraf({ leg: { agenti: () => leg.agenti(), agent: (id) => leg.agent(id), comutaAgent: (id, p) => leg.comutaAgent(id, p) }, scena, anunta: null, laDiscutie: () => arataVederea(null), laRaport: () => arataVederea('raport'), laSetari: () => arataVederea('setari'), laClaudeCode: () => deschideFluxul('cc') });
+// Echipa: agenții pe carduri. „Vorbește cu …” pune începutul cererii în câmp, pe Acasă; paginile unui agent deschid foaia lui, doar pe partea lui.
+const graf = creeazaGraf({ leg: { agenti: () => leg.agenti(), agent: (id) => leg.agent(id), comutaAgent: (id, p) => leg.comutaAgent(id, p), echipa: (ce, d) => leg.echipa(ce, d) },
+  laSetari: () => arataVederea('setari'), laClaudeCode: () => deschideFluxul('cc'), laPagina: (p, titlu) => deschidePagina(p, titlu), laVorbeste: (t) => { arataVederea(null); puneText(t); camp.focus(); } });
+/** O pagină a unui agent: aceeași foaie ca peste tot, fără celelalte file, cu titlul paginii. */
+async function deschidePagina(p, titlu) {
+  inchidePanourile();
+  if (p.foaie === 'teren') teren.deschide(p.fila, { doar: p.parte ?? null, fel: p.fel ?? null });
+  else if (p.foaie === 'atelier') atelier.deschide(p.fila, { sablon: p.sablon ?? null });
+  else if (p.foaie === 'media') media.deschide(p.fila);
+  else if (p.foaie === 'flux') await deschideFluxul(p.fila);
+  else if (p.foaie === 'noaptea') await deschideNoaptea();
+  else if (p.foaie === 'clienti') await deschideClienti();
+  else if (p.foaie === 'gust') await deschideGust();
+  const f = $('#sertar'); if (!f.open) return;
+  f.classList.add('una'); const ti = f.querySelector('#sertar-titlu'); if (ti && titlu) ti.textContent = titlu;
+  f.addEventListener('close', () => f.classList.remove('una'), { once: true });
+}
+const calendar = (ce, date = {}) => (PC ? local('/api/atelier', { ce, date }) : leg.mici('atelier', { ce, date }));
+const activitate = creeazaActivitate({ calendar, istoric: () => leg.istoric(), costuri: () => (PC ? local('/api/costuri') : leg.mici('costuri')), numara: () => graf.numara(),
+  laDiscutie: () => arataVederea(null), laConversatii: () => $('#b-conversatii').click(), laCosturi: () => mici.costuri(), laRaport: () => arataVederea('raport'), opreste: () => $('#opreste').click(),
+  laCalendar: () => deschidePagina(MODULE.find((m) => m.id === 'calendar').pagini[0], T('ag.calendar.p.programari')) });
+const urmeaza = creeazaUrmeaza({ numara: () => graf.numara(), puneText: (t) => { puneText(t); camp.focus(); }, laActivitate: () => arataVederea('activitate'), gol: () => !$('#ture').children.length,
+  programate: async () => ((await calendar('stare')).programate?.lista ?? []).filter((x) => x.pornit && x.urmatoarea && x.urmatoarea - Date.now() < 7 * 864e5).sort((a, b) => a.urmatoarea - b.urmatoarea).slice(0, 3).map((x) => ({ descriere: x.descriere, la: x.urmatoarea })) });
 function punctRaport(v) { $('#raport-punct').hidden = !v; $('#b-raport').setAttribute('aria-label', v ? T('b.raport.nou') : T('b.raport')); }
 const raport = creeazaRaport({ leg: { raport: (id, v) => leg.raport(id, v), raportActiune: (r, id) => leg.raportActiune(r, id), raportAcum: () => leg.raportAcum(), raportSetari: (s) => leg.raportSetari(s) }, pePC: PC, laDiscutie: () => arataVederea(null), laPunct: punctRaport, nativ: window.JarvisAndroid });
 let liber = false;
@@ -210,11 +237,13 @@ $$('[data-plata]').forEach((b) => b.onclick = () => leg.setari({ plata: b.datase
 
 function cardAcord(t, q) {
   if (document.getElementById('acord-' + q.id)) return;
-  const d = h('div', 'acord'), da = h('button', 'da', T('acord.da')), nu = h('button', '', T('acord.nu')), gresit = h('p', 'alarma');
+  // Un pas de rețetă are trei răspunsuri: Da, Sari pasul și Oprește rețeta (pe calculator; telefonul trimite doar da sau nu).
+  const r = q.reteta && PC ? q.reteta : null;
+  const d = h('div', 'acord'), da = h('button', 'da', T('acord.da')), nu = h('button', '', r ? T('lc.acord.sari') : T('acord.nu')), stop = r ? h('button', '', T('lc.acord.opreste')) : null, gresit = h('p', 'alarma');
   d.id = 'acord-' + q.id; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-label', T('acord.eticheta'));
-  const raspund = (v) => { da.disabled = nu.disabled = true; gresit.textContent = ''; leg.acord(q.id, v).catch((x) => { da.disabled = nu.disabled = false; gresit.textContent = PC ? OPRIT() : x.message; }); };
-  da.onclick = () => raspund(true); nu.onclick = () => raspund(false);
-  d.append(h('div', '', dinServer(q.titlu)), h('pre', '', q.detalii.slice(0, 3000)), da, nu, gresit); t.el.append(d); jos(true);
+  const butoane = [da, nu, stop].filter(Boolean), raspund = (v) => { for (const b of butoane) b.disabled = true; gresit.textContent = ''; leg.acord(q.id, v).catch((x) => { for (const b of butoane) b.disabled = false; gresit.textContent = PC ? OPRIT() : x.message; }); };
+  da.onclick = () => raspund(true); nu.onclick = () => raspund(false); if (stop) stop.onclick = () => raspund('opreste');
+  d.append(r ? h('p', 'nota', T('lc.acord.reteta', r.nume, r.pas)) : '', h('div', '', dinServer(q.titlu)), h('pre', '', q.detalii.slice(0, 3000)), ...butoane, gresit); t.el.append(d); jos(true);
 }
 
 /* ---------- Ce vine de la calculator ---------- */
@@ -233,7 +262,7 @@ const amanate = new Map(), plecate = new Map(); let spec = null; // id → promi
 function aplica(e) {
   if (e.tip === 'retras') { amanate.delete(e.id); const t = turele.get(e.id); if (t) { t.el.remove(); turele.delete(e.id); } mele.delete(e.id); return arataOcupat(); }
   if (e.id && amanate.has(e.id)) return void amanate.get(e.id).push(e);
-  graf.eveniment(e); raport.eveniment(e); setari.eveniment(e); acL.eveniment(e); acorduriTel?.aplica(e); widgetTel?.aplica(e); mici.eveniment(e); idei.eveniment(e, (id) => turele.get(id)?.el); foaieFlux?.eveniment(e); media.eveniment(e); teren.eveniment(e); casca.eveniment(e); atelier.eveniment(e);
+  graf.eveniment(e); activitate.eveniment(e); urmeaza.eveniment(e); raport.eveniment(e); setari.eveniment(e); acL.eveniment(e); acorduriTel?.aplica(e); widgetTel?.aplica(e); mici.eveniment(e); idei.eveniment(e, (id) => turele.get(id)?.el); foaieFlux?.eveniment(e); media.eveniment(e); teren.eveniment(e); casca.eveniment(e); atelier.eveniment(e);
   if (e.tip === 'setari') return aplicaSetari(e.setari);
   if (e.tip === 'retea') { if (stareJ) stareJ.online = e.online; puneRetea(); arataStarea(); if (e.online) recCazut = false; return; }
   if (android?.aplica(e)) return; // un pas cerut de Jarvis pe acest telefon: îl execută aplicația
@@ -638,14 +667,18 @@ $('#meniu-panouri').addEventListener('keydown', (e) => {
   const b = [...listaPanouri.querySelectorAll('button:not([hidden])')], i = b.indexOf(document.activeElement); b[(i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length]?.focus();
 });
 addEventListener('pointerdown', (e) => { if (!e.target.closest('#meniu-panouri')) meniuPanouri(false); });
-addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!listaPanouri.hidden) { meniuPanouri(false); if (listaPanouri.contains(document.activeElement)) bPanouri.focus(); } tura++; taci(); opresteAscultarea(); linisteste(); inchidePanourile(); if ((graf.deschis || raport.deschis || setari.deschis) && !$('#sertar').open && $('#panou').hidden) arataVederea(null); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!listaPanouri.hidden) { meniuPanouri(false); if (listaPanouri.contains(document.activeElement)) bPanouri.focus(); } tura++; taci(); opresteAscultarea(); linisteste(); inchidePanourile(); if ((graf.deschis || activitate.deschis || raport.deschis || setari.deschis) && !$('#sertar').open && $('#panou').hidden) arataVederea(null); } });
 /** O singură vedere odată peste discuție: 'agenti', 'raport', 'setari' sau niciuna. */
-function arataVederea(v) {
+function arataVederea(v, id) {
   inchidePanourile(); $('#b-agenti').setAttribute('aria-pressed', v === 'agenti'); $('#b-raport').setAttribute('aria-pressed', v === 'raport'); $('#b-setari').setAttribute('aria-pressed', v === 'setari');
-  if (v !== 'agenti' && graf.deschis) graf.inchide(); if (v !== 'raport' && raport.deschis) raport.inchide(); if (v !== 'setari' && setari.deschis) setari.inchide();
-  if (v === 'agenti' && !graf.deschis) graf.deschide(); if (v === 'raport' && !raport.deschis) raport.deschide(); if (v === 'setari' && !setari.deschis) setari.deschide();
-  potriveste(); if (!v) jos(true);
+  // Bara de navigare: Acasă, Echipa, Activitate, Setări (raportul ține de Activitate).
+  const acum = v === 'raport' ? 'activitate' : v ?? '';
+  for (const b of document.querySelectorAll('#navigare [data-nav]')) { if (b.dataset.nav === acum) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  if (v !== 'agenti' && graf.deschis) graf.inchide(); if (v !== 'activitate' && activitate.deschis) activitate.inchide(); if (v !== 'raport' && raport.deschis) raport.inchide(); if (v !== 'setari' && setari.deschis) setari.inchide();
+  if (v === 'agenti' && (!graf.deschis || id !== undefined)) graf.deschide(id); if (v === 'activitate' && !activitate.deschis) activitate.deschide(); if (v === 'raport' && !raport.deschis) raport.deschide(); if (v === 'setari' && !setari.deschis) setari.deschide();
+  potriveste(); if (!v) { jos(true); urmeaza.deseneaza(); }
 }
+for (const b of document.querySelectorAll('#navigare [data-nav]')) b.onclick = () => arataVederea(b.dataset.nav || null, b.dataset.nav === 'agenti' ? null : undefined);
 const arataGraful = (v) => arataVederea(v ? 'agenti' : null);
 $('#b-agenti').onclick = () => arataGraful(!graf.deschis);
 $('#b-raport').onclick = () => arataVederea(raport.deschis ? null : 'raport');
@@ -669,15 +702,48 @@ const setari = creeazaSetari({ leg: { setari: (p, alt) => leg.setari(p, alt).the
   pePC: PC, laDiscutie: () => arataVederea(null), configureaza: PC ? configureaza : null, voci: () => voci.map((v) => v.name.replace(/^Microsoft /, '').replace(/ Online.*$| - .*$/, '')), proba: () => probaVocii(), cere: (cale, date) => local(cale, date), voceJarvis: { proba: probaVoce, vorbire: (o) => leg.vorbire(o) } });
 aplicaAspectul(); puneLimba(S.limba); aplicaLimba(); pune(st); puneLiber(false); camp.placeholder = MODURI()[mod];
 
+/* ---------- Căutarea și turul ---------- */
+// Ținte fixe: ce caută de obicei un om nou („schimb vocea”, „pun un memento”…), cu cuvintele lor în tabelul de texte (cauta.s.<id>).
+const are = async (id) => (await graf.agenti()).some((a) => a.id === id);
+const laAgent = async (id) => arataVederea('agenti', (await are(id)) ? id : '@catalog');
+const TINTE = {
+  voce: ['setari', () => { arataVederea('setari'); setari.la('voce'); }], limba: ['setari', () => { arataVederea('setari'); setari.la('general'); }], aspect: ['setari', () => { arataVederea('setari'); setari.la('general'); }],
+  telefon: ['setari', () => { arataVederea('setari'); setari.la('dispozitive'); }], conturi: ['functii', () => laAgent('mail')], buget: ['setari', () => mici.costuri()],
+  confidentialitate: ['setari', () => { arataVederea('setari'); setari.la('confidentialitate'); }], notificari: ['setari', () => { arataVederea('setari'); setari.la('notificari'); }],
+  memento: ['functii', () => deschidePagina(MODULE.find((m) => m.id === 'calendar').pagini[0], T('ag.calendar.p.programari'))], cronometru: ['functii', () => laAgent('mod-ore')],
+  opreste: ['functii', () => arataVederea('activitate')], activitate: ['locuri', () => arataVederea('activitate')], noaptea: ['functii', () => deschideNoaptea()],
+  angajeaza: ['agenti', () => arataVederea('agenti', '@catalog')], conversatii: ['locuri', () => $('#b-conversatii').click()], raport: ['locuri', () => arataVederea('raport')],
+  vreme: ['functii', () => laAgent('vreme')], tur: ['locuri', () => pornesteTurul(true)],
+};
+const cautare = creeazaCautare({
+  intreaba: (q) => { arataVederea(null); trimite(q); },
+  tinte: async () => {
+    const ag = await graf.agenti();
+    const fixe = Object.entries(TINTE).map(([id, [grup, fa]]) => ({ grup, titlu: T('cauta.t.' + id), cuvinte: T('cauta.s.' + id), fa }));
+    const agenti = ag.map((a) => ({ grup: 'agenti', titlu: a.nume, descriere: a.descriere, fa: () => arataVederea('agenti', a.id) }));
+    // Paginile agenților angajați (aceleași foi, deschise doar pe partea lor).
+    const pagini = ag.filter((a) => a.modul).flatMap((a) => (MODULE.find((m) => m.id === a.modul)?.pagini ?? []).map((p) => ({ grup: 'functii', titlu: T('ag.' + a.modul + '.p.' + p.id), descriere: a.nume, fa: () => deschidePagina(p, T('ag.' + a.modul + '.p.' + p.id)) })));
+    // Foile care au încă un buton în pagină (proiectele, costurile…), după textul butonului.
+    const foi = [...document.querySelectorAll('#lista-panouri button, #b-proiecte')].filter((b) => !b.hidden && b.textContent.trim()).map((b) => ({ grup: 'locuri', titlu: b.textContent.trim(), fa: () => b.click() }));
+    return [...agenti, ...fixe, ...pagini, ...foi];
+  },
+});
+$('#b-cauta').onclick = () => cautare.deschide();
+function pornesteTurul(fortat = false) {
+  turul({ fortat, propuneri: async () => { try { return ((await leg.echipa('catalog')).catalog.propuse ?? []).map((id) => ({ titlu: T('ag.' + id), fa: () => leg.echipa('angajeaza', { modul: id }) })); } catch { return []; } }, laFinal: () => { urmeaza.deseneaza(); camp.focus({ preventScroll: true }); } });
+}
+
 /* ---------- Pornirea ---------- */
 if (PC) {
   camp.focus({ preventScroll: true });
-  arataStarea().then(() => { if (stareJ && !stareJ.gata) configureaza(); });
-  if (location.hash === '#agenti') arataGraful(true); // adresa cu #agenti deschide direct pagina Agenți
+  arataStarea().then(() => { if (stareJ && !stareJ.gata) configureaza(); else pornesteTurul(); urmeaza.incarca(); });
+  if (location.hash === '#agenti' || location.hash === '#echipa') arataGraful(true); // adresa cu #echipa deschide direct Echipa
+  if (location.hash === '#activitate') arataVederea('activitate');
   if (location.hash === '#raport') arataVederea('raport');
   if (location.hash === '#setari') arataVederea('setari');
 } else {
-  const { porneste } = await import('./telefon.mjs'); leg = await porneste({ laConectare: () => { arataStarea(); android?.laConectare(); } });
+  const { porneste } = await import('./telefon.mjs'); leg = await porneste({ laConectare: () => { arataStarea(); android?.laConectare(); urmeaza.incarca(); } });
+  pornesteTurul();
   // În aplicația Jarvis pentru Android: pașii ceruți de Jarvis se execută pe telefon, iar la fiecare conectare pleacă starea telefonului și rezumatul săptămânii, dacă e unul netrimis.
   // În orice alt browser leagaAndroid întoarce null și pagina rămâne cum era.
   // Cardurile de acord devin notificări cu Da și Nu: în aplicația Android le arată ea, în browserul telefonului pagina.

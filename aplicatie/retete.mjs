@@ -160,12 +160,15 @@ export async function ruleazaReteta(r, dati, ctx) {
   const { valori, lipsa } = completeaza(r, dati, ctx.acum); if (lipsa.length) throw new Error(`Îmi lipsește: ${lipsa.join(', ')}.`);
   const baza = resolve(String(ctx.baza ?? '')); if (!ctx.baza || !existsSync(baza)) throw new Error('Folderul de lucru al lui Jarvis nu există. Alege-l din Setări.');
   const inBaza = (cale) => { const c = pune(cale, valori, { cale: true }).trim(); if (!c || isAbsolute(c) || /^[\\/]/.test(c)) throw new Error('Rețetele scriu doar în folderul de lucru: calea trebuie să fie față de el.'); const f = resolve(baza, c); if (!f.toLowerCase().startsWith((baza + sep).toLowerCase())) throw new Error('Calea iese din folderul de lucru.'); return f; };
-  const acord = async (unealta, intrare, intrebare) => (await ctx.cereAcord(unealta, intrare, { signal: ctx.semnal, ...(intrebare ? { intrebare } : {}) }))?.behavior === 'allow';
+  // Cardul de acord al unui pas are trei răspunsuri: Da, Sari pasul (Nu) și Oprește rețeta (oprește toată lucrarea).
+  let pasAcum = '';
+  const acord = async (unealta, intrare, intrebare) => (await ctx.cereAcord(unealta, intrare, { signal: ctx.semnal, reteta: { nume: r.nume, pas: pasAcum }, ...(intrebare ? { intrebare } : {}) }))?.behavior === 'allow';
   const pasi = [], scrise = [], bucati = []; let cost = 0;
   for (const [i, p] of r.pasi.entries()) {
     if (ctx.semnal?.aborted) break;
     const titlu = pune(p.titlu, valori), randuri = p.text.split('\n'), rez = { titlu, tip: p.tip, stare: 'facut', nota: '' };
-    try { ctx.emite?.({ tip: 'unealta', nume: `${i + 1}/${r.pasi.length} ${titlu}` }); } catch {}
+    pasAcum = `${i + 1}/${r.pasi.length}`;
+    try { ctx.pas?.(pasAcum); ctx.emite?.({ tip: 'unealta', nume: `${pasAcum} ${titlu}` }); } catch {}
     try {
       if (p.tip === 'dosare') {
         const cai = randuri.map((x) => x.trim()).filter(Boolean).map(inBaza), noi = cai.filter((f) => !existsSync(f));

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const D = mkdtempSync(join(tmpdir(), 'jarvis-gust-')); process.env.JARVIS_DATE = D; process.env.JARVIS_FARA_CEASURI = '1';
+const D = mkdtempSync(join(tmpdir(), 'jarvis-gust-')); process.env.JARVIS_DATE = D; process.env.JARVIS_FARA_CEASURI = '1'; process.env.JARVIS_TOATE_MODULELE = '1';
 const GUST = join(D, 'gustul-meu.md'), pune = (personal = null) => writeFileSync(join(D, 'config.json'), JSON.stringify({ nume: 'Ana', motor: 'claude', folder: D, gata: true, personal }));
 pune();
 const AICI = join(dirname(fileURLToPath(import.meta.url)), '..'), sursa = (f) => readFileSync(join(AICI, f), 'utf8');
@@ -113,7 +113,7 @@ test('agenții de montaj și de fotografie primesc regulile domeniului lor, cu �
   assert.deepEqual(G.domeniileAgentului('jarvis-premiere'), ['video', 'general']); assert.equal(S.gustPentruAgent('premiere'), v); assert.equal(S.gustPentruAgent('documente'), '');
   gol(); assert.equal(G.textPentruAgent('premiere'), '', 'fără reguli nu se adaugă nimic la cerere');
   // Legătura din creier: regulile intră în cererea agentului, lângă ce știe deja.
-  assert.match(sursa('creier.mjs'), /cunostinte: \[a && !a\.prompt \? stiut\(\)\.trim\(\) : '', gustPentruAgent\(d\.agent\)\]\.filter\(Boolean\)\.join\('\\n\\n'\)/);
+  assert.match(sursa('creier.mjs'), /cunostinte: \[a && !a\.prompt \? stiut\(\)\.trim\(\) : '', a\?\.roluri\?\.length \? 'Rolul tău aici: ' \+ a\.roluri\.join\(' '\) : '', gustPentruAgent\(d\.agent\)\]\.filter\(Boolean\)\.join\('\\n\\n'\)/); // un sub-agent își primește și rolul
 });
 
 test('tura de noapte: propunerile primesc doar regulile sigure (spuse sau repetate)', async () => {

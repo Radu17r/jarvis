@@ -189,7 +189,7 @@ test('cu setarea pornită, abonamentul devine cheie API; agenții doar-abonament
   const cr = sursa('creier.mjs'); assert.match(cr, /S\.legal\?\.clientiDoarApi \? aplicaDateClienti\(d, s/); assert.match(cr, /s\.abonament && !setari\(\)\.legal\?\.clientiDoarApi \? 'abonament'/);
 });
 test('proprietarul are setarea pornită din config-personal.mjs (fișier privat, nepublicat)', () => {
-  const f = 'G:\\AliasStudio\\Claude\\Jarvis\\construire\\config-personal.mjs'; if (!existsSync(f)) return;
+  const f = join(RADACINA, 'construire', 'config-personal.mjs'); if (!existsSync(f)) return;
   assert.match(readFileSync(f, 'utf8'), /legal: \{ clientiDoarApi: true, \.\.\.\(vechi\.setari\?\.legal \?\? \{\}\) \}/);
 });
 

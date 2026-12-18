@@ -18,8 +18,9 @@ const { TEXTE_LEGAL } = await import('../web/texte-legal.mjs'); // la fel: confi
 const { TEXTE_IDEI } = await import('../web/texte-idei.mjs'); // la fel textele însoțitorului
 const { TEXTE_TEREN } = await import('../web/texte-teren.mjs'); // la fel, textele foii Teren
 const { TEXTE_ATELIER } = await import('../web/texte-atelier.mjs'); // la fel textele Atelierului
+const { TEXTE_LOCURI } = await import('../web/texte-locuri.mjs'); // la fel: navigarea, Echipa, Activitate, căutarea, turul, agenții care se angajează
 const teste = [], test = (n, f) => teste.push([n, f]);
-const TABELE = ['i18n.mjs', 'texte-mici.mjs', 'texte-flux.mjs', 'texte-media.mjs', 'texte-evidenta.mjs', 'texte-interfata.mjs', 'texte-legal.mjs', 'texte-idei.mjs', 'texte-teren.mjs', 'texte-atelier.mjs'], DIACRITICE = /[ăâîșțĂÂÎȘȚşţŞŢ]/, locuri = (s) => (s.match(/\{\d\}/g) ?? []).sort();
+const TABELE = ['i18n.mjs', 'texte-mici.mjs', 'texte-flux.mjs', 'texte-media.mjs', 'texte-evidenta.mjs', 'texte-interfata.mjs', 'texte-legal.mjs', 'texte-idei.mjs', 'texte-teren.mjs', 'texte-atelier.mjs', 'texte-locuri.mjs'], DIACRITICE = /[ăâîșțĂÂÎȘȚşţŞŢ]/, locuri = (s) => (s.match(/\{\d\}/g) ?? []).sort();
 const MODULE = readdirSync(WEB).filter((f) => f.endsWith('.mjs') && !TABELE.includes(f));
 
 /* ---------- (e) Ecranele acoperite ---------- */
@@ -27,7 +28,9 @@ const MODULE = readdirSync(WEB).filter((f) => f.endsWith('.mjs') && !TABELE.incl
 const ECRANE = {
   'ecranul principal (conversația, starea, vocea, cuvântul de trezire)': ['index.html', 'app.mjs', 'text.mjs', 'scena.mjs', 'inel.mjs', 'mici.mjs', 'sunete.mjs', 'intrerupere.mjs', 'router.mjs', 'voce-jarvis.mjs', 'voce-locala.mjs', 'trezire.mjs', 'trezire-nucleu.mjs', 'trezire-sunet.mjs', 'trezire-lucrator.mjs'],
   'Setări, toate grupurile (General, Voce, Model și plată, Acces cu lucrul pe ecranul calculatorului, Memorie, Dispozitive, Raport, Notificări, Confidențialitate, Despre)': ['setari.mjs', 'setari-voce.mjs', 'setari-mici.mjs', 'setari-legal.mjs', 'acorduri-legal.mjs'],
-  'Agenți': ['graf.mjs'],
+  'Echipa (agenții, pagina fiecăruia, catalogul) și Activitate': ['graf.mjs', 'module.mjs', 'activitate.mjs'],
+  'căutarea, turul de început și „Ce urmează” de pe Acasă': ['cauta.mjs'],
+  'alegerea unui fișier sau dosar': ['alege-cale.mjs'],
   'Raportul săptămânal': ['raport.mjs'],
   'configurarea de la început': ['configurare.mjs', 'qr.mjs'],
   'foile Proiecte și Conversații': ['panouri.mjs'],
@@ -106,8 +109,8 @@ test('fiecare cheie folosită în pagină și în module există în ambele limb
   for (const f of MODULE) for (const m of sursa(f).matchAll(/import \{([^}]*)\} from '\.\/i18n\.mjs'/g)) for (const nume of m[1].split(',').map((x) => x.trim())) assert.match(nume, /^(t|t as T|tn|loc|limba|limbaAscultare|puneLimba|aplicaLimba|dinServer|numeAgent|descriereAgent|TEXTE)$/, f + ': ' + nume);
 });
 test('tn() alege forma după număr, iar datele și cifrele se scriu în limba aleasă', () => {
-  puneLimba('ro'); assert.equal(tn(1, 'g.cereri'), '1 cerere'); assert.equal(tn(4, 'g.cereri'), '4 cereri'); assert.equal(loc(), 'ro-RO');
-  puneLimba('en'); assert.equal(tn(1, 'g.cereri'), '1 request'); assert.equal(tn(4, 'g.cereri'), '4 requests'); assert.equal(tn(0, 'p.mesaje'), '0 messages'); assert.equal(loc(), 'en-GB'); assert.equal(t('r.liberdin', '10 GB', '50 GB'), '10 GB free of 50 GB');
+  puneLimba('ro'); assert.equal(tn(1, 'ec.sub'), '1 sub-agent'); assert.equal(tn(4, 'ec.sub'), '4 sub-agenți'); assert.equal(loc(), 'ro-RO');
+  puneLimba('en'); assert.equal(tn(1, 'ec.sub'), '1 sub-agent below'); assert.equal(tn(4, 'ec.sub'), '4 sub-agents below'); assert.equal(tn(0, 'p.mesaje'), '0 messages'); assert.equal(loc(), 'en-GB'); assert.equal(t('r.liberdin', '10 GB', '50 GB'), '10 GB free of 50 GB');
   puneLimba('ro');
   // Nicio dată nu mai e scrisă cu limba bătută în cuie (recunoașterea vocii rămâne pe română: `r.lang`).
   for (const f of MODULE) assert.doesNotMatch(sursa(f), /toLocale\w*\('ro-RO'/, f);
@@ -203,7 +206,8 @@ test('fiecare text fix tradus pe pagină mai există, la literă, în sursele ca
 });
 test('agenții care vin cu aplicația au nume și descriere în engleză, după id; ai omului rămân cum i-a scris', async () => {
   const { agenti } = await import('../agenti.mjs'), lista = agenti(); assert.ok(lista.length >= 5, 'doar ' + lista.length + ' agenți');
-  for (const a of lista) { assert.equal(TEXTE.ro['srv.ag.' + a.id], a.nume, a.id); assert.equal(TEXTE.ro[`srv.ag.${a.id}.d`], a.descriere, a.id); }
+  // Agenții din catalog (funcțiile angajate) au numele în „ag.<id>”; ceilalți în „srv.ag.<id>”.
+  for (const a of lista) { const k = a.modul ? 'ag.' + a.modul : 'srv.ag.' + a.id; assert.equal(TEXTE.ro[k], a.nume, a.id); assert.equal(TEXTE.ro[k + '.d'], a.descriere, a.id); }
   puneLimba('ro'); for (const a of lista) { assert.equal(numeAgent(a), a.nume); assert.equal(descriereAgent(a), a.descriere); }
   puneLimba('en');
   assert.equal(numeAgent(lista.find((a) => a.id === 'documente')), 'Documents'); assert.equal(descriereAgent(lista.find((a) => a.id === 'vreme')), 'Weather and wind.'); assert.equal(numeAgent(lista.find((a) => a.id === 'siteuri')), 'Websites');

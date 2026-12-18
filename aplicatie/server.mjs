@@ -10,6 +10,8 @@ import { agenti } from './agenti.mjs';
 import * as colector from './colector.mjs';
 import { PRIVAT, cheieDisc, config, dinInterfata, pregateste, ps, puneCheia, stergeCheia } from './config.mjs';
 import { curataPrimite } from './fisiere.mjs';
+import { alegeDosar, alegeFisier } from './alegeri-native.mjs';
+import { potrivesteModule } from './module.mjs';
 import { laCosWindows } from './verificari.mjs';
 import { incalzeste, intreabaIeftin, leagaAnunturile, leagaSetarile, leagaTelefonul, noteazaCheltuiala, ruleaza, stare } from './creier.mjs';
 import { creeazaFlux } from './flux-server.mjs';
@@ -35,12 +37,12 @@ import { MEMORIE, vremeaDinainte } from './unelte.mjs';
 import { COMENZI_IDEI, dePeTelefonIdei, pornesteIdei } from './idei-server.mjs';
 import { pregatesteUmpluturile, voce } from './voce.mjs';
 import { vorbire } from './vorbire.mjs';
-import { detaliiAgent, grafAgenti } from './graf.mjs';
+import { detaliiAgent, grafAgenti, schimbaEchipa } from './graf.mjs';
 import { acord, actiuneRaport, anunta, confirma, retrage, istoric, leagaFluxul, lucrareProprie, mesajVechi, opresteLucrare, opresteTot, pasPC, pasTelefon, puneAgent, puneAutonom, schimbaSetari, semnaleaza, sesiune, stareTelefon, telefon, trimite, urmareste, intreabaSiFa } from './sesiune.mjs';
 
 const AICI = dirname(fileURLToPath(import.meta.url)), PACHET = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')), VERSIUNE = PACHET.version;
 const TIPURI = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
-const WEB = new Set(['index.html', 'app.mjs', 'android.mjs', 'raport.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'voce-jarvis.mjs', 'intrerupere.mjs', 'acorduri-telefon.mjs', 'setari-voce.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs', 'noaptea.mjs', 'flux.mjs', 'texte-flux.mjs',
+const WEB = new Set(['index.html', 'app.mjs', 'android.mjs', 'raport.mjs', 'scena.mjs', 'text.mjs', 'panouri.mjs', 'stil.css', 'router.mjs', 'configurare.mjs', 'qr.mjs', 'cripto.mjs', 'legatura-telefon.mjs', 'i18n.mjs', 'setari.mjs', 'voce-locala.mjs', 'voce-jarvis.mjs', 'intrerupere.mjs', 'acorduri-telefon.mjs', 'setari-voce.mjs', 'icoane/icon-192.png', 'icoane/icon-512.png', 'graf.mjs', 'noaptea.mjs', 'module.mjs', 'activitate.mjs', 'cauta.mjs', 'alege-cale.mjs', 'texte-locuri.mjs', 'flux.mjs', 'texte-flux.mjs',
   // Funcțiile mici (inelul, sunetele, costurile, „nu deranja”, copia de siguranță, fișierele trase în chat).
   ...WEB_INTERFATA, // modul HUD și paleta de comenzi
   'setari-legal.mjs', 'texte-legal.mjs', 'acorduri-legal.mjs', // Confidențialitate, Licențe și acordurile de la prima folosire
@@ -51,6 +53,8 @@ const WEB = new Set(['index.html', 'app.mjs', 'android.mjs', 'raport.mjs', 'scen
 // 'wasm-unsafe-eval' lasă doar rularea modelelor de trezire (WebAssembly din fișierele proprii), nu și eval.
 const CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 await pregateste();
+// Funcțiile opționale (module.mjs): la prima pornire după actualizare, ce folosea omul deja rămâne pornit.
+await potrivesteModule().catch((e) => console.error(e));
 // Cheia serverului (R1): fără ea nu trece nicio cerere la /api, nici citirile. Pagina o primește ca cookie la intrarea din pictogramă.
 const CHEIE_LOCALA = cheieLocala(PRIVAT);
 
@@ -205,6 +209,7 @@ const releu = fisierReleu ? creeazaReleu({ dosar: PRIVAT, cheieDisc: await cheie
   if (c.tip === 'agenti') return emite(grafCuTelefon());
   if (c.tip === 'agent') return emite(detaliiAgent(c.id));
   if (c.tip === 'comutaAgent') return emite(puneAgent(c.id, c.pornit));
+  if (c.tip === 'echipa') { const r = schimbaEchipa(String(c.ce ?? ''), c.date ?? {}); if (c.ce !== 'catalog') semnaleaza({ tip: 'echipa' }); return emite(r); }
   if (c.tip === 'raport') return emite(raportPagina(c));
   if (c.tip === 'punte') { try { return emite(await punte.cere(String(c.ce ?? ''), c.date, 'telefon')); } catch (e) { return emite({ tip: 'eroare', mesaj: String(e.message).slice(0, 300) }); } }
   if (c.tip === 'flux') { try { return emite(await fluxul.cere(String(c.ce ?? ''), c.date, 'telefon')); } catch (e) { return emite({ tip: 'eroare', mesaj: String(e.message).slice(0, 300) }); } }
@@ -247,12 +252,14 @@ const COMENZI = {
   '/api/conversatii': async (b, res) => json(res, 200, listaConversatii(b.cautare)),
   '/api/conversatii/adu': async (_, res) => {
     if (!conv) throw new Error('Conversațiile nu sunt pornite pe acest calculator.');
-    const f = await ps("Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d = New-Object Windows.Forms.OpenFileDialog; $d.Title = 'Alege exportul din claude.ai'; $d.Filter = 'Export Claude (*.zip;*.json)|*.zip;*.json'; if ($d.ShowDialog($f) -eq 'OK') { $d.FileName }", '', 300_000);
+    const f = await alegeFisier('Alege exportul din claude.ai', 'Export Claude (*.zip;*.json)|*.zip;*.json');
     if (!f) return json(res, 200, { renuntat: true });
     const r = await conv.importaClaude(f); if (r.conversatii) aduse?.noteazaImport(r, basename(f)); json(res, 200, r);
   },
   '/api/agent': async (b, res) => json(res, 200, detaliiAgent(b.id)),
   '/api/agent/comuta': async (b, res) => json(res, 200, puneAgent(b.id, b.pornit)),
+  // Echipa: sub-agenți noi, scoși din echipă, angajați din catalog. Pe toate ecranele se vede schimbarea.
+  '/api/echipa': async (b, res) => { const r = schimbaEchipa(String(b.ce ?? ''), b.date ?? {}); if (b.ce !== 'catalog') semnaleaza({ tip: 'echipa' }); json(res, 200, r); },
   '/api/punte': async (b, res) => json(res, 200, await punte.cere(String(b.ce ?? ''), b.date, 'calculator')),
   '/api/flux': async (b, res) => json(res, 200, await fluxul.cere(String(b.ce ?? ''), b.date, 'calculator')),
   '/api/raport': async (b, res) => json(res, 200, raportPagina(b)),
@@ -268,7 +275,7 @@ const COMENZI = {
   // Vocea lui Jarvis (voce.mjs): alege vocea după limba textului, cu rezervă; antetele spun ce voce a vorbit și cât a durat.
   '/api/voce/spune': async (b, res) => { const r = await voce.rosteste({ text: b.text, limba: b.limba, voce: b.nume || b.voce || undefined }); res.writeHead(200, { 'content-type': r.tip, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-voce': r.voce, 'x-motor': r.motor, 'x-limba': r.limba, 'x-ms': String(r.ms), 'x-cache': r.cache ? '1' : '0' }); res.end(r.audio); },
   '/api/vorbire': async (b, res) => json(res, 200, b.sterge || b.adauga ? paginaVorbire(b) : vorbire.pentruPagina()),
-  '/api/folder': async (_, res) => json(res, 200, { folder: await ps("Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d = New-Object Windows.Forms.FolderBrowserDialog; $d.Description = 'Alege folderul de lucru pentru Jarvis'; if ($d.ShowDialog($f) -eq 'OK') { $d.SelectedPath }", '', 300_000) }),
+  '/api/folder': async (_, res) => json(res, 200, { folder: await alegeDosar('Alege folderul de lucru pentru Jarvis') }),
   '/api/motor/instaleaza': async (b, res) => { const emite = flux(res); try { await instaleaza(b.motor, emite); emite({ tip: 'gata' }); } catch (e) { console.error(e); emite({ tip: 'eroare', mesaj: e.message }); } res.end(); },
   '/api/motor/conecteaza': async (_, res) => { await conecteazaChatGPT(); json(res, 200, await configPublica()); },
   '/api/cheie': async (b, res) => { if (b.sterge) stergeCheia(b.motor); else await puneCheia(b.motor, b.cheie ?? ''); json(res, 200, await configPublica()); },
@@ -336,7 +343,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && req.headers['x-jarvis'] === '1' && Object.hasOwn(COMENZI_INTERFATA, cale)) return await COMENZI_INTERFATA[cale](await corp(req), res, json);
     if (req.method === 'POST' && req.headers['x-jarvis'] === '1' && Object.hasOwn(COMENZI_IDEI, cale)) return await COMENZI_IDEI[cale](await corp(req), res, json);
     res.writeHead(404).end();
-  } catch (e) { if (!res.headersSent) json(res, 400, { mesaj: String(e.message).slice(0, 300) }); else res.end(); }
+  } catch (e) { if (!res.headersSent) json(res, e.status === 409 ? 409 : 400, { mesaj: String(e.message).slice(0, 300) }); else res.end(); }
 });
 
 // Portul ales se scrie într-un fișier, ca pictograma Jarvis să știe ce pagină să deschidă.

@@ -2,7 +2,7 @@
 import { loc, t as T, tn } from './i18n.mjs';
 
 const $ = (s) => document.querySelector(s), foaie = $('#sertar');
-const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.filter((x) => x != null)); return e; };
+const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.flat(Infinity).filter((x) => x != null)); return e; };
 const data = (d) => new Date(d).toLocaleDateString(loc(), { day: 'numeric', month: 'long', ...(new Date(d).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
 const nota = (t) => h('p', { className: 'nota', textContent: t });
 const inchide = () => foaie.close();

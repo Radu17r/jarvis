@@ -22,6 +22,12 @@ const scrieJson = (f, o) => { writeFileSync(f + '.nou', JSON.stringify(o)); rena
 
 /* ---------- Sursele ---------- */
 const ia = async (u, fetchF) => { const r = await fetchF(u, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error('Prognoza a răspuns ' + r.status); return r.json(); };
+/** Locul, după nume: întâi în România („Belis” găsește Beliș). Întoarce { nume, lat, lon } sau aruncă „Nu găsesc locul…”. */
+export async function gasesteLoc(loc, { fetch: fetchF = globalThis.fetch } = {}) {
+  const g = await ia(`https://geocoding-api.open-meteo.com/v1/search?language=ro&count=5&name=${encodeURIComponent(loc)}`, fetchF);
+  const p = g.results?.find((x) => x.country_code === 'RO') ?? g.results?.[0]; if (!p) throw new Error(`Nu găsesc locul „${String(loc).slice(0, 60)}”. Scrie localitatea, de exemplu Beliș sau Arad.`);
+  return { nume: `${p.name}${p.admin1 ? ', ' + p.admin1 : ''}`, lat: p.latitude, lon: p.longitude };
+}
 /** Open-Meteo, structurat: { loc, ore: [{ t, temp, ploaie, nori, vant, rafale, dir, viz, cod, zapada, presiune }], soare: { zi: { rasarit, apus } } }. Orele sunt locale („2026-12-18T07:00”). */
 async function openMeteo(loc, { zile = 3, trecut = 0, fetch: fetchF = globalThis.fetch } = {}) {
   const g = await ia(`https://geocoding-api.open-meteo.com/v1/search?language=ro&count=5&name=${encodeURIComponent(loc)}`, fetchF);
@@ -175,4 +181,15 @@ export function textTipare(t, { fel = null, loc = '' } = {}) {
   const ora = t.ore.find((x) => x.cate >= 3); if (ora) r.push(`Ora: între ${ora.de} și ${ora.de + 3} (${ora.bune} din ${ora.cate}).`);
   r.push('Sunt tiparele tale, din jurnal, nu o prognoză.'); return r.join(' ');
 }
+/* ---------- Vremea la o oră din viitor (calendarul o folosește la amintiri) ---------- */
+/** Prognoza la o oră din viitor (până la 7 zile): { temp, vant, rafale, dir, presiune, nori } sau null. */
+export async function prognozaLa(loc, ms, { sursa = ceSursa('open-meteo'), acum = Date.now() } = {}) {
+  const zile = Math.ceil((ms - acum) / ZI) + 1; if (zile > 7 || ms < acum - 3600e3) return null;
+  const p = await sursa(loc, { zile: Math.max(1, zile) }); let cea = null, dif = Infinity;
+  for (const h of p.ore) { const d = Math.abs(new Date(h.t).getTime() - ms); if (d < dif) { dif = d; cea = h; } }
+  return cea && dif <= 3 * 3600e3 ? { temp: cea.temp, vant: cea.vant, rafale: cea.rafale, dir: directie(cea.dir), presiune: cea.presiune, nori: cea.nori, ploaie: cea.ploaie ?? null } : null;
+}
+export const textVreme = (v) => (v ? `${v.temp ?? '—'}°C, vânt ${v.vant ?? '—'} km/h${v.dir ? ' din ' + v.dir : ''}${v.presiune != null ? ', presiunea ' + Math.round(v.presiune) + ' hPa' : ''}` : 'fără prognoză încă');
+
+
 export const _test = { F_JURNAL, F_ANUNTATE, openMeteo };

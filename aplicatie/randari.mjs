@@ -1,6 +1,7 @@
 // Urmărirea randărilor și a exporturilor: privește dosarele alese și anunță când un fișier nou a terminat de crescut, când a rămas pe loc sau când a eșuat.
 // Doar citește: listează dosarele, se uită la mărime și la dată și întreabă ffprobe cât ține clipul. Nu deschide proiecte, nu mută și nu șterge nimic.
 // Higgsfield nu are un proces pe calculator: se vede prin fișierele descărcate, dacă dosarul lor e pe listă.
+import { ceasActiv } from './module.mjs';
 import { execFile } from 'node:child_process';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
@@ -142,7 +143,7 @@ export function textEveniment({ fel, rand: r }) {
 /** Pornește urmărirea: un pas la câteva secunde. `laEveniment(ev)` primește fiecare eveniment. */
 export function pornesteRandari({ laEveniment, proba, interval = 5000 }) {
   const tura = async () => {
-    if (inPas) return; const s = setariMedia().randari; if (!s.pornit || !s.foldere.length) return;
+    if (inPas || !ceasActiv('urmarire-exporturi')) return; const s = setariMedia().randari; if (!s.pornit || !s.foldere.length) return;
     inPas = true; try { for (const e of await pas({ s, proba })) { try { laEveniment(e); } catch (x) { console.error(x); } } } catch (e) { console.error(e); } finally { inPas = false; }
   };
   const ceas = setInterval(tura, interval); ceas.unref(); setTimeout(tura, 1500).unref();

@@ -25,7 +25,9 @@ export function termen(text, acum = Date.now()) {
   if (/\b(saptamana viitoare|next week)\b/.test(t)) return plus(((8 - d0.getDay()) % 7) || 7); // lunea care vine
   // „la 10”, „la 16:30”: o oră de azi; dacă a trecut, mâine.
   const o = t.match(/\b(?:la|pana la|pe la|at|by) (\d{1,2})(?:[:.](\d{2}))?(?! *(?:%|de |lei|euro|ron|sute|mii|la suta|zile|saptamani|luni|ani|minute|clipuri|poze))\b/);
-  if (o && Number(o[1]) >= 6 && Number(o[1]) <= 23 && !/\b(\d{1,2})[./](\d{1,2})\b/.test(t) && !/\b\d{1,2}\s+[a-z]{3,}/.test(t.replace(o[0], ''))) { const ora = new Date(acum); ora.setHours(Number(o[1]), Number(o[2] ?? 0), 0, 0); return plus(ora.getTime() > acum ? 0 : 1); }
+  // „sâmbătă la 7” e sâmbătă, nu azi la 7: ora singură contează doar fără o zi a săptămânii.
+  const cuZi = new RegExp(`\\b(${Object.keys(ZILE).join('|')})\\b`).test(t);
+  if (o && !cuZi && Number(o[1]) >= 6 && Number(o[1]) <= 23 && !/\b(\d{1,2})[./](\d{1,2})\b/.test(t) && !/\b\d{1,2}\s+[a-z]{3,}/.test(t.replace(o[0], ''))) { const ora = new Date(acum); ora.setHours(Number(o[1]), Number(o[2] ?? 0), 0, 0); return plus(ora.getTime() > acum ? 0 : 1); }
   let m = t.match(/\b(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?\b/);
   if (m) { const an = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : d0.getFullYear(), d = new Date(an, Number(m[2]) - 1, Number(m[1]), 12); if (d.getMonth() === Number(m[2]) - 1) { if (!m[3] && d.getTime() < acum - ZI) d.setFullYear(an + 1); return ziua(d.getTime()); } }
   m = t.match(new RegExp(`\\b(\\d{1,2})\\s+(${Object.keys(LUNI).join('|')})[a-z]*\\b`));

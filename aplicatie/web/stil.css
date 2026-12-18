@@ -526,7 +526,7 @@ body[data-vedere="setari"] :is(#discutie, #loc, #scena, footer, #graf, #raport, 
 .set-nav button[aria-current] { color: var(--text); border-color: var(--jarvis); }
 .set-continut { grid-area: continut; overflow: auto; min-height: 0; padding: 0 12px 40vh 2px; scrollbar-width: thin; scrollbar-color: var(--bara) transparent; outline: 0; scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { .set-continut { scroll-behavior: auto; } }
-.set-grup { padding: 22px 0 10px; display: grid; gap: 2px; scroll-margin-top: 0; }
+.set-grup { padding: 22px 0 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; scroll-margin-top: 0; }
 .set-grup + .set-grup { border-top: 1px solid var(--linie); }
 .set-grup > h2 { font-size: 20px; font-weight: 600; margin-bottom: 6px; }
 .set-grup > h3 { font-size: 15px; font-weight: 600; margin: 20px 0 2px; }
@@ -623,3 +623,129 @@ body[data-vedere="setari"] :is(#discutie, #loc, #scena, footer, #graf, #raport, 
 #sertar .rand-setare :is(input[type="time"], input[type="number"], select) { width: auto; min-height: 42px; margin: 0; padding: 6px 12px; background: var(--fond); border: 1px solid var(--contur); border-radius: 10px; color: inherit; }
 #sertar .rand-setare input[type="text"] { flex: 1 1 240px; margin: 0; }
 .propuneri em.platit { font-style: normal; font-size: 12.5px; padding: 1px 8px; border: 1px solid var(--contur); border-radius: 10px; color: var(--stins); }
+
+/* ---------- Navigarea: Acasă, Echipa, Activitate, Setări ----------
+   Pe calculator, o bară îngustă în stânga; pe telefon, bara de jos. Vechiul antet cu butoane și panourile laterale nu se mai arată:
+   tot ce era acolo se găsește în Echipa (pagina fiecărui agent), în Activitate, în Setări sau prin Caută (Ctrl+K). */
+#b-hamburger, #butoane, #b-setari, #agenti, #decizie:not(.deschis), #voci, #graf-acord, #graf-raport { display: none !important; }
+main { grid-template: "nav cap" auto "nav leg" auto "nav loc" minmax(84px, min(26vh, 300px)) "nav urm" auto "nav disc" minmax(160px, 1fr) "nav jos" auto / 92px minmax(0, 1fr); column-gap: 28px; padding-left: 14px; }
+#navigare { grid-area: nav; display: flex; flex-direction: column; gap: 6px; padding-top: 2px; }
+#navigare button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; padding: 8px 4px; border-radius: 14px; color: var(--text2); font-size: 13.5px; line-height: 1.2; text-align: center; }
+#navigare button svg { width: 24px; height: 24px; }
+#navigare button:hover { background: var(--adanc); color: var(--text); }
+#navigare button[aria-current="page"] { background: var(--adanc); color: var(--text); font-weight: 600; }
+#navigare button[aria-current="page"] svg { color: var(--jarvis); }
+#cap-unelte { display: flex; gap: 6px; margin-left: auto; }
+#cap-unelte button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border-radius: 22px; border: 1px solid var(--linie); color: var(--text2); white-space: nowrap; }
+#cap-unelte button:hover { color: var(--text); border-color: var(--contur); }
+#cap-unelte svg { width: 20px; height: 20px; }
+#cap-unelte button[hidden] { display: none; }
+#discutie, footer, #urmeaza { width: 100%; max-width: 820px; margin-inline: auto; }
+:is(#graf, #activitate, #setari, #raport) { grid-column: 2; grid-row: 3 / 6; min-height: 0; }
+#graf { display: block; overflow: hidden; }
+#activitate { overflow: hidden; outline: 0; }
+body[data-vedere="agenti"] :is(#discutie, #loc, #scena, #urmeaza, #moduri, #continua) { display: none; }
+body[data-vedere="activitate"] :is(#discutie, #loc, #scena, #urmeaza, #moduri, #continua, #graf, #raport, #setari) { display: none; }
+body[data-vedere="raport"] #urmeaza, body[data-vedere="setari"] #urmeaza { display: none; }
+
+/* Acasă: „Ce urmează” (cel mult trei rânduri) și, cât conversația e goală, câteva fraze de încercat. */
+#urmeaza { grid-area: urm; display: grid; gap: 10px; padding-top: 8px; }
+#urmeaza[hidden] { display: none; }
+.urm { display: grid; gap: 4px; }
+.urm h2 { font-size: 13px; font-weight: 600; color: var(--stins); letter-spacing: .04em; text-transform: uppercase; }
+.urm-rand { text-align: left; min-height: 44px; padding: 8px 14px; border-radius: 12px; background: var(--cutie); border: 1px solid var(--linie); overflow-wrap: anywhere; }
+.urm-rand.urgent { border-color: var(--tu); color: var(--text); }
+.urm-cand { color: var(--stins); font-size: 14px; }
+.sugestii { display: flex; flex-wrap: wrap; gap: 8px; }
+.sugestie { min-height: 44px; padding: 8px 16px; border-radius: 22px; border: 1px solid var(--contur); color: var(--text2); text-align: left; }
+.sugestie:hover { color: var(--text); border-color: var(--stins); }
+
+/* Echipa și Activitate: carduri, cel mult două niveluri. */
+.ec-corp { height: 100%; overflow: auto; max-width: 1080px; margin: 0 auto; padding: 4px 4px 28px; scrollbar-width: thin; scrollbar-color: var(--bara) transparent; }
+.ec-corp h2 { font-size: 26px; font-weight: 600; line-height: 1.2; outline: 0; }
+.ec-corp h3 { font-size: 15px; font-weight: 600; color: var(--text2); margin: 24px 0 10px; }
+.ec-corp h4 { font-size: 15px; font-weight: 600; margin: 18px 0 6px; }
+.ec-corp .nota { color: var(--stins); font-size: 15px; overflow-wrap: anywhere; }
+.ec-corp .alarma { color: var(--alarma); }
+.ec-corp .stadiu { font-size: 20px; font-weight: 600; }
+.ec-corp .butoane { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.ec-cap { display: grid; gap: 4px; margin-bottom: 6px; }
+.ec-stare { color: var(--text2); font-size: 15px; }
+.ec-sus { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin-bottom: 10px; }
+.ec-inapoi { min-height: 44px; padding: 8px 16px; }
+.ec-drum { color: var(--stins); font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.ec-drum .legatura { min-height: 44px; }
+.ec-grila { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.ec-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 76px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--linie); background: var(--cutie); text-align: left; color: var(--text); overflow-wrap: anywhere; }
+button.ec-card:hover { border-color: var(--contur); background: var(--adanc); }
+.ec-card b { font-size: 16.5px; font-weight: 600; line-height: 1.25; }
+.ec-card p { margin: 0; }
+.ec-st, .ec-mic { color: var(--stins); font-size: 14px; line-height: 1.35; }
+.ec-card[data-st="lucreaza"] { border-color: var(--jarvis); }
+.ec-card[data-st="lucreaza"] .ec-st { color: var(--jarvis); }
+.ec-card[data-st="asteapta"] { border-color: var(--tu); }
+.ec-card[data-st="asteapta"] .ec-st { color: var(--tu); }
+.ec-card[data-st="eroare"] .ec-st { color: var(--alarma); }
+.ec-card[data-st="oprit"], .ec-card[data-st="neconectat"] { border-style: dashed; background: none; }
+.ec-nou { border-style: dashed; background: none; }
+.ec-functie { min-height: 56px; justify-content: center; }
+.ec-oferta.propus { border-color: var(--jarvis); }
+.ec-propus { color: var(--jarvis) !important; }
+.ec-mesaj, p.ec-mesaj { color: var(--jarvis); margin: 6px 0; }
+.ec-cauta { width: 100%; max-width: 420px; min-height: 44px; margin: 10px 0 4px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--linie); background: var(--cutie); color: var(--text); }
+.ec-lista { list-style: none; padding: 0; margin: 0; }
+.ec-lista li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--linie); }
+.ec-lista li.gresita p { color: var(--alarma); }
+.ec-lista li p { margin: 0; overflow-wrap: anywhere; }
+.ec-reguli { margin-top: 26px; border-top: 1px solid var(--linie); padding-top: 4px; }
+.ec-reguli > summary, .ec-adauga > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.ec-adauga { margin-top: 12px; }
+.ec-comuta { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; max-width: 520px; }
+.ec-camp { display: grid; gap: 4px; margin-top: 10px; max-width: 520px; }
+.ec-camp input { min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--linie); background: var(--cutie); color: var(--text); }
+.ec-corp pre.memorie { white-space: pre-wrap; font: inherit; font-size: 14px; color: var(--text2); max-height: 300px; overflow: auto; }
+
+/* O pagină a unui agent deschisă din Echipa: foaia fără celelalte file. */
+#sertar.una :is(.md-file, .flux-file) { display: none; }
+
+/* Căutarea (Ctrl+K) și turul. */
+dialog.cauta, dialog.tur { margin: 10vh auto auto; width: min(640px, calc(100% - 24px)); max-height: 76vh; padding: 0; border: 1px solid var(--linie); border-radius: 16px; background: var(--foaie); color: var(--text); box-shadow: 0 18px 60px var(--umbra); }
+dialog.cauta::backdrop, dialog.tur::backdrop { background: var(--voal); }
+.cauta-sus { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--linie); }
+.cauta-camp { flex: 1; min-width: 0; min-height: 46px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--contur); background: var(--cutie); color: var(--text); font-size: 17px; }
+.cauta-rez { max-height: calc(76vh - 80px); overflow: auto; padding: 4px 12px 14px; }
+.cauta-rez h3 { font-size: 13px; font-weight: 600; color: var(--stins); margin: 12px 4px 4px; text-transform: uppercase; letter-spacing: .04em; }
+.cauta-rez .nota { color: var(--stins); padding: 8px 4px; }
+.cauta-r { display: grid; gap: 2px; width: 100%; min-height: 48px; padding: 8px 12px; border-radius: 10px; text-align: left; }
+.cauta-r span { color: var(--stins); font-size: 14px; }
+.cauta-r:hover, .cauta-r[aria-selected="true"] { background: var(--adanc); }
+.cauta-intreaba { margin-top: 8px; border: 1px dashed var(--contur); }
+dialog.tur { padding: 22px 24px; }
+dialog.tur h2 { font-size: 22px; margin-bottom: 8px; }
+.tur-corp { display: grid; gap: 10px; }
+.tur-corp .nota { color: var(--stins); font-size: 14px; }
+.tur-corp .butoane { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.tur-rand { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--linie); }
+.tur-rand span { flex: 1; }
+
+@media (max-width: 960px) {
+  main { grid-template: "cap" auto "leg" auto "loc" minmax(56px, min(18vh, 190px)) "urm" auto "disc" minmax(120px, 1fr) "jos" auto "nav" auto / minmax(0, 1fr); padding-bottom: 0; padding-left: 16px; }
+  :is(#graf, #activitate, #setari, #raport) { grid-column: 1; grid-row: 3 / 6; }
+  body[data-vedere] footer { display: none; }
+  body[data-vedere] main { grid-template-rows: auto auto minmax(0, 1fr) 0 0 0 auto; }
+  #navigare { flex-direction: row; justify-content: space-around; gap: 2px; margin: 6px -16px 0; padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--linie); background: var(--fond); }
+  #navigare button { flex: 1; min-height: 56px; font-size: 12.5px; padding: 6px 2px; }
+  #cap-unelte button span { display: none; }
+  #cap-unelte button { padding: 6px 10px; }
+  #urmeaza { padding-top: 4px; }
+  .urm-rand { padding: 6px 12px; }
+  .ec-grila { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .ec-corp h2 { font-size: 23px; }
+  .ec-card { min-height: 64px; padding: 12px 14px; }
+}
+@media (max-width: 560px) {
+  #cap-unelte { gap: 4px; }
+  header:has(#opreste:not([hidden])) #b-conversatii { display: none; }
+  .sugestii .sugestie:nth-child(n+4) { display: none; }
+}
+.set-cuvinte { width: min(100%, 420px); min-height: 64px; resize: vertical; font: inherit; color: inherit; background: var(--camp, transparent); border: 1px solid var(--linie); border-radius: 10px; padding: 8px 10px; }

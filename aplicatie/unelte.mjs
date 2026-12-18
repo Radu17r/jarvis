@@ -119,6 +119,8 @@ const GRUPE = {
   cronologie: { unelte: ['cronologie_proiect'], chei: ['cronologi', 'istoricul proiect', 'ce s-a intamplat', 'ce s-a mai intamplat', 'cand am', 'de cand', 'in ce ordine', 'proiect'] },
   vreme: { unelte: ['prognoza'], chei: ['vreme', 'vant', 'ploua', 'ploaie', 'ploi', 'prognoz', 'temperatur', 'grade', 'ninge', 'ninsoare', 'soare', 'meteo', 'frig', 'cald', 'afara', 'furtun', 'umbrela'] },
   site: { unelte: ['verifica_site'], chei: ['site', 'pagina', 'certificat', 'link', 'domeniu', 'online'] },
+  // Calendarul (unealta e în teren-unelte.mjs): orice eveniment cu zi și oră.
+  calendar: { unelte: ['calendar_programeaza'], chei: ['programeaza', 'programez', 'calendar', 'planifica', 'aminteste-mi', 'sedinta', 'intalnire', 'in calendar'] },
   // Teren (teren-unelte.mjs). Ultima grupă, ca ordinea celorlalte în prompt să rămână cea dinainte.
   teren: { unelte: ['nota_filmare', 'ore_proiect', 'jurnal_iesire', 'jurnal_tipare', 'teren_stare'], chei: ['nota de filmare', 'note de filmare', 'noteaza', 'nota:', 'dubla', 'cronometr', 'tarif', 'ore pe proiect', 'ore la proiect', 'cate ore', 'ore lucrate', 'jurnal', 'iesire', 'iesiri', 'pescuit', 'wing', 'card', 'discuri', 'discurile', 'teren', 'cadru', 'cadre', 'tipar', 'casca', 'bate vantul', 'fereastra de vant'] },
   // Setările aplicației cu vorba (comenzi-setari.mjs); cele obișnuite le prinde serverul fără model, unealta e pentru restul.

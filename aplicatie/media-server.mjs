@@ -1,6 +1,8 @@
 // Studio, legat de server într-un singur loc: randările, previzualizarea pe telefon, spațiul pe discuri și modul filmare.
 // server.mjs îl leagă cu câteva rânduri; logica stă în randari.mjs, previzualizare.mjs, disc.mjs și filmare.mjs.
 import { ps } from './config.mjs';
+import { poarta } from './module.mjs';
+import { alegeDosar, alegeFisier, caleScrisa } from './alegeri-native.mjs';
 import * as D from './disc.mjs';
 import * as F from './filmare.mjs';
 import { lucrari } from './lucrari.mjs';
@@ -46,15 +48,16 @@ async function faPreviz({ sursa, proiect, randare, anuntaLaSfarsit = true } = {}
 /** Toate cererile Studioului, de pe calculator și de pe telefon. Aruncă erori cu mesaj pentru utilizator. */
 export async function cere(ce, date = {}, dePe = 'calculator') {
   if (!eObiect(date)) date = {};
+  poarta('media', ce); // o funcție oprită din Setări › Funcții: comanda nu se face
   if (!pc(dePe) && !DE_PE_TELEFON.has(ce)) throw new Error('Asta se face doar de pe calculator.');
   if (ce === 'stare') { await reciteste(); return stareMedia(dePe); }
   if (ce === 'setari') { const inainte = setariMedia(); puneSetariMedia(date.pune); if (JSON.stringify(inainte.filmare.lista) !== JSON.stringify(setariMedia().filmare.lista)) F.uitaBifele(); await P.legaturaLan().catch(() => null); semnaleaza({ tip: 'media', ce: 'setari' }); return stareMedia(dePe); }
   if (ce === 'folder-alege') {
-    const f = await ps("Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d = New-Object Windows.Forms.FolderBrowserDialog; $d.Description = 'Alege folderul în care apar exporturile'; if ($d.ShowDialog($f) -eq 'OK') { $d.SelectedPath }", '', 300_000);
+    const f = date.cale ? caleScrisa(date.cale) : await alegeDosar('Alege folderul în care apar exporturile');
     if (f) puneSetariMedia({ randari: { foldere: [...setariMedia().randari.foldere, { cale: f, nume: String(date.nume ?? '') }] } });
     semnaleaza({ tip: 'media', ce: 'setari' }); return stareMedia(dePe);
   }
-  if (ce === 'clip-alege') return { tip: 'media', fisier: await ps("Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form -Property @{TopMost=$true}; $d = New-Object Windows.Forms.OpenFileDialog; $d.Title = 'Alege clipul pentru previzualizare'; $d.Filter = 'Clipuri|*.mp4;*.mov;*.mxf;*.mkv;*.avi;*.webm|Toate|*.*'; if ($d.ShowDialog($f) -eq 'OK') { $d.FileName }", '', 300_000) };
+  if (ce === 'clip-alege') return { tip: 'media', fisier: await alegeFisier('Alege clipul pentru previzualizare', 'Clipuri|*.mp4;*.mov;*.mxf;*.mkv;*.avi;*.webm|Toate|*.*') };
   if (ce === 'previz-fa') { if (!pc(dePe) && (date.sursa || date.proiect)) doarPC(dePe); const p = await faPreviz({ sursa: date.sursa, proiect: date.proiect, randare: date.randare, anuntaLaSfarsit: date.anunta !== false }); return { ...(await stareMedia(dePe)), facut: p.id }; }
   if (ce === 'previz-nota') { const p = P.adaugaNota(date.id, { tc: date.tc, text: date.text }, dePe); semnaleaza({ tip: 'media', ce: 'previz', id: p.id, stare: p.stare }); return { tip: 'media', previz: P.previzualizari({ cuCai: pc(dePe) }) }; }
   if (ce === 'previz-aproba') { const p = P.aproba(date.id, dePe); semnaleaza({ tip: 'media', ce: 'previz', id: p.id, stare: p.stare }); anunta(`Ai aprobat „${p.nume}”${p.note.length ? `, cu ${p.note.length === 1 ? 'o observație' : p.note.length + ' observații'}` : ''}.${p.fisierNote ? ' Am notat în ' + p.fisierNote : ''}`, { panou: 'media-previz' }); return { tip: 'media', previz: P.previzualizari({ cuCai: pc(dePe) }) }; }

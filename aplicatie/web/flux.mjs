@@ -4,7 +4,7 @@ import { dinServer, loc, t as T, tn } from './i18n.mjs';
 import './texte-flux.mjs';
 
 const $ = (s) => document.querySelector(s), foaie = $('#sertar');
-const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.flat().filter((x) => x != null)); return e; };
+const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.flat(Infinity).filter((x) => x != null)); return e; };
 const nota = (t, cls = '') => h('p', { className: 'nota' + (cls ? ' ' + cls : ''), textContent: t });
 const buton = (text, onclick, cls = 'buton mic') => h('button', { type: 'button', className: cls, textContent: text, onclick });
 const cand = (la) => { const d = new Date(la), azi = new Date().toDateString() === d.toDateString(); return (azi ? T('azi') : d.toLocaleDateString(loc(), { day: 'numeric', month: 'short' })) + ', ' + d.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' }); };
@@ -24,7 +24,7 @@ export function eveniment(e) { if (vie && foaie.open && (e.tip === 'flux' || ((e
 /** @param {{leg: object, pePC: boolean, la?: 'retete' | 'cc' | 'cronologie', proiect?: string, cerere?: string}} o */
 export async function flux({ leg, pePC, la = 'retete', proiect = null, cerere = '' }) {
   const corp = h('div', { className: 'noaptea flux' }, nota(T('s.incarca'))), stare = h('p', { className: 'nota', role: 'status' });
-  const file = h('div', { className: 'butoane', role: 'group', ariaLabel: T('f.file') });
+  const file = h('div', { className: 'butoane flux-file', role: 'group', ariaLabel: T('f.file') });
   foaie.replaceChildren(h('div', { className: 'cap' }, h('h2', { id: 'sertar-titlu', textContent: T('f.titlu') }), buton(T('s.inchide'), () => foaie.close(), 'buton')), file, stare, corp);
   if (!foaie.open) foaie.showModal(); foaie.scrollTop = 0;
   if (!leg.flux) return void corp.replaceChildren(nota(T('n.veche')));

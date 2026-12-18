@@ -25,9 +25,9 @@ const teste = [], test = (n, f) => teste.push([n, f]);
 
 test('graful: costul și cererile de azi pe fiecare agent, ultima lucrare, cei neconectați marcați', async () => {
   const g = grafAgenti(), v = g.agenti.find((a) => a.id === 'vreme');
-  assert.equal(g.tip, 'agenti'); assert.equal(g.memorii, true); assert.deepEqual(g.agenti.map((a) => [a.id, a.val, a.oprit]), [['vreme', 1, false], ['posta', 1, false], ['altul', 2, false]]);
+  assert.equal(g.tip, 'agenti'); assert.equal(g.memorii, true); assert.deepEqual(g.agenti.filter((a) => a.fel === 'agent').map((a) => [a.id, a.val, a.oprit]), [['vreme', 1, false], ['posta', 1, false], ['altul', 2, false]]); // plus funcțiile angajate și grupele, testate în test-echipa.mjs
   assert.equal(v.costAzi, 0.03); assert.equal(v.cereriAzi, 2); assert.equal(v.ultima.eroare, true); // cele de acum două zile nu intră la azi
-  assert.equal(g.main.costAzi, 0.004); assert.equal(g.main.cereriAzi, 1); assert.equal(g.agenti[1].ultima, null);
+  assert.equal(g.main.costAzi, 0.004); assert.equal(g.main.cereriAzi, 1); assert.equal(g.agenti.find((a) => a.id === 'posta').ultima, null);
 });
 test('detaliile: lucrările cele mai noi întâi și memoria agentului, doar citită', async () => {
   const d = detaliiAgent('vreme'); assert.equal(d.lucrari.length, 3); assert.equal(d.lucrari[0].eroare, true); assert.ok(d.lucrari[2].cerere.includes('50')); assert.equal(d.memorie, 'Vrea vântul în noduri.');
@@ -42,7 +42,7 @@ test('pe un calculator fără configurare proprie memoria agenților nu se cite�
 test('oprit: rămâne în configurare, routerul nu îi mai dă cereri, iar repornit le primește din nou', async () => {
   const cere = () => ruteaza('cum e vremea mâine', { agenti: agentiActivi() }).agent;
   assert.equal(cere(), 'vreme'); assert.deepEqual(comutaAgent('vreme', false), { id: 'vreme', oprit: true });
-  assert.deepEqual(JSON.parse(readFileSync(join(D, 'config.json'), 'utf8')).agentiOpriti, ['vreme']); assert.equal(cere(), null); assert.equal(grafAgenti().agenti[0].oprit, true);
+  assert.deepEqual(JSON.parse(readFileSync(join(D, 'config.json'), 'utf8')).agentiOpriti, ['vreme']); assert.equal(cere(), null); assert.equal(grafAgenti().agenti.find((a) => a.id === 'vreme').oprit, true);
   assert.deepEqual(comutaAgent('vreme', true), { id: 'vreme', oprit: false }); assert.equal(cere(), 'vreme');
   assert.throws(() => comutaAgent('altul', false), /nu e conectat/); assert.throws(() => comutaAgent('nimeni', false), /Nu cunosc/);
 });
