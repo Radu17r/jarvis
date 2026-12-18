@@ -15,6 +15,7 @@ test('pictograma: taste.json și dictare.json se citesc separat, iar pornirea ar
   const cs = readFileSync(join(APP, '..', 'construire', 'Jarvis.cs'), 'utf8');
   assert.match(cs, /Deserialize<Dictionary<string, object>>\(textT\)/); assert.doesNotMatch(cs, /Deserialize<Dictionary<string, object>>\(text\)/);
   assert.match(cs, /i < 720 && adresa == null/);
+  assert.match(cs, /--disable-extensions --disable-sync/, 'fereastra lui Jarvis nu primește extensiile și sincronizarea din Edge');
 });
 const arunca = async (f, re) => { let e = null; try { await f(); } catch (x) { e = x; } assert.ok(e, 'trebuia refuzat'); assert.match(e.message, re); };
 
@@ -140,7 +141,7 @@ test('pachetul: toate fișierele noi ale celor șapte ramuri sunt în lista de c
   const c = readFileSync(join(APP, '..', 'construire', 'construieste.mjs'), 'utf8');
   for (const f of ['acces-local.mjs', 'clase-actiuni.mjs', 'acorduri-legale.mjs', 'date-clienti.mjs', 'legal-server.mjs', 'idei-server.mjs', 'carantina.mjs', 'teren-server.mjs', 'teren-unelte.mjs', 'vant.mjs', 'atelier-server.mjs', 'mascare.mjs', 'dictare.mjs', 'programate.mjs', 'vreme-met.mjs']) assert.ok(c.includes(`'${f}'`), f);
   const g = readFileSync(join(APP, '..', 'android', 'app', 'build.gradle.kts'), 'utf8'); assert.match(g, /versionCode = 8\b/); assert.match(g, /versionName = "1\.5\.0"/);
-  assert.equal(JSON.parse(sursa('package.json')).version, '2.0.1');
+  assert.equal(JSON.parse(sursa('package.json')).version, '2.0.2');
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

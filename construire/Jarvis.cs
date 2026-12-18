@@ -118,7 +118,7 @@ static class Pornire
     static string Cheie() { try { var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Path.Combine(Date, "acces.json")), "\"cheie\"\\s*:\\s*\"([0-9a-f]{64})\""); return m.Success ? m.Groups[1].Value : null; } catch { return null; } }
     static string Intrare(string baza, string spre) { string k = Cheie(); return k == null ? null : baza + "/intra?k=" + k + "&spre=" + Uri.EscapeDataString(spre); }
     // Fereastra lui Jarvis are profilul ei de browser: extensiile din profilul obișnuit nu o pot citi și nu pot chema serverul cu cookie-ul ei (M15).
-    static string Profil() { return " --user-data-dir=\"" + Path.Combine(Date, "pagina-profil") + "\" --no-first-run --no-default-browser-check"; }
+    static string Profil() { return " --user-data-dir=\"" + Path.Combine(Date, "pagina-profil") + "\" --no-first-run --no-default-browser-check --disable-extensions --disable-sync --disable-features=msImplicitSignin,msEdgeSyncConsent"; } // profil curat: fără extensiile și sincronizarea contului din Edge
     static string Browser()
     {
         foreach (var exe in new[] { "msedge.exe", "chrome.exe" })

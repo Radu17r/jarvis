@@ -359,7 +359,7 @@ test('fișierele noi sunt servite, puse în pachet și în pagina de telefon; te
   for (const f of ['flux.mjs', 'texte-flux.mjs']) { assert.ok(srv.includes(`'${f}'`), f + ' nu e servit'); assert.ok(sw.includes(`'${f}'`), f + ' lipsește din sw.js'); assert.equal(constr.split(`'${f}'`).length, 3, f + ' trebuie în pachet și în pagina de telefon'); assert.ok(existsSync(join(APP, 'web', f))); }
   for (const f of ['cc-lucrare.mjs', 'retete.mjs', 'cronologie-proiect.mjs', 'flux-server.mjs']) assert.ok(constr.includes(`'${f}'`), f + ' lipsește din pachet');
   assert.match(releu, /flux: \{ ce: 'string', date: 'object' \}/); assert.match(srv, /c\.tip === 'flux'\)[^\n]*'telefon'\)/); assert.match(srv, /'\/api\/flux'[^\n]*'calculator'\)/); assert.match(srv, /claudeCode: fluxul\.pentruGraf\(\)/);
-  assert.match(readFileSync(join(APP, 'web', 'legatura-telefon.mjs'), 'utf8'), /async flux\(ce, date\)/); assert.equal(JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')).version, '2.0.1');
+  assert.match(readFileSync(join(APP, 'web', 'legatura-telefon.mjs'), 'utf8'), /async flux\(ce, date\)/); assert.equal(JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')).version, '2.0.2');
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }
