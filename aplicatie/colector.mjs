@@ -36,7 +36,7 @@ export function numeAplicatie(proces, descriere) {
  * O măsurătoare: { t (ms), idle (s), fg: { p: proces, d: descriere } | null, net: octeți de la pornirea Windows, nuclee, procese: [[nume, cpuMs, ramOcteti, ioOcteti, areFereastra]] | null }.
  */
 export function creeazaJurnal({ dosar = DOSAR_ZILE, interval = INTERVAL, plecat = PLECAT } = {}) {
-  let azi = null, ultim = null, inFata = null, sir = 0, cuFereastra = null, procVechi = null, procLa = 0, murdar = false;
+  let azi = null, ultim = null, masura = null, inFata = null, sir = 0, cuFereastra = null, procVechi = null, procLa = 0, murdar = false;
   const zi = (t) => { const z = ziua(t); if (azi?.zi !== z) { scrie(); azi = citesteZi(z, dosar) ?? ziGoala(z); } return azi; };
   function scrie() {
     if (!azi || !murdar) return; murdar = false;
@@ -75,8 +75,9 @@ export function creeazaJurnal({ dosar = DOSAR_ZILE, interval = INTERVAL, plecat 
       cuFereastra = ferestre; procVechi = acum; procLa = t;
     }
     ultim = { t, net: e.net }; murdar = true;
+    masura = { t, idle: Number(e.idle) || 0, aplicatie: id }; // ultima măsurătoare, pentru pauzele naturale și predarea de dimineață (idei-server.mjs)
   }
-  return { adauga, scrie, azi: () => azi };
+  return { adauga, scrie, azi: () => azi, acum: () => masura };
 }
 
 /* ---------- Ajutorul PowerShell ---------- */
@@ -151,7 +152,7 @@ export function porneste({ jurnal = console.error, interval = INTERVAL, plecat =
   start();
   const ceas = setInterval(() => { try { j.scrie(); } catch (e) { jurnal(e); } }, 120_000); ceas.unref(); setInterval(() => { caderi = 0; }, 3_600_000).unref();
   process.on('exit', () => { try { j.scrie(); } catch {} });
-  return { scrie: () => j.scrie(), azi: () => j.azi(), merge: () => !!p, opreste() { oprit = true; clearInterval(ceas); p?.kill(); try { j.scrie(); } catch {} } };
+  return { scrie: () => j.scrie(), azi: () => j.azi(), acum: () => j.acum(), merge: () => !!p, opreste() { oprit = true; clearInterval(ceas); p?.kill(); try { j.scrie(); } catch {} } };
 }
 
 /* ---------- Citirea pentru raport și pentru unealta lui Jarvis ---------- */

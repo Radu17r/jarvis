@@ -80,6 +80,7 @@ object Blocaj {
         if (pachet.isNullOrBlank()) return null
         val p = pachet.trim()
         exacte[p]?.let { return it }
+        if (p.lowercase() in adaugate) return Motiv.FINANCIAR
         val mic = p.lowercase()
         exacte.entries.firstOrNull { it.key.lowercase() == mic }?.let { return it.value }
         if (prefixe.any { mic.startsWith(it) }) return Motiv.FINANCIAR
@@ -100,6 +101,58 @@ object Blocaj {
             if (cuv.any { it.endsWith("bank") || (it.endsWith("pay") && !it.endsWith("play") && it.length > 3) }) return Motiv.FINANCIAR
             if (cuv.any { it in setOf("authenticator", "parole", "passwords", "password") }) return Motiv.SECRETE
         }
+        return null
+    }
+
+    /* ---------- R8: blocajul după ce e pe ecran, nu doar după numele aplicației ---------- */
+
+    /** Aplicații adăugate de tine (pachete), păstrate în setările aplicației. Lista doar crește de aici. */
+    private val adaugate = java.util.concurrent.CopyOnWriteArraySet<String>()
+    fun adauga(pachete: Iterable<String>) { for (x in pachete) if (x.isNotBlank()) adaugate.add(x.trim().lowercase()) }
+    fun adaugate(): Set<String> = adaugate.toSet()
+
+    /** Setările telefonului: blocate cât pe ecran e ceva de securitate (parole, deblocare, administratori, permisiuni). */
+    private val setari = setOf("com.android.settings", "com.samsung.android.settings", "com.miui.securitycenter", "com.coloros.safecenter", "com.huawei.systemmanager")
+    private val securitateSetari = Regex(
+        "parol|password|\\bpin\\b|deblocare|unlock|amprent|fingerprint|biometri|blocare ecran|screen lock|administrator|device admin|surse necunoscute|unknown (apps|sources)|" +
+            "aplicatii necunoscute|accesibilitate|accessibility|acces la notificari|notification access|optiuni dezvoltator|developer options|depanare usb|usb debugging|" +
+            "resetare|factory reset|credential|certificat|vpn|cont google|google account|conturi|accounts|permisiuni speciale|special app access"
+    )
+    /** Câmpuri și texte de card, IBAN și coduri unice (SMS-uri cu coduri, ecrane de plată din orice aplicație sau pagină). */
+    private val sensibile = Regex(
+        "numar(ul)? (de )?card|card number|numarul cardului|\\bcvv\\b|\\bcvc\\b|\\bcvv2\\b|cod(ul)? de securitate|security code|data expirarii|expiry date|expiration date|\\biban\\b|" +
+            "cod(ul)? (de )?(verificare|confirmare|autentificare|unic|activare)|verification code|confirmation code|one.time (pass|code)|\\botp\\b|\\b2fa\\b|cod 3d|3d secure|parola unica"
+    )
+    /** Domenii de bani și de conturi, pentru pagina deschisă în browser. */
+    private val domeniiExacte = setOf(
+        "bancatransilvania.ro", "bt.ro", "bcr.ro", "brd.ro", "ing.ro", "raiffeisen.ro", "cec.ro", "unicredit.ro", "garantibbva.ro", "libra.ro", "otpbank.ro", "alphabank.ro",
+        "firstbank.ro", "patriabank.ro", "exim.ro", "salt.bank", "tbibank.ro", "ghiseul.ro", "anaf.ro", "netopia-payments.com", "mobilpay.ro", "revolut.com", "paypal.com",
+        "wise.com", "n26.com", "binance.com", "coinbase.com", "kraken.com", "etoro.com", "xtb.com", "trading212.com", "accounts.google.com", "myaccount.google.com",
+        "login.microsoftonline.com", "account.microsoft.com", "appleid.apple.com", "stripe.com", "klarna.com", "skrill.com", "payoneer.com",
+    )
+    private val cuvinteDomeniu = Regex("bank|banca|banking|wallet|crypto|bitcoin|broker|trading|\\bpay|pay\\b|checkout|plata|plati|login|signin|auth|account")
+
+    /** Gazda din bara de adrese a unui browser (textul afișat, cu sau fără https://). */
+    fun gazda(url: String?): String? {
+        val t = url?.trim()?.lowercase()?.removePrefix("https://")?.removePrefix("http://")?.substringBefore('/')?.substringBefore('?')?.substringBefore(':')
+        return t?.takeIf { it.contains('.') && !it.contains(' ') }
+    }
+    fun domeniuBlocat(url: String?): Boolean {
+        val g = gazda(url) ?: return false
+        if (domeniiExacte.any { g == it || g.endsWith(".$it") }) return true
+        return cuvinteDomeniu.containsMatchIn(g.replace('.', ' ').replace('-', ' '))
+    }
+
+    /**
+     * Motivul pentru care ecranul de acum e blocat după conținut: un câmp de parolă, un câmp de card sau un cod unic,
+     * o pagină de bani în browser, un ecran de securitate în Setări.
+     */
+    fun ecranSensibil(pachet: String?, texte: List<String>, areParola: Boolean, url: String? = null): Motiv? {
+        if (areParola) return Motiv.SECRETE
+        val tot = texte.joinToString(" | ") { Text.curat(it).replace('_', ' ') }
+        if (sensibile.containsMatchIn(tot)) return Motiv.SECRETE
+        if (domeniuBlocat(url)) return Motiv.FINANCIAR
+        if (pachet != null && pachet.lowercase() in setari && securitateSetari.containsMatchIn(tot)) return Motiv.SISTEM
         return null
     }
 

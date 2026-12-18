@@ -6,20 +6,23 @@ import * as K from './clienti.mjs';
 import * as G from './gust.mjs';
 import { costuri } from './costuri.mjs';
 import { setari } from './setari.mjs';
+import { ultimaSocoteala } from './ore-proiect.mjs';
 
 const doarPC = (pePC) => { if (!pePC) throw new Error('Asta se face doar de pe calculator.'); };
 const obiect = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
 let anuntaEvidenta = null, semn = () => {}; // semnul pentru toate ecranele: foaia deschisă pe alt ecran se reîncarcă
 
 /* ---------- Clienții ---------- */
+// Orele și tariful real pe oră ale fiecărui proiect (Teren, ore-proiect.mjs), din ultima socoteală.
+const cuOre = (p) => ({ ...p, ore: ultimaSocoteala() ?? [] });
 /** Toate cererile foii Clienți. Fiecare schimbare întoarce foaia întreagă. De pe telefon nu se aduc tabele și nu se văd căile contractelor. */
 export function cereClienti(ce, date, dePe = 'calculator', acum = Date.now()) {
   const pePC = dePe === 'calculator'; date = obiect(date);
-  if (ce === 'stare') return K.pagina({ acum, pePC });
+  if (ce === 'stare') return cuOre(K.pagina({ acum, pePC }));
   if (ce === 'ciorna') return { tip: 'clienti', ciorna: K.ciorna(date, acum) };
-  if (ce === 'importa') { doarPC(pePC); const r = date.cale ? K.importaFisier(date.cale, { acum }) : K.importa(String(date.text ?? '').slice(0, 1048576), { acum }); semn({ tip: 'clienti' }); return { ...K.pagina({ acum, pePC }), import: r }; }
+  if (ce === 'importa') { doarPC(pePC); const r = date.cale ? K.importaFisier(date.cale, { acum }) : K.importa(String(date.text ?? '').slice(0, 1048576), { acum }); semn({ tip: 'clienti' }); return { ...cuOre(K.pagina({ acum, pePC })), import: r }; }
   if (!K.eSchimbare(ce)) throw new Error('Cerere necunoscută.');
-  K.schimba(ce, date, { acum, pePC }); semn({ tip: 'clienti' }); return K.pagina({ acum, pePC });
+  K.schimba(ce, date, { acum, pePC }); semn({ tip: 'clienti' }); return cuOre(K.pagina({ acum, pePC }));
 }
 
 /* ---------- Bugetele pe proiect ---------- */

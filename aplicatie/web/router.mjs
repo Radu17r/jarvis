@@ -65,7 +65,7 @@ export function ruteaza(text, stare = {}) {
   const AGENTI = stare.agenti ?? [];
   const t = curata(text).replace(/^(hei |hey |ok |salut )?jarvis[ ,.!?]*/, '');
   const cuvinte = t.split(' ').filter(Boolean).length;
-  let nivel = null, motiv = '', sigur = true;
+  let nivel = null, motiv = '', sigur = true, efort = null;
 
   // 1. Ce cere utilizatorul explicit bate orice regulă.
   if (stare.nivelFix) { nivel = stare.nivelFix; motiv = 'a decis Haiku'; }
@@ -115,7 +115,8 @@ export function ruteaza(text, stare = {}) {
   // 4. Dificultatea, de la greu la ușor.
   if (nivel === null) {
     const r = REGULI.find((x) => areUna(t, x.chei));
-    if (amintire && !(r?.nivel > 2)) { nivel = 2; motiv = 'caută în ce știe despre lucrul tău'; }
+    // Întrebările de memorie („unde am rămas cu…”) merg pe modelul mic, cu efort mediu: unealta ce_stiu_despre adună singură, modelul doar spune rezultatul.
+    if (amintire && !(r?.nivel > 2)) { nivel = 1; motiv = 'caută în ce știe despre lucrul tău'; efort = 'medium'; }
     else if (r) { nivel = r.nivel; motiv = r.motiv; }
     else if (agent && cuvinte <= 8) { nivel = 1; motiv = 'întrebare scurtă'; }
     else { nivel = 2; motiv = 'neclar din reguli, decide Haiku'; sigur = false; }
@@ -149,6 +150,6 @@ export function ruteaza(text, stare = {}) {
   else if (nivel <= 4 && stare.zileRamase <= 7 && stare.creditApi >= 30) { portofel = 'api'; dece = 'creditul ar expira nefolosit'; }
   else { dece = 'lucrare mare, ar consuma repede creditul'; }
 
-  return { ...TREPTE[nivel], nivel, motiv, sigur, agent: agent?.id ?? null, pasi, portofel, dece, doarAbonament: !!doarAbonament, ...(peTelefon ? { telefon: true } : {}), ...(pePC ? { pc: true } : {}),
+  return { ...TREPTE[nivel], ...(efort && nivel === 1 ? { effort: efort } : {}), nivel, motiv, sigur, agent: agent?.id ?? null, pasi, portofel, dece, doarAbonament: !!doarAbonament, ...(peTelefon ? { telefon: true } : {}), ...(pePC ? { pc: true } : {}),
     aplicatie: nivel === 0 && deschide ? deschide : null, actiune: /^(te rog )?inchide/.test(t) ? 'inchide' : 'deschide', intrebare: /\b(ce data|ce zi)\b/.test(t) ? 'data' : 'ora' };
 }

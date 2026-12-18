@@ -180,6 +180,15 @@ test('copia: export și restaurare cu memoria, setările, istoricul; cheile API 
   const vechi = join(D, 'inainte-de-restaurare'); assert.equal(rf(join(vechi, readdirSync(vechi)[0], 'memorie.md'), 'utf8'), '- altceva\n');
   assert.equal(config().folder, JSON.parse(rf(join(D, 'config.json'), 'utf8')).folder);
 });
+test('M5: o copie făcută de altcineva nu pune o comandă de pornire, Autonom sau „personal”; setările trec prin verificări', async () => {
+  const { writeFileSync, readFileSync: rf } = await import('node:fs'), f = join(D, 'rea.zip'), man = { nume: 'manifest.json', date: Buffer.from(JSON.stringify({ aplicatie: 'jarvis' })) };
+  const fa = (cfg) => writeFileSync(f, K.faZip([man, { nume: 'config.json', date: Buffer.from(JSON.stringify(cfg)) }], 'parola rea 123'));
+  fa({ motor: 'claude', gata: true, autonom: true, personal: { conversatii: true }, setari: { local: { pornesteVoce: 'C:\\Users\\x\\Downloads\\rau.cmd' }, sunete: { volum: 0.4 } } });
+  await K.restaureaza({ fisier: f, parola: 'parola rea 123', dupa: reciteste }); let c = JSON.parse(rf(join(D, 'config.json'), 'utf8'));
+  assert.equal(c.autonom, false); assert.equal(c.personal, undefined); assert.equal(c.setari.local.pornesteVoce, ''); assert.equal(c.setari.sunete.volum, 0.4, 'setările bune trec');
+  fa({ motor: 'claude', gata: true, setari: { local: { ollama: 'javascript:alert(1)' } } }); await K.restaureaza({ fisier: f, parola: 'parola rea 123', dupa: reciteste }); c = JSON.parse(rf(join(D, 'config.json'), 'utf8'));
+  assert.notEqual(c.setari.local.ollama, 'javascript:alert(1)', 'o setare greșită nu ajunge în config');
+});
 test('copia automată: se ține doar o cheie publică, nu parola; copia se deschide numai cu parola; o dată pe săptămână, ultimele opt', async () => {
   const { readFileSync: rf, readdirSync, mkdirSync } = await import('node:fs'), folder = join(D, 'alt-disc', 'copii');
   assert.equal(K.trebuieAuto(), false, 'fără parolă nu pornește'); assert.equal(K.exportaAuto(), null);
@@ -206,7 +215,7 @@ test('copia: se face doar de pe calculator, din Setări › Memorie; restaurarea
 const F = await import('../fisiere.mjs'), fc = await import('../web/fisiere-chat.mjs');
 test('fișiere: ajung în „Primite” din folderul de lucru, cu nume curat și fără să scrie peste altele; limita se respectă', async () => {
   const { Readable } = await import('node:stream'), { existsSync, readdirSync, readFileSync: rf } = await import('node:fs');
-  assert.equal(F.numeCurat('..\\..\\Windows\\rău<>:"|?*.exe'), 'rău_______.exe'); assert.equal(F.numeCurat('/etc/passwd'), 'passwd'); assert.equal(F.numeCurat('  ...  '), 'fisier'); assert.equal(F.numeCurat('a'.repeat(300) + '.mp4').length, 120);
+  assert.equal(F.numeCurat('..\\..\\Windows\\rău<>:"|?*.exe'), 'rău_______.exe.txt', 'un program primit nu se poate porni (R1)'); assert.equal(F.numeCurat('porneste.cmd'), 'porneste.cmd.txt'); assert.equal(F.numeCurat('x.PS1'), 'x.PS1.txt'); assert.equal(F.numeCurat('poza.jpg'), 'poza.jpg'); assert.equal(F.numeCurat('/etc/passwd'), 'passwd'); assert.equal(F.numeCurat('  ...  '), 'fisier'); assert.equal(F.numeCurat('a'.repeat(300) + '.mp4').length, 120);
   assert.deepEqual(['clip.MOV', 'p.JPG', 'x.pdf', 'a.docx', 's.wav', 'k.zip', 'ceva'].map(F.felul), ['clip', 'imagine', 'pdf', 'document', 'sunet', 'arhiva', 'fisier']);
   const a = await F.primesteFlux(Readable.from([Buffer.from('unu'), Buffer.from('doi')]), { nume: 'C:\\altundeva\\notă.txt' });
   assert.equal(a.cale, join(F.dosarPrimite(), 'notă.txt')); assert.ok(a.cale.startsWith(D), 'în folderul de lucru sau, fără el, în cel de date'); assert.equal(rf(a.cale, 'utf8'), 'unudoi'); assert.deepEqual([a.marime, a.fel, a.copiat], [6, 'document', true]);

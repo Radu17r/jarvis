@@ -13,6 +13,8 @@ class Aplicatie : Application() {
     override fun onCreate() {
         super.onCreate()
         instanta = this
+        // R8: aplicațiile pe care le-ai blocat tu, pe lângă lista de bănci și parole.
+        app.jarvis.android.nucleu.Blocaj.adauga(setari(this).getStringSet(K_BLOCATE, emptySet()) ?: emptySet())
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CANAL_ACORD, "Cereri de acord", NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(CANAL_LUCRU, "Jarvis lucrează", NotificationManager.IMPORTANCE_LOW))
@@ -28,6 +30,15 @@ class Aplicatie : Application() {
         lateinit var instanta: Aplicatie
             private set
         fun setari(c: Context): SharedPreferences = c.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+        const val K_BLOCATE = "blocaj_adaugate"
+        /** M22: semnul intențiilor proprii (widget, repornirea legării). MainActivity e deschisă altor aplicații; ele nu au semnul, deci nu pot porni ascultarea sau relegarea. */
+        fun semn(c: Context): String = setari(c).getString("semn_intentii", null) ?: java.util.UUID.randomUUID().toString().also { setari(c).edit().putString("semn_intentii", it).apply() }
+        fun eAlNostru(c: Context, i: android.content.Intent?): Boolean = i?.getStringExtra("semn") == semn(c)
+        /** Adaugă aplicații la blocaj (lista doar crește de aici; scoaterea se face din setările telefonului, ștergând datele aplicației). */
+        fun blocheaza(c: Context, pachete: List<String>) {
+            app.jarvis.android.nucleu.Blocaj.adauga(pachete)
+            setari(c).edit().putStringSet(K_BLOCATE, app.jarvis.android.nucleu.Blocaj.adaugate()).apply()
+        }
     }
 }
 

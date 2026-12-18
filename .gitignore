@@ -3,6 +3,9 @@
 !/.gitignore
 !/README.md
 !/LICENSE
+!/LICENTE-TERTI.md
+!/CONFIDENTIALITATE.md
+!/SECURITY.md
 !/aplicatie/
 !/construire/
 /construire/local.json
@@ -17,3 +20,14 @@ node_modules/
 /android/**/build/
 /android/.gradle/
 /android/.kotlin/
+# Fișiere cu chei care nu au voie să ajungă în surse, chiar dacă apar din greșeală în folderele publicate.
+/aplicatie/releu/config.php
+/aplicatie/releu.json
+**/acces.json
+**/telefoane.json
+**/releu-sare.txt
+**/cheie-*.txt
+*.jks
+*.keystore
+.env
+.env.*

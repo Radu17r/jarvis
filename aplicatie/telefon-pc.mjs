@@ -89,9 +89,16 @@ export function motivBlocaj(pachet, eticheta) {
 /* ---------- Ce cere acordul omului și pe calculator (aceleași reguli ca Risc.kt) ---------- */
 const RISCANTE = /\b(trimite|trimiteti|send|expediaza|posteaza|post|publica|publish|tweet|distribuie|share|raspunde|reply|sterge|stergeti|delete|elimina|remove|goleste|clear all|dezinstaleaza|uninstall|formateaza|reseteaza|reset|erase|wipe|plateste|platiti|plata|pay|cumpara|buy|comanda|order|purchase|achizitioneaza|checkout|subscribe|aboneaza|transfer|transfera|doneaza|donate|confirma|confirm|accept|accepta|sunt de acord|agree|permite|allow|autorizeaza|authorize|grant|instaleaza|install|deconecteaza|sign out|log out|logout|dezactiveaza|disable|blocheaza|block|raporteaza|report|apeleaza|suna|call|rezerva|book)\b/;
 const SECURITATE = /parol|password|\bpin\b|model de deblocare|pattern|amprent|fingerprint|biometri|face unlock|recunoastere faciala|blocare ecran|screen lock|lock screen|securitate|security|administrator|device admin|surse necunoscute|unknown (apps|sources)|instalare aplicatii necunoscute|play protect|criptare|encrypt|\bsim\b|vpn|certificat|credential|cont google|google account|samsung account|cont samsung|find my|gaseste dispozitivul|developer|dezvoltator|usb debugging|depanare usb|accesibilitate|accessibility|acces la notificari|notification access|permisiuni|permissions|resetare|factory/;
-const CAUTARE = /search|cauta|cautare|\burl\b|adresa web|query|gaseste|find/;
+const CAUTARE = /search|cauta|cautare|query|gaseste|find/;
+// R9: bara de adrese (Enter și scrisul acolo cer acord); R7: pe butoane trece fără acord doar ce e pe lista sigură (aceleași ca Risc.kt).
+const ADRESA = /\burl\b|adresa web|address|omnibox|location bar|type url|introdu adresa|tasteaza adresa/;
+const SIGURE = new Set(['inapoi', 'back', 'navigate up', 'navigheaza in sus', 'inchide', 'close', 'anuleaza', 'cancel', 'renunta', 'nu acum', 'not now', 'mai tarziu', 'later', 'cauta', 'cautare', 'search', 'meniu', 'menu', 'more options', 'mai multe optiuni', 'optiuni', 'options', 'setari', 'settings', 'redare', 'play', 'pauza', 'pause', 'vezi mai mult', 'see more', 'show more', 'mai mult', 'more', 'extinde', 'expand', 'restrange', 'collapse', 'ascunde', 'hide', 'filtre', 'filter', 'sorteaza', 'sort', 'acasa', 'home', 'reincarca', 'refresh', 'ajutor', 'help', 'info', 'detalii', 'details', 'micsoreaza', 'mareste', 'zoom in', 'zoom out', 'sterge textul', 'clear text']);
+const BUTON = /button|switch|checkbox|toggle|chip|fab/i;
 const SETARI_SECURITATE = new Set(['securitate', 'blocare', 'biometrie', 'conturi', 'administrator', 'aplicatii-necunoscute', 'accesibilitate', 'acces-notificari', 'dezvoltator', 'resetare', 'permisiuni', 'vpn']);
 export const etichetaRiscanta = (e) => { const t = simplu(e); return !!t && (RISCANTE.test(t) || SECURITATE.test(t)); };
+// R7, doar pe telefon (Risc.kt): confirmările scurte și alte limbi. Pe calculator „OK/Next” cer card după text scris (pc-control.mjs).
+const RISCANTE_TELEFON = /\b(permiteti|acceptati|accepta|accepti|instalati|continua|continuati|continue|da|yes|ok|okay|aproba|aprobati|approve|done|inscrie|inscrie-te|sign up|register|inregistreaza|senden|absenden|envoyer|enviar|inviare|invia|loschen|supprimer|eliminar|cancella|kaufen|acheter|comprar|zahlen|payer|pagar|bestatigen|confirmer|confirmar|conferma|zulassen|autoriser|permitir|consenti|installieren|installer|instalar|akzeptieren|accepter|aceptar|accetta|weiter|abonnieren)\b/;
+const riscantaTelefon = (e) => etichetaRiscanta(e) || RISCANTE_TELEFON.test(simplu(e));
 const scurt = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const SI_TELEFONUL = '\n\nDupă acordul de aici, telefonul îți cere și el acordul.';
 
@@ -104,13 +111,16 @@ export function acordPentru(c, stiut = {}) {
   if (c.actiune === 'apel') return { titlu: 'Îmi dai voie să sun de pe telefonul tău?', detalii: `Număr: ${scurt(c.numar ?? 'necunoscut', 40)}` + SI_TELEFONUL };
   if (c.actiune === 'sms') return { titlu: 'Îmi dai voie să trimit un SMS de pe telefonul tău?', detalii: `Către: ${scurt(c.numar ?? 'necunoscut', 40)}\n\n${scurt(c.text ?? '', 1000)}` + SI_TELEFONUL };
   if (c.actiune === 'notificare.raspunde') { const n = stiut.notificari?.get(c.cheie); return { titlu: 'Îmi dai voie să răspund la un mesaj de pe telefonul tău?', detalii: `${n ? `${scurt(n.aplicatie, 40)}: ${scurt(n.titlu, 80)}\n\n` : ''}Răspuns: ${scurt(c.text ?? '', 1000)}` + SI_TELEFONUL }; }
-  if (c.actiune === 'ecran.tasta') return CAUTARE.test(simplu(stiut.campScris).replaceAll('_', ' ')) ? null : { titlu: 'Îmi dai voie să apăs Enter pe telefonul tău?', detalii: `Enter poate trimite ce e scris${unde}.` + scris };
+  if (c.actiune === 'ecran.scrie') { const el = c.i !== undefined ? stiut.ecran?.elemente?.get(c.i) : null, camp = simplu([c.camp, el?.t, el?.d, el?.c].filter(Boolean).join(' ')).replaceAll('_', ' ');
+    return ADRESA.test(camp) ? { titlu: 'Îmi dai voie să scriu o adresă web pe telefonul tău?', detalii: `Scriu în bara de adrese${unde}:\n\n${scurt(c.text ?? '', 300)}` } : null; }
+  if (c.actiune === 'ecran.tasta') { const camp = simplu(stiut.campScris).replaceAll('_', ' '); if (CAUTARE.test(camp) && !ADRESA.test(camp)) return null; }
+  if (c.actiune === 'ecran.tasta') return { titlu: 'Îmi dai voie să apăs Enter pe telefonul tău?', detalii: `Enter poate trimite ce e scris${unde}.` + scris };
   if (c.actiune === 'ecran.apasa' || c.actiune === 'ecran.apasa-lung') {
     const cum = c.actiune === 'ecran.apasa' ? 'Apăs' : 'Apăs lung', titlu = 'Îmi dai voie să apăs asta pe telefonul tău?';
     if (c.i === undefined && c.text === undefined) return { titlu, detalii: `${cum} pe ecran la punctul ${Math.round(c.x ?? 0)}, ${Math.round(c.y ?? 0)}${unde}, fără să știu ce e acolo.` + scris };
     const el = c.i !== undefined ? stiut.ecran?.elemente?.get(c.i) : null, eticheta = c.i !== undefined ? (el ? el.t || el.d : null) : c.text;
     if (!eticheta) return { titlu, detalii: `${cum} pe un element fără nume${c.i !== undefined ? ` (numărul ${c.i})` : ''}${unde}.` + scris };
-    return etichetaRiscanta(eticheta) ? { titlu, detalii: `${cum} pe „${scurt(eticheta, 80)}”${unde}.` + scris } : null;
+    return riscantaTelefon(eticheta) || (BUTON.test(el?.c ?? '') && !SIGURE.has(simplu(eticheta))) ? { titlu, detalii: `${cum} pe „${scurt(eticheta, 80)}”${unde}.` + scris } : null;
   }
   if (c.actiune === 'setare.deschide' && SETARI_SECURITATE.has(simplu(c.care).replaceAll(' ', '-'))) return { titlu: 'Îmi dai voie să deschid o setare de securitate pe telefonul tău?', detalii: `Setarea: ${scurt(c.care, 40)}` };
   return null;

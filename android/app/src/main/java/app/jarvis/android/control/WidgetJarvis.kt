@@ -76,7 +76,7 @@ class WidgetJarvis : AppWidgetProvider() {
             text(R.id.w_lucrari, v.lucrari)
             text(R.id.w_nota, if (v.acord != null && v.alteAcorduri > 0) "+ ${v.alteAcorduri} cereri de acord în aplicație" else v.nota)
             val deschide = PendingIntent.getActivity(c, 10, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
-            val vorbeste = PendingIntent.getActivity(c, 11, Intent(c, MainActivity::class.java).setAction(VORBESTE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val vorbeste = PendingIntent.getActivity(c, 11, Intent(c, MainActivity::class.java).setAction(VORBESTE).putExtra("semn", app.jarvis.android.Aplicatie.semn(c)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             r.setOnClickPendingIntent(R.id.w_radacina, deschide); r.setOnClickPendingIntent(R.id.w_raspuns, deschide)
             r.setOnClickPendingIntent(R.id.w_vorbeste, vorbeste)
             val q = v.acord

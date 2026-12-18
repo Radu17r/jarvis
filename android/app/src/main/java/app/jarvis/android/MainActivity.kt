@@ -120,14 +120,14 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
-        if (i.getBooleanExtra("reporneste", false)) { arataConectarea(null); return }
+        if (i.getBooleanExtra("reporneste", false) && Aplicatie.eAlNostru(this, i)) { arataConectarea(null); return }
         linkDinIntent(i)?.let { intreabaConectarea(it) }
         cereVorbit(i)
     }
 
     // Butonul „Vorbește” al widgetului: pagina începe să asculte de îndată ce e încărcată.
     private var vorbitCerut = false
-    private fun cereVorbit(i: Intent?) { if (i?.action == app.jarvis.android.control.WidgetJarvis.VORBESTE) { i.action = null; vorbitCerut = true; trimiteVorbit() } }
+    private fun cereVorbit(i: Intent?) { if (i?.action == app.jarvis.android.control.WidgetJarvis.VORBESTE && Aplicatie.eAlNostru(this, i)) { i.action = null; vorbitCerut = true; trimiteVorbit() } }
     fun trimiteVorbit() {
         val p = punte ?: return
         if (!vorbitCerut || !p.paginaGata) return
@@ -137,8 +137,9 @@ class MainActivity : Activity() {
 
     private fun intreabaConectarea(link: String) {
         val gazda = Uri.parse(link).host ?: return
+        val schimbare = app.jarvis.android.nucleu.Adresa.deConfirmat(Aplicatie.setari(this).getString(K_ADRESA, null), link)
         AlertDialog.Builder(this).setTitle("Conectezi telefonul la $gazda?")
-            .setMessage("Pagina de la această adresă va putea cere acțiuni pe telefon. Acceptă doar linkul luat de tine din Jarvis de pe calculator.")
+            .setMessage(schimbare ?: "Pagina de la această adresă va putea cere acțiuni pe telefon. Acceptă doar linkul luat de tine din Jarvis de pe calculator.")
             .setPositiveButton("Conectează") { _, _ -> conecteaza(link)?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() } }
             .setNegativeButton("Renunță", null).show()
     }
@@ -169,8 +170,12 @@ class MainActivity : Activity() {
     }
 
     private fun incearca(link: String, gresit: TextView) {
-        val r = conecteaza(link.trim())
-        if (r != null) gresit.text = r
+        // R10: adresa nouă (prima legare sau alt site decât până acum) se arată și se confirmă înainte de orice.
+        val intrebare = app.jarvis.android.nucleu.Adresa.deConfirmat(Aplicatie.setari(this).getString(K_ADRESA, null), link.trim())
+        if (intrebare == null || app.jarvis.android.nucleu.Adresa.gazda(link.trim()) == null) { conecteaza(link.trim())?.let { gresit.text = it }; return }
+        AlertDialog.Builder(this).setTitle("Confirmi adresa?").setMessage(intrebare)
+            .setPositiveButton("Da, e adresa mea") { _, _ -> conecteaza(link.trim())?.let { gresit.text = it } }
+            .setNegativeButton("Renunță", null).show()
     }
 
     private fun scaneaza(la: (String) -> Unit) {

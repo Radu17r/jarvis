@@ -41,13 +41,13 @@ export function compune(context, { cwd = '', titlu = '', acum = Date.now() } = {
   return `${cap}\n${corp}\n${coada}`;
 }
 
-/** Titlul sesiunii, din coada fișierului ei: se citesc doar ultimii octeți, oricât de mare ar fi fișierul. */
+/** Titlul sesiunii, din coada fișierului ei: se citesc doar ultimii octeți, oricât de mare ar fi fișierul. O sesiune fără titlu (cele scurte, cele pornite cu -p) ia începutul ultimei cereri. */
 export function titlulDin(transcript, octeti = 131072) {
   if (!transcript || !/\.jsonl$/i.test(transcript)) return '';
   let fd; try { fd = openSync(transcript, 'r'); const marime = fstatSync(fd).size, n = Math.min(octeti, marime), b = Buffer.alloc(n); readSync(fd, b, 0, n, marime - n);
     const t = b.toString('utf8'); let gasit = '';
-    for (const camp of ['customTitle', 'aiTitle']) { const m = [...t.matchAll(new RegExp(`"${camp}":("(?:[^"\\\\]|\\\\.)*")`, 'g'))].at(-1); if (m) { try { gasit = JSON.parse(m[1]); } catch {} } if (gasit) break; }
-    return String(gasit).slice(0, 200);
+    for (const camp of ['customTitle', 'aiTitle', 'lastPrompt']) { const m = [...t.matchAll(new RegExp(`"${camp}":("(?:[^"\\\\]|\\\\.)*")`, 'g'))].at(-1); if (m) { try { gasit = JSON.parse(m[1]); } catch {} } if (gasit) break; }
+    return String(gasit).replace(/\s+/g, ' ').trim().slice(0, 200);
   } catch { return ''; } finally { if (fd !== undefined) try { closeSync(fd); } catch {} }
 }
 

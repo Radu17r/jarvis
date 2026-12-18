@@ -8,6 +8,7 @@ import { basename, join, resolve } from 'node:path';
 import { PRIVAT, config } from './config.mjs';
 import { ultimele } from './istoric.mjs';
 import { proiecte } from './proiecte.mjs';
+import { stare as stareLegatura } from './punte-inregistrare.mjs';
 
 export const DOSAR = join(PRIVAT, 'punte'), COADA = join(DOSAR, 'coada'), CRONO = join(DOSAR, 'cronologie.jsonl'), NOTE = join(DOSAR, 'note.jsonl'), CONTEXT = join(DOSAR, 'context.json'), PREDARI = join(DOSAR, 'predari');
 const ZI = 86_400_000, LINISTE_STOP = 20 * 60_000, LINISTE_SFARSIT = 15_000, LINISTE_INDEX = 30 * 60_000, INCERCARI = 3;
@@ -166,14 +167,14 @@ export function executii({ limita = 20, dinZile = 7, agent = '', cautare = '' } 
 
 /* ---------- Continuă în Claude Code ---------- */
 /** Textul de predare pentru o sesiune nouă: ce știe Jarvis despre proiect. Se scrie într-un fișier, iar sesiunea primește doar calea lui. */
-export function predare({ proiect = '', titlu = '' } = {}) {
+export function predare({ proiect = '', titlu = '', unelte = (() => { try { return stareLegatura().pornita; } catch { return false; } })() } = {}) {
   const p = proiectPentru({ proiect, titlu }), k = chei(p.nume || titlu), ist = ultimele(300).filter((x) => !x.eroare && k.length && potrivire(k, x.cerere + ' ' + x.raspuns)).slice(-4), cr = cronologie({ proiect: p.nume || titlu, limita: 8 }), n = note({ proiect: p.nume || titlu, limita: 2 });
   const reg = proiecteCunoscute().find((x) => x.nume === p.nume);
   return [`# Predare din Jarvis: ${p.nume || titlu || 'fără proiect'}`, `Scrisă ${cand(Date.now())}. Ce urmează e ce știe Jarvis; verifică în fișiere înainte să te bazezi pe ceva.`,
     reg ? `\n## Stadiu în registru\n${reg.stadiu}` : '', n.length ? '\n## Note lăsate din alte sesiuni\n' + n.map((x) => `- ${cand(x.la)}: ${x.text}${x.continui ? ' De unde continui: ' + x.continui : ''}`).join('\n') : '',
     ist.length ? '\n## Ultimele discuții cu Jarvis\n' + ist.map((x) => `- ${cand(x.la)} · Utilizator: ${peRand(x.cerere, 400)}\n  Jarvis: ${peRand(x.raspuns, 700)}`).join('\n') : '',
     cr.length ? '\n## Cronologie\n' + cr.map((r) => `- ${cand(r.la)} · ${r.sursa} · ${r.titlu}${r.text ? ': ' + r.text : ''}${r.deschise?.length ? ' Rămas deschis: ' + r.deschise.join(' | ') : ''}`).join('\n') : '',
-    '\nMai multe găsești cu uneltele MCP „jarvis” (cauta, cronologie, noapte, briefing). La final lasă o notă cu unealta nota.'].filter(Boolean).join('\n');
+    unelte ? '\nMai multe găsești cu uneltele MCP „jarvis” (cauta, cronologie, noapte, briefing). La final lasă o notă cu unealta nota.' : ''].filter(Boolean).join('\n');
 }
 // Într-un fișier .cmd, ghilimelele, procentul și sfârșitul de rând ar schimba comanda.
 const sigurInCmd = (t) => typeof t === 'string' && t.length > 0 && t.length < 400 && !/["%\r\n^&|<>!]/.test(t);

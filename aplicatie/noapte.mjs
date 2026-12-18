@@ -7,6 +7,8 @@ import { extname, isAbsolute, join, parse, resolve, sep } from 'node:path';
 import { PRIVAT, config, ps } from './config.mjs';
 import { adaugaCronologie, norm } from './punte.mjs';
 import { lucrari } from './lucrari.mjs';
+import { marcheazaText } from './eticheta-ai.mjs';
+import { setari } from './setari.mjs';
 
 export const DOSAR = join(PRIVAT, 'noapte'), F_SETARI = join(DOSAR, 'setari.json'), F_COADA = join(DOSAR, 'coada.json'), F_JURNAL = join(DOSAR, 'jurnal.jsonl'), F_STARE = join(DOSAR, 'stare.json'), ARHIVA = join(DOSAR, 'rezultate');
 const MODELE = { 'Haiku 5.5': 'claude-haiku-5-5', 'Sonnet 5.5': 'claude-sonnet-5-5', 'Opus 5.5': 'claude-opus-5-5' };
@@ -141,7 +143,7 @@ const LOCALA = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\
  * Paznicul turei: singurul loc care hotărăște ce unealtă are voie să ruleze noaptea. Orice nu e aici pe nume e refuzat.
  * `dosar` e dosarul turei din noaptea aceasta, singurul loc în care se poate scrie.
  */
-export function permisNoaptea(unealta, intrare = {}, { dosar }) {
+export function permisNoaptea(unealta, intrare = {}, { dosar, vazute = null }) {
   const nu = (motiv) => ({ ok: false, motiv: motiv + ' Nu căuta altă cale; trece asta la „Propuneri pentru dimineață”.' }), da = { ok: true, motiv: '' };
   if (['Read', 'Glob', 'Grep'].includes(unealta)) {
     const cai = [intrare.file_path, intrare.path, unealta === 'Glob' ? intrare.pattern : null].filter((x) => typeof x === 'string');
@@ -153,7 +155,9 @@ export function permisNoaptea(unealta, intrare = {}, { dosar }) {
     let u; try { u = new URL(String(intrare.url ?? '')); } catch { return nu('Adresa nu e bună.'); }
     if (!/^https?:$/.test(u.protocol) || u.username || u.password || LOCALA.test(u.hostname)) return nu('Noaptea deschid doar pagini publice de pe internet.');
     // O adresă foarte lungă poate duce afară date citite din fișiere.
-    if (u.href.length > 400 || u.search.length > 160) return nu('Adresa e prea lungă pentru tura de noapte.');
+    if (u.href.length > 300 || u.search.length > 100 || /[A-Za-z0-9+/=_-]{60,}/.test(u.pathname + u.search)) return nu('Adresa e prea lungă pentru tura de noapte.');
+    // M4: noaptea se deschid doar site-uri apărute în căutările sau paginile din aceeași lucrare (sau scrise în lucrare de om).
+    if (vazute && !vazute.has(u.hostname.toLowerCase().replace(/^www\./, ''))) return nu('Noaptea deschid doar site-uri găsite prin căutare în lucrarea asta.');
     return da;
   }
   if (unealta === 'Write') {
@@ -215,7 +219,10 @@ export function schimbaTask(id, o, acum = Date.now()) {
 }
 export function scoateTask(id, acum = Date.now()) { const q = coada(acum), n = q.taskuri.length; q.taskuri = q.taskuri.filter((t) => t.id !== String(id) || t.stare === 'ruleaza'); scrieCoada(q); return n - q.taskuri.length; }
 /** Rulează singură? Lucrările alese de om, da. Cele propuse, după setare: implicit doar documentarea și cititul. */
-export const ruleazaSingur = (t, s) => t.ales === true || (t.ales == null && (s.auto === 'toate' || (s.auto === 'documentare' && ['documentare', 'citire'].includes(t.fel))));
+// Lucrările puse din altă sesiune Claude Code nu rulează singure, oricare ar fi setarea „auto” (M3): un text citit acolo nu ajunge să lucreze noaptea fără bifa omului.
+// O lucrare care ar costa din creditul API peste pragul din Setări › Notificări nu rulează singură: așteaptă bifa ta (estimare.mjs).
+const pestePrag = (t, s) => (s.plafonApi ?? 0) > 0 && Number(t.cost) > (setari().insotitor?.pragCost ?? 0.5);
+export const ruleazaSingur = (t, s) => t.ales === true || (t.ales == null && t.sursa !== 'claude-code' && !pestePrag(t, s) && (s.auto === 'toate' || (s.auto === 'documentare' && ['documentare', 'citire'].includes(t.fel))));
 /** Lucrările care ar rula în noaptea aceasta, în ordine: întâi cele alese de om. */
 export const deRulat = (q, s) => q.taskuri.filter((t) => t.stare === 'asteapta' && !t.interzis && ruleazaSingur(t, s)).sort((a, b) => (b.ales === true) - (a.ales === true));
 
@@ -281,7 +288,11 @@ export async function ruleazaTask(t, { motor, dosar, nr = 1, portofel = 'aboname
   mkdirSync(dosar, { recursive: true });
   const fisier = join(dosar, `${String(nr).padStart(2, '0')}-${slug(t.ce)}.md`), refuzate = [], opreste = new AbortController(), t0 = Date.now();
   const ceas = setTimeout(() => opreste.abort('durata'), durataMax); semnal?.addEventListener('abort', () => opreste.abort('oprit'));
-  const judeca = (unealta, intrare) => { const r = permisNoaptea(unealta, intrare, { dosar }); if (!r.ok) refuzate.push(curat(`${unealta}: ${intrare?.command ?? intrare?.file_path ?? intrare?.url ?? ''}`, 160)); return r; };
+  // M4: gazdele văzute în rezultatele căutărilor și ale paginilor deschise, plus cele scrise în lucrare.
+  const vazute = new Set(), noteaza = (text) => { for (const m of String(text ?? '').matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)) vazute.add(m[1].toLowerCase().replace(/^www\./, '')); };
+  noteaza(`${t.ce} ${t.dece ?? ''} ${t.rezultat ?? ''}`);
+  const dupa = async (i) => { if (i?.tool_name === 'WebSearch' || i?.tool_name === 'WebFetch') noteaza(typeof i.tool_response === 'string' ? i.tool_response : JSON.stringify(i.tool_response ?? '')); return {}; };
+  const judeca = (unealta, intrare) => { const r = permisNoaptea(unealta, intrare, { dosar, vazute }); if (!r.ok) refuzate.push(curat(`${unealta}: ${intrare?.command ?? intrare?.file_path ?? intrare?.url ?? ''}`, 160)); return r; };
   const paznic = async (i) => { const r = judeca(i.tool_name, i.tool_input); return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: r.ok ? 'allow' : 'deny', ...(r.ok ? {} : { permissionDecisionReason: r.motiv }) } }; };
   const cereAcord = async (unealta, intrare) => { const r = judeca(unealta, intrare); return r.ok ? { behavior: 'allow', updatedInput: intrare } : { behavior: 'deny', message: r.motiv }; };
   let final = '', cost = 0, eroare = null, limita = null, tokeni = { intrare: 0, iesire: 0 };
@@ -289,7 +300,7 @@ export async function ruleazaTask(t, { motor, dosar, nr = 1, portofel = 'aboname
     const q = motor.query({ prompt: `Lucrarea de noapte: ${t.ce}${t.dece ? '\nDe ce: ' + t.dece : ''}${t.rezultat ? '\nCe trebuie să iasă: ' + t.rezultat : ''}${t.proiect ? '\nProiect: ' + t.proiect : ''}\nAcum este ${new Date().toLocaleString('ro-RO')}.`, options: {
       model: MODELE[t.model] ?? MODELE['Sonnet 5.5'], effort: 'medium', env: motor.env, pathToClaudeCodeExecutable: motor.exe, cwd: dosar, persistSession: false, settingSources: [], title: 'Jarvis',
       // Doar aceste unelte există în tura de noapte. Fără terminal, fără editare, fără conectori, fără subagenți.
-      tools: ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'Write'], allowedTools: [], mcpServers: {}, permissionMode: 'default', canUseTool: cereAcord, hooks: { PreToolUse: [{ hooks: [paznic] }] },
+      tools: ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch', 'Write'], allowedTools: [], mcpServers: {}, permissionMode: 'default', canUseTool: cereAcord, hooks: { PreToolUse: [{ hooks: [paznic] }], PostToolUse: [{ hooks: [dupa] }] },
       additionalDirectories: foldere, systemPrompt: sistemNoapte(fisier, dosar, foldere), maxTurns: 60, abortController: opreste, ...(portofel === 'api' && buget > 0 ? { maxBudgetUsd: buget } : {}) } });
     for await (const m of q) {
       if (m.type === 'assistant' && m.error) eroare = m.error;
@@ -306,6 +317,8 @@ export async function ruleazaTask(t, { motor, dosar, nr = 1, portofel = 'aboname
   // Dacă lucrarea a răspuns, dar nu și-a scris fișierul, îl scrie tura din răspunsul ei: rezultatul nu se pierde.
   let scris = ''; try { scris = readFileSync(fisier, 'utf8'); } catch {}
   if (!scris) { scris = `# ${t.ce}\n\n## Pe scurt\n${final}\n`; writeFileSync(fisier, scris); }
+  // Fișierul e scris de un asistent AI și o spune, în primul rând (AI Act, art. 50); a doua oară nu se mai adaugă.
+  if (['.md', '.txt'].includes(extname(fisier).toLowerCase())) { const m = marcheazaText(scris, { format: extname(fisier).toLowerCase() === '.md' ? 'md' : 'txt' }); if (m !== scris) { try { writeFileSync(fisier, m); scris = m; } catch {} } }
   return { stare: 'gata', fisier, rezumat: curat(final, 1500), linkuri: linkuri(scris + '\n' + final), dimineata: propuneriDimineata(scris), ...comun };
 }
 

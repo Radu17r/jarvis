@@ -1,5 +1,7 @@
 {
  "releu": "https://jarvis.domeniul-tau.ro",
+ "pachetPersonal": false,
+ "_pachetPersonal": "true doar pentru pachetul instalat pe calculatorul tău: include invitația releului. Pentru alții lasă false; fiecare primește invitația lui în Date\\releu.json.",
  "interzis": [
   "numele-tau",
   "prenume",

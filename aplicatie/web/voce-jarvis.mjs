@@ -18,6 +18,12 @@ export function imparte(text, tinta = 180) {
   return r;
 }
 
+/**
+ * Prima frază întreagă dintr-un răspuns care încă se scrie: de la 20 de caractere în sus, încheiată cu punct, semnul întrebării sau al exclamării și urmată de spațiu
+ * (ca „3.5” sau o frază abia începută să nu fie luate drept sfârșit). Null cât nu există una.
+ */
+export function primaFraza(text) { return String(text ?? '').replace(/\s+/g, ' ').trimStart().match(/^(.{20,}?[.!?…]["”')\]]*)\s/)?.[1] ?? null; }
+
 /** Ecoul scurt al unei camere mici, făcut pe loc: zgomot care se stinge în ~0,22 s. */
 function camera(ctx) {
   const n = Math.floor(ctx.sampleRate * 0.22), b = ctx.createBuffer(2, n, ctx.sampleRate);
@@ -53,10 +59,13 @@ export function creeazaVoceJarvis({ adu, laPuls = () => {}, efect = () => false 
    * Rostește textul. Se încheie când s-a spus tot sau la `taci()`.
    * Aruncă dacă sunetul nu poate fi adus sau redat; eroarea are `rest` = ce a rămas nespus, ca altă voce să poată continua.
    * `laStart()` e chemat la primul sunet; `laMasura({ms, voce, motor, cache})` spune cât a durat până la el.
+   * `maiVine`: promisiunea restului de text, pentru un răspuns care încă se scrie. Prima frază se aude pe loc, iar restul urmează cu aceeași voce când sosește.
+   * Dacă rostirea cade înainte să fi sosit restul, eroarea are `asteapta` = true: cine o prinde îl adaugă singur.
    */
-  async function spune(text, { limba, nume, laStart = () => {}, laMasura = () => {} } = {}) {
+  async function spune(text, { limba, nume, laStart = () => {}, laMasura = () => {}, maiVine = null } = {}) {
     taci(); const eu = rostire, fraze = imparte(text), t0 = performance.now(); if (!fraze.length) return;
-    const esec = (e, i) => Object.assign(e instanceof Error ? e : new Error(String(e)), { rest: fraze.slice(i).join(' ') });
+    const esec = (e, i) => Object.assign(e instanceof Error ? e : new Error(String(e)), { rest: fraze.slice(i).join(' '), asteapta: !sosit });
+    let sosit = !maiVine, asteptat = null;
     try { pregateste(); if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 400))]); } catch (e) { throw esec(e, 0); }
     if (ctx.state !== 'running') throw esec(new Error(T('vj.blocat')), 0);
     const cere = (i) => adu({ text: fraze[i], limba, nume }).then(async (r) => ({ ...r, tampon: await ctx.decodeAudioData(octeti(r.audio)) }));
@@ -67,6 +76,8 @@ export function creeazaVoceJarvis({ adu, laPuls = () => {}, efect = () => false 
       // Aceeași voce pe toată rostirea: dacă prima frază a ieșit cu o rezervă, celelalte o cer direct pe aceea.
       if (i === 0) nume ??= r.voce || undefined;
       if (i + 1 < fraze.length) { urmatoarea = cere(i + 1); urmatoarea.catch(() => {}); }
+      // Ultima frază știută: restul răspunsului se așteaptă cât se aude ea, iar fraza lui următoare se cere de îndată ce sosește.
+      else if (!sosit) asteptat ??= Promise.resolve(maiVine).then((rest) => { sosit = true; if (eu !== rostire) return; fraze.push(...imparte(rest)); if (i + 1 < fraze.length) { urmatoarea = cere(i + 1); urmatoarea.catch(() => {}); } }, () => { sosit = true; });
       await new Promise((gata) => {
         const s = ctx.createBufferSource(); s.buffer = r.tampon; s.connect(efect() ? lant.intrare : lant.simplu); sursa = s; gataAcum = gata;
         s.onended = () => { if (sursa === s) { sursa = null; gataAcum = null; } gata(); };
@@ -75,6 +86,7 @@ export function creeazaVoceJarvis({ adu, laPuls = () => {}, efect = () => false 
         if (!ceasPuls) ceasPuls = setInterval(() => { lant.an.getByteTimeDomainData(lant.b); let m = 0; for (const v of lant.b) m = Math.max(m, Math.abs(v - 128)); if (m > 14) laPuls(m / 128); }, 90);
       });
       if (eu !== rostire) return;
+      if (i + 1 >= fraze.length && asteptat) { const a = asteptat; asteptat = null; await a; if (eu !== rostire) return; }
     }
     clearInterval(ceasPuls); ceasPuls = 0;
   }

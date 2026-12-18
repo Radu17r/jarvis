@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, parse, resolve } from 'node:path';
-import { PRIVAT } from './config.mjs';
+import { PRIVAT, config } from './config.mjs';
+import { clasa, doarCitire } from './clase-actiuni.mjs';
 import { norm } from './punte.mjs';
 
 export const AGENT_CC = '@claude-code', BRIEFURI = join(PRIVAT, 'flux', 'briefuri');
@@ -66,7 +67,7 @@ const CALE = /(?:[A-Za-z]:\\[^\s"'<>|?*,;]+|(?:\.{0,2}[\\/])?(?:[\w.-]+[\\/])+[\
  */
 export function scrieBrief({ cerere, proiect = '', folder = '', predare = '', rafinat = null, acum = Date.now() } = {}) {
   cerere = String(cerere ?? '').trim(); if (cerere.length < 4) throw new Error('Spune ce să facă în Claude Code.');
-  const titlu = peRand(rafinat?.titlu || cerere.split(/[.!?\n]/)[0], 80), spus = cerere.match(GATA_CAND)?.[1];
+  const titlu = peRand(rafinat?.titlu || cerere.split(/[.!?](?=\s|$)|\n/)[0], 80), spus = cerere.match(GATA_CAND)?.[1];
   const criterii = [...new Set([...(spus ? [peRand(spus, 300)] : []), ...(rafinat?.criterii ?? []).map((c) => peRand(c, 300)).filter(Boolean)])].slice(0, 6);
   if (!criterii.length) criterii.push('Ce s-a cerut la „Scop” e făcut și l-ai verificat tu: ai rulat, ai deschis sau ai citit rezultatul.');
   criterii.push('Nu rămân erori sau teste picate din cauza schimbărilor tale; dacă rămân, le spui limpede.');
@@ -113,6 +114,13 @@ export function felRiscant(unealta, intrare = {}) {
 }
 
 /* ---------- Rularea ---------- */
+// Comenzi care ascund ce fac sau descarcă și rulează cod: pe Autonom întreabă oricum.
+const ASCUNS = /-enc(odedcommand)?\b|\biex\b|invoke-expression|frombase64string|downloadstring|downloadfile|start-process|\bnpx\b|\bbunx\b|\bpnpm\s+dlx\b|\|\s*(ba)?sh\b|\|\s*(iex|powershell|pwsh|cmd)\b|certutil|bitsadmin|mshta|regsvr32|rundll32|\breg(\.exe)?\s+(add|delete|import)|schtasks|\bnetsh\b|set-mppreference|add-mppreference|set-executionpolicy|\bsc(\.exe)?\s+(create|config)|new-service|wmic\b.*\bcall\b/i;
+/** Folderul e al utilizatorului: folderul de lucru al lui Jarvis sau unul din folderele lui adăugate. */
+export function folderSigur(folder) {
+  if (!folder) return false; const f = resolve(folder).toLowerCase(), c = config(), lista = [c.folder, ...(c.personal?.foldere ?? [])].filter(Boolean).map((x) => resolve(x).toLowerCase().replace(/[\\/]$/, ''));
+  return lista.some((d) => f === d || f.startsWith(d + '\\') || f.startsWith(d + '/'));
+}
 const detaliu = (nume, i = {}) => peRand(i.file_path ? basename(String(i.file_path)) : i.command ?? i.pattern ?? i.url ?? i.query ?? i.description ?? i.skill ?? '', 90);
 const APROAPE = `Ești pornit de Jarvis, asistentul utilizatorului, ca să faci singur lucrarea din brief. Utilizatorul nu e în fața ta: nu pui întrebări în text și nu aștepți răspunsuri; unde lipsește ceva, alegi varianta cea mai prudentă și o spui în rezumat.
 Limitele din brief sunt ferme. Pentru ștergeri, trimiteri și cheltuieli aplicația îi cere ea acordul utilizatorului; dacă spune nu, nu încerci pe altă cale.`;
@@ -126,19 +134,29 @@ export async function ruleazaCC(lucrare, { motor, emite, cereAcord, opreste, aut
   const t0 = Date.now(), pasi = [], refuzate = []; let sesiune = lucrare.reia || lucrare.sesiune || randomUUID(), rezumat = '', cost = 0, ture = 0, eroare = null, ultimText = '';
   const pas = (p) => { pasi.push(p); if (pasi.length > 200) pasi.shift(); try { laPas?.(p); } catch {} };
   // Paznicul: ștergerile, trimiterile și cheltuielile cer mereu cardul de acord, oricum ar fi setat Claude Code pe calculator și chiar pe Autonom.
-  const paznic = async (i) => (felRiscant(i.tool_name, i.tool_input) ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: 'Șterge, trimite sau cheltuiește: are nevoie de acordul utilizatorului.' } } : {});
+  const spune = (permissionDecision, permissionDecisionReason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, permissionDecisionReason } });
+  const paznic = async (i) => {
+    if (clasa(i.tool_name, i.tool_input) === 'secret') return spune('deny', 'Fișierele cu chei sau parole nu se citesc. Nu căuta altă cale.'); // M1
+    if (felRiscant(i.tool_name, i.tool_input)) return spune('ask', 'Șterge, trimite sau cheltuiește: are nevoie de acordul utilizatorului.');
+    // M9: pe „Mă întreabă”, orice comandă care nu doar citește trece pe la om (și peste regulile „allow” din Claude Code); pe Autonom, comenzile ascunse sau care descarcă și rulează.
+    if (i.tool_name === 'Bash' || i.tool_name === 'PowerShell') { const c = String(i.tool_input?.command ?? ''); if (autonom ? ASCUNS.test(c) : !doarCitire(c)) return spune('ask', 'Rulează o comandă pe calculator: are nevoie de acordul utilizatorului.'); }
+    return {};
+  };
   const intreabaOmul = async (unealta, intrare, o = {}) => {
     const fel = felRiscant(unealta, intrare), r = await cereAcord(unealta, intrare, { ...o, signal: o.signal ?? opreste.signal, ...(fel ? { intrebare: INTREBARI_CC[fel], urgent: true } : {}) });
     if (r?.behavior !== 'allow') refuzate.push(peRand(`${unealta}: ${detaliu(unealta, intrare)}`, 160));
     return r;
   };
+  if (!motor.surse && lucrare.folder && !folderSigur(lucrare.folder) && ['settings.json', 'settings.local.json'].some((f) => existsSync(join(lucrare.folder, '.claude', f))))
+    emite({ tip: 'text', bucata: 'Atenție: folderul are setări Claude Code proprii (.claude). Nu e un folder al tău din Jarvis, așa că pornesc fără ele (fără cârligele și regulile lui).\n\n' });
   try {
     const q = motor.query({ prompt: lucrare.brief, options: {
       model: motor.model ?? MODELE_CC[lucrare.model] ?? MODELE_CC['Opus 5.5'], env: motor.env, pathToClaudeCodeExecutable: motor.exe, cwd: lucrare.folder, title: peRand('Jarvis · ' + (lucrare.titlu || 'lucrare'), 80),
       persistSession: true, ...(lucrare.reia ? { resume: lucrare.reia } : { sessionId: sesiune }), includePartialMessages: true, abortController: opreste,
       // Modificările din folderul proiectului trec fără întrebare (de asta a fost pornit); comenzile și tot ce iese din folder cer acordul, în afară de modul Autonom.
       permissionMode: autonom ? 'auto' : 'acceptEdits', canUseTool: intreabaOmul, hooks: { PreToolUse: [{ hooks: [paznic], timeout: 660 }] },
-      systemPrompt: { type: 'preset', preset: 'claude_code', append: APROAPE }, settingSources: motor.surse ?? ['user', 'project'], ...(buget > 0 ? { maxBudgetUsd: buget } : {}) } });
+      // M2: setările de proiect (cârlige, reguli „allow”) se încarcă doar din folderele utilizatorului; un folder străin rulează fără ele.
+      systemPrompt: { type: 'preset', preset: 'claude_code', append: APROAPE }, settingSources: motor.surse ?? (folderSigur(lucrare.folder) ? ['user', 'project'] : ['user']), ...(buget > 0 ? { maxBudgetUsd: buget } : {}) } });
     for await (const m of q) {
       if (m.session_id && m.session_id !== sesiune) sesiune = m.session_id;
       if (m.type === 'system' && m.subtype === 'init') { try { laSesiune?.(sesiune); } catch {} }

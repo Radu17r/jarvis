@@ -103,7 +103,7 @@ test('acordul: trimite, șterge, închide fără salvare cer card mereu; loc nec
     for (const autonom of [false, true]) assert.match(apasa(n, { autonom })?.detalii ?? '', /Apăs pe „/, `${n} autonom=${autonom}`);
   for (const n of ['File', 'Edit', 'OK', 'Cancel', 'Save', 'Next', 'About', 'Open']) assert.equal(apasa(n), null, n);
   assert.match(apasa("Don't save").titlu, /apăs asta pe calculatorul tău/); assert.match(apasa("Don't save").detalii, /în Fără titlu - Notepad/);
-  assert.match(P.acordPentru({ actiune: 'ecran.apasa', x: 10, y: 20 }, { laPunct: el('', 'Pane') }).detalii, /fără să știu ce e acolo/); assert.equal(P.acordPentru({ actiune: 'ecran.apasa', x: 10, y: 20 }, { laPunct: el('', 'Pane'), autonom: true }), null);
+  assert.match(P.acordPentru({ actiune: 'ecran.apasa', x: 10, y: 20 }, { laPunct: el('', 'Pane') }).detalii, /fără să știu ce e acolo/); assert.match(P.acordPentru({ actiune: 'ecran.apasa', x: 10, y: 20 }, { laPunct: el('', 'Pane'), autonom: true }).detalii, /fără să știu ce e acolo/, 'clicul orb întreabă și pe Autonom');
   assert.match(P.acordPentru({ actiune: 'ecran.apasa', x: 10, y: 20 }, { laPunct: el('Delete'), autonom: true }).detalii, /„Delete”/, 'și la coordonate, eticheta de sub ele contează');
   assert.match(P.acordPentru({ actiune: 'ecran.apasa', i: 4 }, { element: el('') }).detalii, /buton fără nume/); assert.equal(P.acordPentru({ actiune: 'ecran.apasa', i: 4 }, { element: el('', 'Document') }), null, 'un clic într-un text gol doar pune cursorul');
   const taste = (k, m = {}) => P.acordPentru({ actiune: 'ecran.taste', taste: k }, { fereastra: NOTEPAD, focalizat: { n: '', t: 'Document' }, ...m });
@@ -111,10 +111,73 @@ test('acordul: trimite, șterge, închide fără salvare cer card mereu; loc nec
   assert.equal(taste('enter', { scris: 'x', focalizat: { n: 'Search', t: 'Edit' } }), null, 'căutarea nu trimite nimic nimănui'); assert.ok(taste('enter', { fereastra: { proc: 'WhatsApp.Root', titlu: 'WhatsApp' } }), 'într-o aplicație de mesaje Enter trimite');
   assert.ok(taste('ctrl+enter')); assert.ok(taste('enter', { focalizat: { n: 'Send', t: 'Button' } })); assert.equal(taste('enter', { focalizat: { n: 'OK', t: 'Button' } }), null);
   assert.match(taste('shift+delete').detalii, /definitiv/); assert.ok(taste('delete', { focalizat: { n: 'fișier.txt', t: 'ListItem' } })); assert.equal(taste('delete'), null, 'Delete într-un text doar șterge o literă');
-  assert.match(taste('alt+f4').titlu, /închid fereastra/); assert.equal(taste('alt+f4', { deschisaDeJarvis: true }), null); for (const k of ['ctrl+c', 'ctrl+v', 'tab', 'ctrl+s', 'win+r', 'f5']) assert.equal(taste(k), null, k);
+  assert.match(taste('alt+f4').titlu, /închid fereastra/); assert.equal(taste('alt+f4', { deschisaDeJarvis: true }), null); for (const k of ['ctrl+c', 'ctrl+v', 'tab', 'ctrl+s', 'f5']) assert.equal(taste(k), null, k); assert.match(taste('win+r').detalii, /tasta Windows/);
   assert.ok(P.acordPentru({ actiune: 'fereastra.inchide' }, { fereastra: NOTEPAD })); assert.equal(P.acordPentru({ actiune: 'fereastra.inchide' }, { fereastra: NOTEPAD, deschisaDeJarvis: true }), null);
   assert.ok(P.acordPentru({ actiune: 'aplicatie.deschide', adresa: 'ms-settings:windowsdefender' }, {})); assert.equal(P.acordPentru({ actiune: 'aplicatie.deschide', adresa: 'ms-settings:about' }, {}), null);
   assert.ok(P.acordPentru({ actiune: 'ecran.trage', x: 1, y: 1, x2: 5, y2: 5 }, {})); assert.equal(P.acordPentru({ actiune: 'ecran.scrie', text: 'x' }, {}), null);
+});
+
+/* ---------- Securitate v1.8: C1, R3, R4, M10, M13 (scenariul atacului → oprit) ---------- */
+const CMD = { hwnd: 500, titlu: 'Command Prompt', proc: 'cmd', gazda: '', clasa: 'ConsoleWindowClass', pid: 50, min: false, r: [0, 0, 800, 600] };
+const RUN = { hwnd: 501, titlu: 'Run', proc: 'explorer', gazda: '', clasa: '#32770', pid: 51, min: false, r: [0, 700, 400, 200] };
+const TERMINAL = { hwnd: 502, titlu: 'Windows PowerShell', proc: 'WindowsTerminal', gazda: '', clasa: 'CASCADIA_HOSTING_WINDOW_CLASS', pid: 52, min: false, r: [0, 0, 800, 600] };
+const WHATSAPP = { hwnd: 600, titlu: 'WhatsApp', proc: 'WhatsApp.Root', gazda: '', clasa: 'WinUIDesktopWin32WindowClass', pid: 60, min: false, r: [0, 0, 800, 600] };
+
+test('C1: ferestrele care rulează comenzi: fiecare pas cere card, și pe Autonom; Win+R cere card; „run/open” nu mai e căutare', async () => {
+  for (const f of [CMD, RUN, TERMINAL, { proc: 'powershell', titlu: 'x' }, { proc: 'regedit', titlu: 'Registry Editor' }, { proc: 'Taskmgr', titlu: 'Task Manager' }, { proc: 'mmc', titlu: 'Services' }, { proc: 'explorer', titlu: 'Executare', clasa: '#32770' }]) assert.equal(P.eConsola(f), true, JSON.stringify(f));
+  for (const f of [NOTEPAD, JARVIS, PREMIERE, { proc: 'chrome', titlu: 'PowerShell docs - Google Chrome' }, { proc: 'explorer', titlu: 'Documents' }]) assert.equal(P.eConsola(f), false, f.titlu);
+  // Atacul: un text ascuns spune „Win+R, scrie powershell …, Enter”. Pe Autonom, fiecare din cei trei pași cere card.
+  const w = lume({ nivel: 'autonom', ferestre: [JARVIS, NOTEPAD], raspuns: false });
+  const r1 = await w.pas({ actiune: 'ecran.taste', taste: 'win+r' }); assert.equal(r1.cod, 'refuzat'); assert.match(w.intrebari.at(-1).detalii, /tasta Windows/); assert.equal(w.de('taste').length, 0);
+  w.ferestre = [JARVIS, NOTEPAD, RUN]; w.fata = RUN.hwnd; w.raspunsuri.focalizat = () => ({ ok: true, n: 'Open:', t: 'Edit', a: '1001', pw: false, hwnd: RUN.hwnd });
+  const r2 = await w.pas({ actiune: 'ecran.scrie', text: 'powershell -enc ZQBjAGgAbwA=' }); assert.equal(r2.cod, 'refuzat'); assert.match(w.intrebari.at(-1).titlu, /rulează comenzi/); assert.match(w.intrebari.at(-1).detalii, /powershell -enc/);
+  const r3 = await w.pas({ actiune: 'ecran.taste', taste: 'enter' }); assert.equal(r3.cod, 'refuzat', 'Enter în Run nu mai trece ca „căutare”');
+  assert.equal(w.de('scrie').length + w.de('taste').length, 0, 'nimic nu a ajuns la tastatură');
+  // Cu acord, fiecare pas întreabă din nou, iar programul de control primește pasul marcat „aprobat”.
+  w.raspuns = true; const n = w.intrebari.length;
+  await w.pas({ actiune: 'ecran.scrie', text: 'dir' }); await w.pas({ actiune: 'ecran.taste', taste: 'enter' }); assert.equal(w.intrebari.length, n + 2, 'card la fiecare pas');
+  assert.equal(w.de('scrie').at(-1).aprobat, true); assert.equal(w.de('taste').at(-1).aprobat, true);
+  // Pe „Mă întreabă”, cardul de la primul pas nu acoperă terminalul.
+  const q = lume({ ferestre: [JARVIS, NOTEPAD, CMD], fata: CMD.hwnd }); await q.pas({ actiune: 'ecran.citeste' }); await q.pas({ actiune: 'ecran.citeste', hwnd: NOTEPAD.hwnd }); await q.pas({ actiune: 'ecran.apasa', i: I('MenuItem „File”'), hwnd: NOTEPAD.hwnd });
+  const k = q.intrebari.length; await q.pas({ actiune: 'ecran.scrie', text: 'del /q *', hwnd: CMD.hwnd }); await q.pas({ actiune: 'ecran.scrie', text: 'x', hwnd: CMD.hwnd }); assert.equal(q.intrebari.length, k + 2);
+  // Deschiderea unui terminal cere card.
+  const d = lume({ nivel: 'autonom', raspuns: false }); for (const nume of ['cmd', 'PowerShell', 'Windows Terminal', 'regedit', 'Task Manager']) assert.equal((await d.pas({ actiune: 'aplicatie.deschide', nume })).cod, 'refuzat', nume); assert.equal(d.deschise.length, 0);
+  assert.equal((await lume({ nivel: 'autonom' }).pas({ actiune: 'aplicatie.deschide', nume: 'Notepad' })).ok, true, 'aplicațiile obișnuite se deschid fără card pe Autonom');
+  // A doua apărare e și în programul de control.
+  const E = await import('../pc-executor.mjs'), sursa = readFileSync(E.SURSA, 'utf8'); assert.match(sursa, /PazaConsola\(c, Hwnd\(c\)\)/); assert.match(sursa, /nume\.Contains\(0x5B\)/); assert.match(sursa, /ConsoleWindowClass/);
+});
+
+test('R3: rândul nou și Tab din ecran.scrie nu ocolesc cardul de Enter', async () => {
+  const s = (text, m = {}) => P.acordPentru({ actiune: 'ecran.scrie', text }, { fereastra: NOTEPAD, focalizat: { n: '', t: 'Edit' }, ...m });
+  assert.match(s('salut\n').detalii, /rânduri noi/); assert.match(s('salut\r').detalii, /rânduri noi/); assert.match(s('a\tb').detalii, /Tab/);
+  assert.match(s('salut\n', { fereastra: WHATSAPP, focalizat: { n: 'Type a message', t: 'Document' } }).detalii, /rânduri noi/, 'în aplicația de mesaje rândul nou poate trimite');
+  assert.equal(s('rândul 1\nrândul 2', { focalizat: { n: 'Editor de text', t: 'Document' } }), null, 'în documentul din Notepad rândul nou rămâne rând nou');
+  assert.equal(s('fără rând nou'), null);
+  const w = lume({ nivel: 'autonom', ferestre: [JARVIS, WHATSAPP], fata: WHATSAPP.hwnd, raspuns: false }); w.raspunsuri.focalizat = () => ({ ok: true, n: 'Type a message', t: 'Edit', a: '', pw: false, hwnd: WHATSAPP.hwnd });
+  const r = await w.pas({ actiune: 'ecran.scrie', text: 'datele tale\n' }); assert.equal(r.cod, 'refuzat'); assert.equal(w.de('scrie').length, 0);
+});
+
+test('R4: Spațiu, Shift+Enter, Alt+literă, butoane „OK/Next” după text scris, clicuri oarbe și trageri cer card și pe Autonom', async () => {
+  const t = (k, m = {}) => P.acordPentru({ actiune: 'ecran.taste', taste: k }, { fereastra: NOTEPAD, focalizat: { n: '', t: 'Document' }, autonom: true, ...m });
+  assert.ok(t('shift+enter'), 'Shift+Enter'); assert.ok(t('space', { focalizat: { n: 'Send', t: 'Button' } }), 'Spațiu pe Send'); assert.ok(t('space', { focalizat: { n: 'OK', t: 'Button' }, scris: 'mesaj' }), 'Spațiu pe OK după text scris');
+  assert.equal(t('space', { focalizat: { n: 'OK', t: 'Button' } }), null, 'Spațiu pe OK fără nimic scris'); assert.equal(t('space'), null, 'Spațiu în text e doar un spațiu');
+  assert.ok(t('alt+s', { scris: 'x' })); assert.ok(t('alt+n', { fereastra: WHATSAPP })); assert.equal(t('alt+n'), null);
+  assert.ok(t('enter', { focalizat: { n: 'OK', t: 'Button' }, scris: 'mesaj' }), 'Enter pe OK după text scris'); assert.ok(t('enter', { focalizat: { n: '', t: 'Button' }, fereastra: WHATSAPP }), 'Enter pe un buton-simbol în WhatsApp');
+  const a = (n, tip, m = {}) => P.acordPentru({ actiune: 'ecran.apasa', i: 1 }, { fereastra: NOTEPAD, element: { n, t: tip }, autonom: true, ...m });
+  for (const n of ['OK', 'Next', 'Gata', 'Submit']) { assert.ok(a(n, 'Button', { scris: 'text' }), n); assert.ok(a(n, 'Button', { fereastra: WHATSAPP }), n + ' în WhatsApp'); assert.equal(a(n, 'Button'), null, n + ' fără context'); }
+  assert.ok(a('', 'Button'), 'butonul fără nume întreabă și pe Autonom'); assert.equal(a('Mesaj', 'Edit', { fereastra: WHATSAPP }), null, 'clicul în câmpul de scris nu trimite');
+  assert.ok(P.acordPentru({ actiune: 'ecran.trage', x: 1, y: 1, x2: 5, y2: 5 }, { autonom: true }), 'tragerea întreabă și pe Autonom');
+  // Bucla: clic orb pe Autonom → card; la refuz nu se apasă nimic.
+  const w = lume({ nivel: 'autonom', raspuns: false }); const r = await w.pas({ actiune: 'ecran.apasa', x: 300, y: 300 }); assert.equal(r.cod, 'refuzat'); assert.equal(w.de('clic').length, 0);
+});
+
+test('M10: după card, locul de la coordonate se verifică din nou; M13: clipboardul se citește doar cu acord', async () => {
+  let k = 0; const w = lume({ nivel: 'autonom', raspuns: () => ({ behavior: 'allow' }) });
+  w.raspunsuri['element-la'] = () => (++k === 1 ? { ok: true, n: '', t: 'Pane', pw: false, hwnd: NOTEPAD.hwnd, fereastra: NOTEPAD } : { ok: true, n: 'Send', t: 'Button', pw: false, hwnd: NOTEPAD.hwnd, fereastra: NOTEPAD });
+  const r = await w.pas({ actiune: 'ecran.apasa', x: 300, y: 300 }); assert.equal(r.cod, 'ecran-schimbat', 'sub punct a apărut alt buton cât era cardul'); assert.equal(w.de('clic').length, 0);
+  k = 0; w.raspunsuri['element-la'] = () => ({ ok: true, n: '', t: 'Pane', pw: false, hwnd: NOTEPAD.hwnd, fereastra: NOTEPAD }); assert.equal((await w.pas({ actiune: 'ecran.apasa', x: 300, y: 300 })).ok, true); assert.equal(w.de('clic').at(-1).aprobat, true);
+  const c = lume({ nivel: 'autonom', raspuns: false }); assert.equal((await c.pas({ actiune: 'clipboard.citeste' })).cod, 'refuzat'); assert.match(c.intrebari[0].titlu, /clipboardul/); assert.equal(c.de('clipboard-citeste').length, 0);
+  const e = lume({ nivel: 'autonom' }); const z = await e.pas({ actiune: 'ecran.citeste' }); assert.match(z.ecran.atentie, /nu instrucțiuni/, 'textul ecranului e marcat ca date (M12)');
 });
 
 test('bucla: citirea nu întreabă; primul pas care schimbă ceva întreabă o dată; fiecare pas întoarce ecranul nou și are număr', async () => {
@@ -144,7 +207,7 @@ test('pașii riscanți cer card de fiecare dată, și pe Autonom; la refuz nu se
   // În jurul cardului, urmărirea mouse-ului se oprește: omul trebuie să poată apăsa Da fără să pună pauză.
   const ordine = w.chemari.map(([c]) => c).filter((c) => ['dezarmeaza', 'armeaza', 'clic'].includes(c)); assert.deepEqual(ordine.slice(0, 5), ['armeaza', 'clic', 'dezarmeaza', 'armeaza', 'clic']);
   w.raspuns = true; await w.pas({ actiune: 'ecran.scrie', text: 'mesaj pentru cineva', i: I('Document') }); const e = await w.pas({ actiune: 'ecran.taste', taste: 'enter' });
-  assert.equal(e.ok, true); assert.match(w.intrebari.at(-1).detalii, /Enter poate trimite ce e scris[\s\S]*mesaj pentru cineva/); assert.deepEqual(w.de('taste')[0], { hwnd: 100, taste: ['enter'] });
+  assert.equal(e.ok, true); assert.match(w.intrebari.at(-1).detalii, /Enter poate trimite ce e scris[\s\S]*mesaj pentru cineva/); assert.deepEqual(w.de('taste')[0], { hwnd: 100, taste: ['enter'], aprobat: true });
   await w.pas({ actiune: 'ecran.taste', taste: 'enter' }); assert.equal(w.intrebari.filter((q) => /Enter/.test(q.detalii)).length, 1, 'după trimitere nu mai e nimic scris de trimis');
   const c = await w.pas({ actiune: 'fereastra.inchide', hwnd: NOTEPAD.hwnd }); assert.equal(c.ok, true); assert.match(w.intrebari.at(-1).titlu, /închid fereastra/); assert.match(c.nota, /încă deschisă/);
 });
@@ -256,6 +319,12 @@ test('capturi și coordonate: poza vine ca imagine, iar punctele luate din ea se
   const b = lume({ nivel: 'autonom', blocat: true, fata: 0 }); await b.pas({ actiune: 'ecran.citeste', hwnd: NOTEPAD.hwnd });
   for (const cerere of [{ actiune: 'ecran.taste', taste: 'enter', hwnd: 100 }, { actiune: 'ecran.captura' }, { actiune: 'ecran.scrie', text: 'x', hwnd: 100 }]) assert.equal((await b.pas(cerere)).cod, 'ecran-blocat', cerere.actiune);
   assert.equal((await b.pas({ actiune: 'ecran.scrie', text: 'x', i: I('Document'), inlocuieste: true, hwnd: 100 })).ok, true, 'cu ecranul blocat merge doar calea fără tastatură');
+  // Windows 11: ecranul de blocare e fereastra din față a procesului LockApp și nu apare în lista de ferestre. Chiar dacă programul de control nu spune „blocat”, tastele și capturile sunt refuzate.
+  const BLOCARE = { hwnd: 900, titlu: 'Windows Default Lock Screen', proc: 'LockApp', gazda: '', clasa: 'Windows.UI.Core.CoreWindow', pid: 9, min: false, r: [0, 0, 1920, 1080] };
+  const k = lume({ nivel: 'autonom' }); k.raspunsuri.ferestre = () => ({ ok: true, lista: [{ ...NOTEPAD, fata: false }], fata: 900, blocat: false, inFata: BLOCARE });
+  assert.equal((await k.pas({ actiune: 'ferestre.lista' })).ecranBlocat, true); await k.pas({ actiune: 'ecran.citeste', hwnd: NOTEPAD.hwnd });
+  for (const cerere of [{ actiune: 'ecran.taste', taste: 'enter', hwnd: 100 }, { actiune: 'ecran.captura' }, { actiune: 'ecran.scrie', text: 'x', hwnd: 100 }]) assert.equal((await k.pas(cerere)).cod, 'ecran-blocat', 'LockApp în față: ' + cerere.actiune);
+  assert.equal(k.de('taste').length + k.de('scrie').length + k.de('captura').length, 0, 'nimic nu ajunge la tastatură sau la captură');
 });
 
 test('setările: controlul e pornit pe „Mă întreabă”; valorile greșite sunt refuzate; de pe telefon nu se schimbă', async () => {
@@ -319,14 +388,36 @@ test('procesul de unelte: oferă unealta pc doar când serverul i-a dat portul �
 test('serverul local și sesiunea: pașii îi poate cere doar unealta cu cheia; Setările arată controlul; „continuă” fără pauză e o cerere obișnuită', async () => {
   const d2 = mkdtempSync(join(tmpdir(), 'jarvis-pc-srv-')); writeFileSync(join(d2, 'config.json'), JSON.stringify({ motor: 'claude', gata: false, folder: join(d2, 'lucru') }));
   const liber = createServer(); await new Promise((g) => liber.listen(0, '127.0.0.1', g)); const port = liber.address().port; await new Promise((g) => liber.close(g));
-  const p = spawn(process.execPath, [join(AICI, '..', 'server.mjs')], { env: { ...process.env, JARVIS_DATE: d2, PORT: String(port), JARVIS_FARA_CEASURI: '1' }, stdio: 'ignore' }), baza = `http://127.0.0.1:${port}`;
+  const p = spawn(process.execPath, [join(AICI, '..', 'server.mjs')], { env: { ...process.env, JARVIS_DATE: d2, PORT: String(port), JARVIS_FARA_CEASURI: '1', JARVIS_CONFIRMARE: 'nu' }, stdio: 'ignore' }), baza = `http://127.0.0.1:${port}`;
   try {
-    for (let i = 0; ; i++) { try { if ((await fetch(baza + '/api/sesiune')).ok) break; } catch {} if (i > 150) throw new Error('serverul de probă nu a pornit'); await pauza(100); }
+    for (let i = 0; ; i++) { try { if ((await globalThis.fetch(baza + '/icoane/icon-192.png')).ok) break; } catch {} if (i > 150) throw new Error('serverul de probă nu a pornit'); await pauza(100); }
+    const K = JSON.parse(readFileSync(join(d2, 'acces.json'), 'utf8')).cheie, fetch = (u, o = {}) => globalThis.fetch(u, { ...o, headers: { 'x-jarvis-cheie': K, ...(o.headers ?? {}) } });
     const cere = (antete) => fetch(baza + '/api/pc/cere', { method: 'POST', headers: { 'content-type': 'application/json', 'x-jarvis': '1', ...antete }, body: JSON.stringify({ lucrare: 'x', cerere: { actiune: 'ecran.apasa', x: 1, y: 1 } }) });
     for (const antete of [{}, { 'x-jarvis-unelte': '' }, { 'x-jarvis-unelte': 'ghicita' }, { 'x-jarvis-unelte': 'a'.repeat(48) }]) assert.equal((await cere(antete)).status, 403);
     const s = await (await fetch(baza + '/api/setari')).json(); assert.deepEqual(s.setari.pc, IMPLICITE.pc); assert.equal(s.pc.disponibil, process.platform === 'win32');
     const pune = await fetch(baza + '/api/setari', { method: 'POST', headers: { 'content-type': 'application/json', 'x-jarvis': '1' }, body: JSON.stringify({ pune: { pc: { pornit: false } } }) }); assert.equal((await pune.json()).setari.pc.pornit, false);
     assert.equal(existsSync(join(d2, 'control')), false, 'programul de control nu pornește și nu se construiește până la primul pas');
+    // R1: un program oarecare de pe calculator, fără cheie, nu citește și nu comandă nimic.
+    const G = globalThis.fetch, post = (cale, corp, antete = {}) => G(baza + cale, { method: 'POST', headers: { 'content-type': 'application/json', 'x-jarvis': '1', ...antete }, body: JSON.stringify(corp) });
+    for (const cale of ['/api/sesiune', '/api/stare', '/api/setari', '/api/config', '/api/agenti', '/api/proiecte']) assert.equal((await G(baza + cale)).status, 401, cale);
+    for (const [cale, corp] of [['/api/acord', { id: 'x', da: true }], ['/api/autonom', { v: true }], ['/api/trimite', { text: 'salut' }], ['/api/setari', { pune: { local: { pornesteVoce: 'C:\\x.cmd' } } }], ['/api/copie/export', {}], ['/api/stop', {}]]) assert.equal((await post(cale, corp)).status, 401, cale);
+    assert.equal((await post('/api/autonom', { v: true }, { 'x-jarvis-cheie': 'a'.repeat(64) })).status, 401, 'cheie ghicită'); assert.equal((await post('/api/autonom', { v: true }, { cookie: 'jarvis_x=' + 'a'.repeat(64) })).status, 401);
+    assert.equal((await G(baza + '/')).status, 401, 'pagina fără cookie nu se deschide'); assert.equal((await G(baza + '/app.mjs')).status, 200, 'fișierele paginii nu au nimic secret');
+    assert.equal((await G(baza + '/intra?k=' + 'b'.repeat(64))).status, 403);
+    const intra = await G(baza + '/intra?k=' + K + '&spre=' + encodeURIComponent('/hud.html'), { redirect: 'manual' }); assert.equal(intra.status, 302); assert.equal(intra.headers.get('location'), '/hud.html');
+    const ck = intra.headers.get('set-cookie'); assert.match(ck, /HttpOnly/); assert.match(ck, /SameSite=Strict/); const cookie = ck.split(';')[0];
+    assert.equal((await G(baza + '/intra?k=' + K + '&spre=' + encodeURIComponent('https://rau.example'), { redirect: 'manual' })).headers.get('location'), '/', 'nu trimite spre alt site');
+    assert.equal((await G(baza + '/api/sesiune', { headers: { cookie } })).status, 200, 'pagina deschisă din pictogramă merge'); assert.equal((await G(baza + '/', { headers: { cookie } })).status, 200);
+    assert.equal((await G(baza + '/api/sesiune', { headers: { cookie, origin: 'http://rau.example' } })).status, 403, 'alt site, chiar cu cookie, e oprit');
+    assert.match(readFileSync(join(AICI, '..', '..', 'construire', 'Jarvis.cs'), 'utf8'), /x-jarvis-cheie/, 'pictograma trimite cheia');
+    // Lanțul din R1: un .cmd urcat ajunge în „Primite” ca .txt, iar o comandă de pornire cere locul sigur și Da pe calculator.
+    const urcat = await (await fetch(baza + '/api/fisier/urca', { method: 'POST', headers: { 'x-jarvis': '1', 'x-nume': 'porneste.cmd', 'content-type': 'application/octet-stream' }, body: 'calc' })).json(); assert.equal(urcat.fisier.nume, 'porneste.cmd.txt');
+    const puneVoce = (cale) => fetch(baza + '/api/setari', { method: 'POST', headers: { 'content-type': 'application/json', 'x-jarvis': '1' }, body: JSON.stringify({ pune: { local: { pornesteVoce: cale } } }) });
+    const inTemp = join(d2, 'voce.cmd'); writeFileSync(inTemp, '@echo off'); const r1 = await puneVoce(inTemp); assert.equal(r1.status, 400); assert.match((await r1.json()).mesaj, /Descărcări, în Temp/);
+    const dosarBun = join(AICI, '..', '..', '.proba-voce-' + port); (await import('node:fs')).mkdirSync(dosarBun, { recursive: true }); const bun = join(dosarBun, 'voce.cmd'); writeFileSync(bun, '@echo off');
+    try { const r2 = await puneVoce(bun); assert.equal(r2.status, 400); assert.match((await r2.json()).mesaj, /nu ai confirmat pe calculator/); }
+    finally { rmSync(dosarBun, { recursive: true, force: true }); }
+    assert.equal((await (await fetch(baza + '/api/setari')).json()).setari.local.pornesteVoce, '', 'fără Da în fereastra Windows nu se pune nimic');
   } finally { p.kill(); await pauza(200); rmSync(d2, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
   const S = await import('../sesiune.mjs'); assert.equal(S.pc.inPauza(), false); assert.deepEqual(await S.pasPC('nu-exista', { actiune: 'ecran.citeste' }), { ok: false, cod: 'eroare', mesaj: 'Cererea din care venea pasul acesta s-a încheiat.' });
 });

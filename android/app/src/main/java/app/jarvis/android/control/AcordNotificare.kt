@@ -123,6 +123,8 @@ object AcordNotificare {
         val nuGata = Notification.Action.Builder(null, "Nu", buton(false)).build()
         val peBlocat = Notification.Builder(c, Aplicatie.CANAL_ACORD).setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle("Jarvis îți cere acordul").setContentText("Deblochează telefonul ca să vezi cererea.").build()
+        // M20: cererile care trimit, șterg, plătesc, sună sau postează nu se aprobă de pe ceas (unde Smart Lock poate ține ceasul deblocat): doar de pe telefon.
+        val greu = Regex("trimit|șterg|sterg|plătesc|platesc|plată|plata|cumpăr|cumpar|sun |sun\\?|postez|public|răspund|raspund|instalez|parol|bani|transfer", RegexOption.IGNORE_CASE).containsMatchIn("$titlu $detalii")
         return Notification.Builder(c, Aplicatie.CANAL_ACORD)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle(intrebare).setContentText(Text.scurt(text.replace('\n', ' '), 200)).setStyle(Notification.BigTextStyle().bigText(text))
@@ -132,7 +134,8 @@ object AcordNotificare {
             .addAction(daGata)
             .addAction(nuGata)
             // Pe ceas (Wear OS) notificarea vine de pe telefon cu aceleași două butoane, puse aici ca acțiuni de ceas: se văd primele, fără derulare.
-            .extend(Notification.WearableExtender().addAction(daGata).addAction(nuGata).setBridgeTag("jarvis-acord").setContentIntentAvailableOffline(false))
+            .extend(if (greu) Notification.WearableExtender().addAction(nuGata).setBridgeTag("jarvis-acord").setContentIntentAvailableOffline(false)
+                else Notification.WearableExtender().addAction(daGata).addAction(nuGata).setBridgeTag("jarvis-acord").setContentIntentAvailableOffline(false))
             .setLocalOnly(false)
             .build()
     }

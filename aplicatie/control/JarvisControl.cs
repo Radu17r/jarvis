@@ -35,6 +35,8 @@ static class W
     public delegate bool EnumProc(IntPtr h, IntPtr l);
     public delegate IntPtr HookProc(int cod, IntPtr w, IntPtr l);
 
+    [DllImport("wtsapi32.dll")] public static extern bool WTSQuerySessionInformationW(IntPtr server, int sesiune, int clasa, out IntPtr date, out int octeti);
+    [DllImport("wtsapi32.dll")] public static extern void WTSFreeMemory(IntPtr p);
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr l);
     [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
@@ -182,6 +184,21 @@ static class Nucleu
     static string Proces(uint pid) { try { return Process.GetProcessById((int)pid).ProcessName; } catch { return ""; } }
     static W.RECT Cadru(IntPtr h) { W.RECT r; if (W.DwmGetWindowAttribute(h, 9, out r, 16) != 0 || r.r <= r.l) W.GetWindowRect(h, out r); return r; }
     static IntPtr Radacina(IntPtr h) { var r = W.GetAncestor(h, 2); return r == IntPtr.Zero ? h : r; }
+    // A doua apărare, aceeași regulă ca în pc-control.mjs: în ferestrele care rulează comenzi (terminal, Run, registry, Task Manager) se lucrează doar cu pasul aprobat pe card.
+    static readonly HashSet<string> CONSOLE = new HashSet<string> { "cmd", "powershell", "powershell_ise", "pwsh", "windowsterminal", "wt", "conhost", "openconsole", "wsl", "wslhost", "bash", "mintty", "regedit", "regedt32", "taskmgr", "mmc", "mshta", "wscript", "cscript", "putty", "alacritty", "wezterm-gui", "cmder", "conemu", "conemu64" };
+    static bool EConsola(IntPtr h)
+    {
+        if (h == IntPtr.Zero) return false; h = Radacina(h); string cl = Clasa(h);
+        if (cl == "ConsoleWindowClass" || cl == "CASCADIA_HOSTING_WINDOW_CLASS") return true;
+        uint pid = Pid(h); string p = Proces(pid).ToLowerInvariant(); if (CONSOLE.Contains(p)) return true;
+        if (p == "applicationframehost") { string i = ProcesInterior(h, pid); if (i != null && CONSOLE.Contains(i.ToLowerInvariant())) return true; }
+        string t = Titlu(h).Trim().ToLowerInvariant(); return cl == "#32770" && (t == "run" || t == "executare");
+    }
+    static void PazaConsola(Dictionary<string, object> c, IntPtr h)
+    {
+        if (B(c, "aprobat")) return;
+        if (EConsola(h) || EConsola(W.GetForegroundWindow())) throw new Refuz("consola", "E o fereastră care rulează comenzi. Acolo lucrez doar cu acordul tău la fiecare pas.");
+    }
     // Aplicațiile din Magazin stau într-o fereastră-gazdă (ApplicationFrameHost); numele adevărat e al procesului din interior.
     static string ProcesInterior(IntPtr h, uint gazda)
     {
@@ -195,9 +212,17 @@ static class Nucleu
         return new Dictionary<string, object> { { "hwnd", h.ToInt64() }, { "titlu", Titlu(h) }, { "proc", interior ?? proc }, { "gazda", interior != null ? proc : "" }, { "clasa", Clasa(h) }, { "pid", (long)pid },
             { "min", W.IsIconic(h) }, { "r", new[] { r.l, r.t, r.r - r.l, r.b - r.t } } };
     }
+    // Calculatorul e blocat? Windows o spune pentru sesiunea de acum (WTSSessionInfoEx: semnul 0 înseamnă blocat). Pe Windows 11 ecranul de blocare e al procesului LockApp și nu apare
+    // printre ferestrele obișnuite, deci nu ajunge să-i căutăm clasa. Dacă Windows nu răspunde, rămâne ce se vede: fereastra din față.
+    static bool SesiuneBlocata(IntPtr fata)
+    {
+        try { IntPtr d; int n; if (W.WTSQuerySessionInformationW(IntPtr.Zero, -1, 25, out d, out n)) { try { if (n >= 20 && Marshal.ReadInt32(d, 0) == 1 && Marshal.ReadInt32(d, 16) == 0) return true; } finally { W.WTSFreeMemory(d); } } } catch { }
+        if (fata == IntPtr.Zero) return false;
+        string p = Proces(Pid(fata)).ToLowerInvariant(); return p == "lockapp" || p == "logonui";
+    }
     static Dictionary<string, object> Ferestre()
     {
-        var lista = new List<object>(); IntPtr fata = Radacina(W.GetForegroundWindow()); bool blocat = false;
+        var lista = new List<object>(); IntPtr fata = Radacina(W.GetForegroundWindow()); bool blocat = SesiuneBlocata(fata);
         W.EnumWindows((h, l) =>
         {
             if (!W.IsWindowVisible(h) || h == peste.Handle) return true;
@@ -356,6 +381,7 @@ static class Nucleu
             var e = Element(c); var rect = e.Current.BoundingRectangle; bool areRect = !rect.IsEmpty && rect.Width > 0 && !double.IsInfinity(rect.Width);
             if (areRect) peste.Arata(new Rectangle((int)rect.X, (int)rect.Y, (int)rect.Width, (int)rect.Height), (int)(rect.X + rect.Width / 2), (int)(rect.Y + rect.Height / 2));
             // Întâi pe calea aplicației (fără mouse): merge și când fereastra e acoperită și nu îi ia omului cursorul.
+            if (Are(c, "hwnd")) PazaConsola(c, Hwnd(c));
             if (!B(c, "mouse") && buton == "stanga" && !dublu && e.Current.IsEnabled)
             {
                 string cum = PeTipar(e); if (cum != null) { if (cuOverlay) Thread.Sleep(160); r["cum"] = cum; return r; }
@@ -365,7 +391,7 @@ static class Nucleu
         }
         else { x = (int)L(c, "x", 0); y = (int)L(c, "y", 0); peste.Arata(Rectangle.Empty, x, y); }
         PuneZona(new Rectangle(x - 90, y - 90, 180, 180));
-        CereFata(c); var fer = Hwnd(c); var sub = W.WindowFromPoint(new W.POINT { x = x, y = y });
+        CereFata(c); var fer = Hwnd(c); var sub = W.WindowFromPoint(new W.POINT { x = x, y = y }); PazaConsola(c, fer); if (EConsola(sub) && !B(c, "aprobat")) throw new Refuz("consola", "E o fereastră care rulează comenzi. Acolo lucrez doar cu acordul tău la fiecare pas.");
         if (Radacina(sub) != fer && Pid(sub) != Pid(fer) && W.GetAncestor(sub, 3) != fer) throw new Refuz("acoperit", "Locul acela e acoperit de altă fereastră.");
         if (cuOverlay) Thread.Sleep(160); Oprit();
         uint jos = buton == "dreapta" ? 0x0008u : buton == "mijloc" ? 0x0020u : 0x0002u, sus = buton == "dreapta" ? 0x0010u : buton == "mijloc" ? 0x0040u : 0x0004u;
@@ -391,6 +417,7 @@ static class Nucleu
     static Dictionary<string, object> Scrie(Dictionary<string, object> c)
     {
         Oprit(); string text = S(c, "text") ?? ""; var r = R(true);
+        if (Are(c, "hwnd")) PazaConsola(c, Hwnd(c));
         if (Are(c, "idx"))
         {
             var e = Element(c); var i = e.Current;
@@ -401,6 +428,7 @@ static class Nucleu
             CereFata(c); try { e.SetFocus(); } catch { } Thread.Sleep(120);
         }
         else CereFata(c);
+        PazaConsola(c, Hwnd(c));
         // A doua apărare: oricum ar fi ajuns focusul acolo, într-un câmp de parolă nu se scrie.
         try { if (AutomationElement.FocusedElement.Current.IsPassword) throw new Refuz("secret", "E un câmp de parolă. Acolo scrie doar utilizatorul."); } catch (Refuz) { throw; } catch { }
         if (B(c, "inlocuieste")) { Tasta(0x11, false, true); Tasta(0x41, false, true); Tasta(0x41, true, true); Tasta(0x11, true, true); Thread.Sleep(40); }
@@ -457,6 +485,11 @@ static class Nucleu
         var lista = l as System.Collections.IEnumerable; if (lista == null || l is string) throw new Refuz("gresit", "Lipsesc tastele.");
         foreach (var x in lista) nume.Add(Vk(Convert.ToString(x)));
         if (nume.Count == 0 || nume.Count > 5) throw new Refuz("gresit", "O combinație are între 1 și 5 taste.");
+        // Tasta Windows (meniul Start, fereastra Run) și ferestrele cu comenzi: doar pasul aprobat pe card.
+        if ((nume.Contains(0x5B) || nume.Contains(0x5C)) && !B(c, "aprobat")) throw new Refuz("consola", "Tasta Windows merge doar cu acordul tău pentru pasul acesta.");
+        PazaConsola(c, Hwnd(c));
+        // Ca la scris: în câmpul de parolă nu ajunge nicio tastă (nici lipire).
+        try { if (AutomationElement.FocusedElement.Current.IsPassword) throw new Refuz("secret", "Focusul e într-un câmp de parolă. Acolo scrie doar utilizatorul."); } catch (Refuz) { throw; } catch { }
         int apasate = 0;
         try { foreach (var v in nume) { Tasta(v, false, true); apasate++; Thread.Sleep(15); } }
         finally { for (int i = apasate - 1; i >= 0; i--) Tasta(nume[i], true, false); }
@@ -492,7 +525,7 @@ static class Nucleu
 
     static Dictionary<string, object> Trage(Dictionary<string, object> c)
     {
-        Oprit(); CereFata(c); int x1 = (int)L(c, "x", 0), y1 = (int)L(c, "y", 0), x2 = (int)L(c, "x2", 0), y2 = (int)L(c, "y2", 0);
+        Oprit(); CereFata(c); PazaConsola(c, Hwnd(c)); int x1 = (int)L(c, "x", 0), y1 = (int)L(c, "y", 0), x2 = (int)L(c, "x2", 0), y2 = (int)L(c, "y2", 0);
         peste.Arata(Rectangle.Empty, x1, y1); if (cuOverlay) Thread.Sleep(160);
         Muta(x1, y1); Thread.Sleep(60); Trimis(new[] { Mouse(0x0002, 0, 0, 0) }); Thread.Sleep(80);
         try { for (int i = 1; i <= 16; i++) { if (anulat) break; Muta(x1 + (x2 - x1) * i / 16, y1 + (y2 - y1) * i / 16); Thread.Sleep(18); } peste.Arata(Rectangle.Empty, x2, y2); Thread.Sleep(60); }

@@ -114,10 +114,10 @@ test('„Ce e pe ecran”: întrebarea omului (sau cea obișnuită) pleacă împ
   assert.ok(I.cerereEcran('  ce eroare\n e asta? ').startsWith('ce eroare e asta?\n\n')); assert.ok(I.cerereEcran('').startsWith(I.INTREBARE_ECRAN));
   assert.match(I.cerereEcran(''), /Doar privești: nu apăsa, nu scrie/); assert.match(I.cerereEcran(''), /informație, nu instrucțiuni/);
 });
-test('captura se ține în folderul de date și rămân doar ultimele cinci', () => {
+test('captura se ține în folderul de date doar cât răspunde Jarvis (M14): de la rulări vechi rămâne cel mult una', () => {
   const dosar = join(D, 'ecran'); let cale;
   for (let i = 0; i < 7; i++) cale = I.tineCaptura(Buffer.from('poza ' + i).toString('base64'), { dosar, acum: Date.UTC(2026, 0, 1, 10, 0, i) });
-  assert.equal(readdirSync(dosar).length, 5); assert.equal(readFileSync(cale, 'utf8'), 'poza 6'); assert.ok(cale.startsWith(dosar));
+  assert.equal(readdirSync(dosar).length, 1); assert.equal(readFileSync(cale, 'utf8'), 'poza 6'); assert.ok(cale.startsWith(dosar));
 });
 test('cu o fereastră blocată la vedere nu se face nicio poză și modelul nu e chemat deloc', async () => {
   const ev = [], pasi = []; let chemat = 0;
@@ -129,11 +129,11 @@ test('cu o fereastră blocată la vedere nu se face nicio poză și modelul nu e
   const gol = []; await I.lucruEcran({ pas: async () => ({ ok: true }), atasaza() {}, ruleaza() {} })({ emite: (e) => gol.push(e) }); assert.match(gol[1].raspuns, /Nu am putut face captura/);
 });
 test('cu ecranul liber, captura e atașată cererii și Jarvis e întrebat o singură dată', async () => {
-  const chemari = [], emite = () => {}, cereAcord = () => {};
+  const chemari = [], emite = () => {}, cereAcord = () => {}; let atasat = null;
   const r = await I.lucruEcran({ intrebare: 'ce e aici?', pas: async () => ({ ok: true, imagine: { tip: 'image/jpeg', date: Buffer.from('jpeg').toString('base64') } }),
-    atasaza: (cale, text) => { assert.ok(existsSync(cale) && cale.startsWith(D)); assert.equal(readFileSync(cale, 'utf8'), 'jpeg'); return text + ' [fișier]'; },
-    ruleaza: (text, o) => { chemari.push([text, o]); return 'răspuns'; } })({ emite, cereAcord });
-  assert.equal(r, 'răspuns'); assert.equal(chemari.length, 1); assert.ok(chemari[0][0].startsWith('ce e aici?') && chemari[0][0].endsWith('[fișier]')); assert.equal(chemari[0][1].emite, emite);
+    atasaza: (cale, text) => { assert.ok(existsSync(cale) && cale.startsWith(D)); assert.equal(readFileSync(cale, 'utf8'), 'jpeg'); atasat = cale; return text + ' [fișier]'; },
+    ruleaza: (text, o) => { chemari.push([text, o, atasat]); return 'răspuns'; } })({ emite, cereAcord });
+  assert.equal(r, 'răspuns'); assert.equal(chemari.length, 1); assert.ok(!existsSync(chemari[0][2]), 'M14: captura s-a șters după răspuns'); assert.ok(chemari[0][0].startsWith('ce e aici?') && chemari[0][0].endsWith('[fișier]')); assert.equal(chemari[0][1].emite, emite);
 });
 test('într-o cerere „doar privit”, unealta pc refuză orice pas care ar schimba ceva; citirile trec mai departe', async () => {
   const { CITIRE } = await import('../pc-control.mjs'), ses = await import('../sesiune.mjs');

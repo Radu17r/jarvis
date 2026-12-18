@@ -1,0 +1,188 @@
+// Leagă de server funcțiile „însoțitorului”: butoanele TARS și modul mut (caracter.mjs), anunțurile la pauze (anunturi.mjs), „unde am rămas” (predare.mjs),
+// promisiunile (promisiuni.mjs), costul spus înainte (estimare.mjs), analiza și carantina (analiza.mjs, carantina.mjs, urme.mjs) și „am pregătit deja” (pregatit.mjs).
+// server.mjs, sesiune.mjs și creier.mjs le cheamă cu câte o linie; regulile stau în fișierele fiecărei funcții.
+import { join } from 'node:path';
+import { PRIVAT } from './config.mjs';
+import { comandaCaracter, promptCaracter } from './caracter.mjs';
+import { creeazaPoarta, motivOcupat } from './anunturi.mjs';
+import { ePrimaDinZi, prindeUndeAmRamas, undeAmRamas } from './predare.mjs';
+import { creeazaPromisiuni, gasestePromisiuni, textPromisiune } from './promisiuni.mjs';
+import { estimeaza, estimeazaCC, textEstimare, trebuieIntrebat } from './estimare.mjs';
+import { REGULA_CARANTINA } from './carantina.mjs';
+import { SCHEMA_PRESUPUNERI, SISTEM_PRESUPUNERI, analiza, prindeAnaliza } from './analiza.mjs';
+import { creeazaPregatite, creeazaUrmarire, dePregatit } from './pregatit.mjs';
+import { incheieUrma, noteaza as noteazaUrma } from './urme.mjs';
+import { ultimele } from './istoric.mjs';
+import { puneSetari, setari } from './setari.mjs';
+import { linisteActiva } from './liniste.mjs';
+import * as K from './clienti.mjs';
+import { cronologieProiect, proiecteCuActivitate } from './cronologie-proiect.mjs';
+import { lucrari } from './lucrari.mjs';
+import { coada as coadaNoapte } from './noapte.mjs';
+
+const ins = () => setari().insotitor, car = () => setari().caracter;
+const promisiuni = creeazaPromisiuni(join(PRIVAT, 'idei', 'promisiuni.json'));
+const pregatite = creeazaPregatite(join(PRIVAT, 'pregatite'));
+let D = { semnaleaza: () => {}, anunta: null, intreabaSiFa: null, intreaba: null, lucrariSesiune: () => [], acum: () => null,
+  cronologie: (p) => cronologieProiect({ proiect: p, limita: 10, zile: 60 }), proiecte: () => proiecteCuActivitate({ zile: 30 }).slice(0, 8), tabla: () => lucrari.lista(),
+  noapte: () => { try { return { taskuri: coadaNoapte().taskuri.filter((t) => t.stare === 'asteapta').length }; } catch { return null; } } };
+let poarta = null, activ = null, ultimaPredare = '', maxInactiv = 0;
+const propuse = new Set(), aleMele = new Set();
+
+/* ---------- Ce adaugă la instrucțiunile lui Jarvis ---------- */
+/** Reglajele TARS și regula carantinei, pentru despre() din creier.mjs. */
+export const promptIdei = () => { try { return promptCaracter(car()) + REGULA_CARANTINA; } catch { return REGULA_CARANTINA; } };
+
+/* ---------- Anunțurile: poarta ---------- */
+/** Ce nu e o pauză acum: omul scrie sau vorbește, Jarvis lucrează la o cerere a lui, „Nu deranja”, un apel sau o prezentare în față. */
+function ocupat() {
+  let liniste = false; try { liniste = linisteActiva(); } catch {}
+  const lucreaza = D.lucrariSesiune().filter((l) => !(l.acorduri?.length)).length;
+  return motivOcupat({ activ, lucreaza, liniste, aplicatie: D.acum()?.aplicatie ?? '' });
+}
+/** Leagă poarta de anunțul adevărat din sesiune. Întoarce funcția prin care trec toate anunțurile. */
+export function leagaPoarta(publicaAnunt) {
+  poarta = creeazaPoarta({ publica: publicaAnunt, ocupat, pornit: () => !process.env.JARVIS_FARA_CEASURI && ins().pauze !== false, // fără ceasuri (teste) nimic nu le-ar mai elibera, deci trec pe loc
+    rar: () => Math.round(90 - car().initiativa * 0.8) });
+  return (text, extra) => poarta.trece(text, extra);
+}
+
+/* ---------- Ce vede sesiunea ---------- */
+const urmarireTabla = creeazaUrmarire({ laGata: (l) => pregateste(l) });
+/** Fiecare eveniment publicat de sesiune: urmele cererii, tabla de lucrări pentru „am pregătit deja”, sfârșitul unei cereri ca semn de pauză. */
+export function observa(id, e) {
+  try { noteazaUrma(id, e); } catch (err) { console.error(err); }
+  if (e?.tip === 'lucrari' && Array.isArray(e.lista)) urmarireTabla(e.lista);
+  if (e?.tip === 'gata' || e?.tip === 'eroare') setTimeout(() => poarta?.pas(), 3500).unref?.();
+}
+/** Ce se scrie în istoric la sfârșitul unei cereri (câmpul `meta`). */
+export const metaPentru = (id) => incheieUrma(id);
+
+/** O cerere s-a încheiat: caută promisiuni în ce a spus omul și în ciornele lui Jarvis. */
+export function laIncheiere({ id, cerere, raspuns, deLa, eroare }) {
+  if (eroare || aleMele.has(id) || deLa === 'jarvis' || ins().promisiuni === false || !D.intreabaSiFa) return;
+  let clienti = []; try { clienti = K.citeste().clienti.map((c) => c.nume); } catch {}
+  const ciorna = /\b(bun[aă] ziua|stimat[aă]|cu drag|mul[tț]umesc|hello|dear)\b/i.test(String(raspuns ?? '')) ? String(raspuns) : '';
+  const gasite = [...gasestePromisiuni(cerere, { clienti }), ...gasestePromisiuni(ciorna, { clienti })].filter((p) => !propuse.has(p.text + p.termen));
+  const p = gasite[0]; if (!p) return;
+  propuse.add(p.text + p.termen); if (propuse.size > 300) propuse.delete(propuse.values().next().value);
+  propunePromisiune(p);
+}
+function propunePromisiune(p) {
+  const c = p.client ? K.citeste().clienti.find((x) => x.nume === p.client) : null;
+  const idq = D.intreabaSiFa({ text: `Memento: ${p.text.slice(0, 160)}`, titlu: 'Îți pun un memento pentru ce ai promis?', motiv: 'promisiune găsită în conversație', unealta: 'memento',
+    detalii: `„${p.text}”\n\nTermen: ${p.termen}${c ? `\nClient: ${c.nume} (mementoul ajunge în foaia Clienți)` : ''}\n\nÎți amintesc în seara dinainte și în ziua termenului. Nu trimit nimic nimănui.`,
+    fa: async () => {
+      if (c) { K.schimba('memento-pune', { client: c.id, text: p.text, data: p.termen }); D.semnaleaza({ tip: 'evidenta', ce: 'clienti' }); return `Gata, am pus mementoul la ${c.nume}, pentru ${p.termen}.`; }
+      promisiuni.adauga({ text: p.text, termen: p.termen }); return `Gata, îți amintesc pe ${p.termen}.`;
+    }, altfel: 'Bine, nu țin minte.' });
+  if (idq) aleMele.add(idq);
+}
+function verificaPromisiuni() {
+  const ora = new Date().getHours(); if (ora < 8 || ora >= 22) return;
+  for (const x of promisiuni.deAnuntat()) D.anunta?.(textPromisiune(x), { prioritate: x.termen <= new Date().toLocaleDateString('sv-SE') ? 'azi' : 'cand', panou: 'promisiuni' });
+}
+
+/* ---------- „Am pregătit deja” ---------- */
+function potrivireClient(titlu) {
+  const curat = String(titlu ?? '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_\-.]+/g, ' ').replace(/\b(v\d+|final|export|master|\d{3,4}p|4k)\b/gi, ' ').trim(); if (!curat) return null;
+  let l = []; try { l = K.gaseste(curat).filter((x) => x.proiect && !x.proiect.incheiat); } catch {}
+  if (l.length !== 1) return null;
+  const { client: c, proiect: p } = l[0], r = K.runde(p); let ciorna = '';
+  try { ciorna = K.ciorna({ fel: 'aprobare', client: c.id, proiect: p.id }).text; } catch {}
+  return { client: c.nume, catre: c.contact?.email ?? '', ciorna, runde: r.ramase ? `${r.ramase} din ${r.total} rămase.` : `folosite toate cele ${r.total}.` };
+}
+function pregateste(l) {
+  if (ins().pregatite === false) return null;
+  const p = dePregatit(l, { potrivire: potrivireClient }); if (!p) return null;
+  const f = pregatite.scrie(p);
+  D.anunta?.(p.anunt, { prioritate: 'azi', panou: 'pregatit', pregatit: f.id });
+  return f;
+}
+
+/* ---------- Costul spus înainte ---------- */
+/** Înainte de o cerere de nivel 3+: estimarea pe ecran; peste prag (și din creditul API), cardul de acord. Întoarce false dacă omul a spus nu. */
+export async function acordCost(d, { emite, cereAcord, opreste }) {
+  const e = estimeaza(d, ultimele(600)); if (!e) return true;
+  emite({ tip: 'estimare', ...e, text: textEstimare(e) });
+  if (!trebuieIntrebat(e, ins()) || !cereAcord) return true;
+  const r = await cereAcord('cost', { text: textEstimare(e) + '\n\nPragul tău e de ' + ins().pragCost + ' $ (Setări › Notificări).' }, { signal: opreste.signal, intrebare: `Cererea asta ar costa cam ${e.cost.toFixed(2)} $ din creditul API. Pornesc?` });
+  return r.behavior === 'allow';
+}
+/** La fel, pentru o rulare Claude Code (flux-server.mjs). */
+export async function acordCostCC(model, portofel, { emite, cereAcord, opreste, jurnal = () => [] }) {
+  const e = estimeazaCC(model, portofel, jurnal().filter((j) => j.fel === 'cc' && j.model === model));
+  emite({ tip: 'estimare', ...e, text: textEstimare(e) });
+  if (!trebuieIntrebat(e, ins()) || !cereAcord) return true;
+  const r = await cereAcord('cost', { text: textEstimare(e) }, { signal: opreste.signal, intrebare: `Rularea Claude Code ar costa cam ${e.cost.toFixed(2)} $ din creditul API. Pornesc?` });
+  return r.behavior === 'allow';
+}
+
+/* ---------- Răspunsurile pe loc, fără model ---------- */
+/** „Umor la 30%”, „mod mut”, „unde am rămas?”, „analiză”. Întoarce textul răspunsului sau null dacă cererea nu e de aici. */
+export async function raspunsIdei(text) {
+  const c = comandaCaracter(text, car());
+  if (c) { if (c.schimbare) { const s = puneSetari(c.schimbare); try { D.semnaleaza({ tip: 'setari', setari: s }); } catch {} } return c.raspuns; }
+  // Un proiect pe care nu îl găsește nici registrul, nici cronologia, nici conversația merge la model, care caută în ce știe (treapta de memorie, pe Haiku).
+  const u = prindeUndeAmRamas(text); if (u) { const r = textUnde(u.proiect); if (!u.proiect || r.gasit) return r.text; }
+  if (prindeAnaliza(text)) { const a = await analizaUltimului({ presupuneri: true }); return a ? a.text : 'Încă nu am niciun răspuns de analizat.'; }
+  return null;
+}
+function dateUnde(proiect) {
+  let amintiri = []; try { amintiri = K.deAmintit().map((x) => ({ text: K.textAmintire(x) })); } catch {}
+  return { proiect, istoric: ultimele(60), cronologie: D.cronologie, proiecte: D.proiecte(), acorduri: D.lucrariSesiune().flatMap((l) => l.acorduri ?? []), lucrari: D.tabla(), amintiri, noapte: D.noapte() };
+}
+export const textUnde = (proiect = '') => undeAmRamas(dateUnde(proiect));
+
+/** Analiza ultimului răspuns sau a unuia anume (după id). Cu `presupuneri`, întreabă și un model ieftin ce a presupus (câțiva zecimi de cent). */
+export async function analizaUltimului({ id = null, presupuneri = false } = {}) {
+  const l = ultimele(80).filter((x) => !x.anunt && x.cerere && !prindeAnaliza(x.cerere)), x = id ? l.find((y) => (y.id ?? 'nr-' + y.nr) === id) : l.at(-1);
+  if (!x) return null;
+  const a = analiza(x);
+  if (presupuneri && D.intreaba && !x.eroare && x.model !== 'Fără model') {
+    try { const r = await D.intreaba({ sistem: SISTEM_PRESUPUNERI, text: `<cerere>${String(x.cerere).slice(0, 2000)}</cerere>\n<raspuns>${String(x.raspuns).slice(0, 4000)}</raspuns>`, schema: SCHEMA_PRESUPUNERI, buget: 0.02 }); const p = r?.r?.presupuneri; if (Array.isArray(p) && p.length) return analiza({ ...x, meta: { ...(x.meta ?? {}), presupuneri: p.join(' ') } }); } catch (e) { console.error(e); }
+  }
+  return a;
+}
+
+/* ---------- Comenzile paginii și ale telefonului ---------- */
+async function cere(ce, date = {}, dePe = 'calculator') {
+  date = date && typeof date === 'object' ? date : {};
+  if (ce === 'activ') { const x = String(date.ce ?? ''); activ = ['scrie', 'vorbeste', 'asculta'].includes(x) ? { ce: x === 'asculta' ? 'vorbeste' : x, la: Date.now() } : null; if (!activ) poarta?.liber(); return { tip: 'idei', ok: true }; }
+  if (ce === 'stare') return { tip: 'idei', anunturi: poarta?.stare() ?? null, promisiuni: promisiuni.lista().filter((p) => !p.gata).slice(-30), pregatite: pregatite.lista().slice(0, 20).map(({ id, titlu, la }) => ({ id, titlu, la })) };
+  if (ce === 'analiza') { const a = await analizaUltimului({ id: date.id ? String(date.id) : null, presupuneri: date.presupuneri === true }); if (!a) throw new Error('Nu mai găsesc răspunsul acesta.'); const { text, scurt, ...rest } = a; return { tip: 'idei', analiza: { ...rest, text } }; }
+  if (ce === 'unde') { const u = textUnde(String(date.proiect ?? '').slice(0, 80)); return { tip: 'idei', unde: u }; }
+  if (ce === 'pregatit') return { tip: 'idei', pregatit: { id: String(date.id ?? ''), text: pregatite.citeste(date.id) } };
+  if (ce === 'pregatit-sterge') { pregatite.sterge(date.id); return cere('stare'); }
+  if (ce === 'promisiune-gata') { promisiuni.gata(String(date.id ?? '')); return cere('stare'); }
+  if (ce === 'promisiune-sterge') { promisiuni.sterge(String(date.id ?? '')); return cere('stare'); }
+  if (ce === 'anunturi-acum') { poarta?.pas(true); return cere('stare'); }
+  throw new Error('Cerere necunoscută.');
+}
+export const COMENZI_IDEI = { '/api/idei': async (b, res, json) => json(res, 200, await cere(String(b.ce ?? ''), b.date, 'calculator')) };
+/** Cererea `idei` venită de pe telefon. Întoarce true dacă a răspuns. */
+export async function dePeTelefonIdei(c, emite) {
+  if (c.tip !== 'idei') return false;
+  try { emite(await cere(String(c.ce ?? ''), c.date, 'telefon')); } catch (e) { emite({ tip: 'eroare', mesaj: String(e.message).slice(0, 300) }); }
+  return true;
+}
+
+
+/* ---------- Pornirea și ceasurile ---------- */
+/** `d`: { semnaleaza, anunta (prin poartă), intreabaSiFa, intreaba (intreabaIeftin), lucrariSesiune, acum (ultima măsurătoare a colectorului) }. */
+export function pornesteIdei(d) {
+  D = { ...D, ...d };
+  if (process.env.JARVIS_FARA_CEASURI) return;
+  setInterval(() => { try { poarta?.pas(); } catch (e) { console.error(e); } }, 2000).unref();
+  setInterval(() => { try { verificaPromisiuni(); } catch (e) { console.error(e); } }, 10 * 60_000).unref();
+  // Dimineața: prima mișcare după o pauză lungă. Colectorul măsoară la 30 de secunde cât n-a atins nimic.
+  setInterval(() => {
+    const m = D.acum(); if (!m || !Number.isFinite(m.idle)) return;
+    if (m.idle > maxInactiv) { maxInactiv = m.idle; return; }
+    if (m.idle < 60 && maxInactiv > 0) {
+      const fost = maxInactiv; maxInactiv = 0;
+      if (ins().predare && ePrimaDinZi({ inactivSec: fost, ultimaZi: ultimaPredare })) { ultimaPredare = new Date().toLocaleDateString('sv-SE'); const u = textUnde(''); D.anunta?.(`Bună dimineața. ${u.text}`, { prioritate: 'azi', panou: 'predare' }); }
+    }
+  }, 30_000).unref();
+}
+export const _test = { cere, pregateste, verificaPromisiuni, ocupat, potrivireClient, propuse, puneActiv: (x) => { activ = x; } };

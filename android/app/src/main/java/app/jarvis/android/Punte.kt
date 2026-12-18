@@ -10,6 +10,7 @@ import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.jarvis.android.control.AcordNotificare
+import app.jarvis.android.control.Casca
 import app.jarvis.android.control.Executor
 import app.jarvis.android.control.Intentii
 import app.jarvis.android.control.ServiciuAccesibilitate
@@ -17,6 +18,7 @@ import app.jarvis.android.control.ServiciuLucru
 import app.jarvis.android.control.ServiciuNotificari
 import app.jarvis.android.control.WidgetJarvis
 import app.jarvis.android.model.ModelLocal
+import app.jarvis.android.nucleu.ModCasca
 import app.jarvis.android.verificare.Colector
 import app.jarvis.android.verificare.EcranVerificare
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +38,8 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
         private set
     private val ctx = act.applicationContext
     val voce = Voce(act) { eveniment(it) }
+    /** Căștile conectate sau nu: pagina pornește modul cască singură, dacă omul a cerut asta în ecranul telefonului. */
+    private val casca = Casca(ctx) { c -> eveniment(JSONObject(ModCasca.eveniment(c, Casca.automat(ctx)))) }
 
     fun instaleaza(): Boolean {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return false
@@ -43,6 +47,7 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
         WebViewCompat.addWebMessageListener(web, "__jarvisNativ", setOf(origine), this)
         WebViewCompat.addDocumentStartJavaScript(web, script, setOf(origine))
         voce.porneste()
+        casca.porneste()
         ServiciuLucru.laOprire = { treaz(false) }
         // Răspunsurile date în notificările de acord pleacă doar către o pagină încărcată; altfel așteaptă.
         AcordNotificare.catrePagina = { o -> val r = raspuns; if (r == null || seIncarca) false else try { r.postMessage(o.toString()); true } catch (_: Exception) { false } }
@@ -79,6 +84,7 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
             "asr-anuleaza" -> voce.anuleaza(d.optInt("id"))
             "coada-trimisa" -> act.coadaTrimisa(d.optString("id"))
             "info" -> raspunde(id, info())
+            "casca-stare" -> raspunde(id, JSONObject().put("conectat", casca.conectat).put("automat", Casca.automat(ctx)))
             "acord-arata" -> acordArata(id, d)
             "acord-inchide" -> { AcordNotificare.inchide(ctx, d.optString("id")); raspunde(id, null) }
             "acord-inchide-tot" -> { AcordNotificare.inchideTot(ctx); raspunde(id, null) }
@@ -94,6 +100,12 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
                 ServiciuLucru.atinge(act.applicationContext)
                 treaz(true)
                 raspunde(id, Executor.executa(d, "calculator"))
+            }
+            "blocheaza" -> {
+                // R8: lista ta de aplicații în care Jarvis nu intră. De aici doar se adaugă.
+                val l = d.optJSONArray("pachete"); val p = ArrayList<String>()
+                if (l != null) for (k in 0 until minOf(l.length(), 50)) l.optString(k).trim().takeIf { Regex("^[A-Za-z0-9_.]{3,120}$").matches(it) }?.let { p.add(it) }
+                Aplicatie.blocheaza(ctx, p); raspunde(id, JSONObject().put("blocate", org.json.JSONArray(app.jarvis.android.nucleu.Blocaj.adaugate().toList())))
             }
             "raport" -> raspunde(id, JSONObject().put("raport", Colector.ultimul(act) ?: JSONObject.NULL).put("trimis", Colector.eTrimis(act)))
             "raport-trimis" -> { Colector.marcheazaTrimis(act); raspunde(id, null) }
@@ -130,8 +142,9 @@ class Punte(private val act: MainActivity, private val web: WebView, private val
         .put("offline", act.eOffline())
         .put("acorduri", AcordNotificare.permise(ctx))
         .put("widget", WidgetJarvis.ePus(ctx))
+        .put("casca", JSONObject().put("conectat", casca.conectat).put("automat", Casca.automat(ctx)))
 
-    fun inchide() { (web as? PaginaWeb)?.tineTreaza(false); voce.inchide(); ServiciuLucru.laOprire = null; AcordNotificare.catrePagina = null; raspuns = null }
+    fun inchide() { (web as? PaginaWeb)?.tineTreaza(false); voce.inchide(); casca.opreste(); ServiciuLucru.laOprire = null; AcordNotificare.catrePagina = null; raspuns = null }
 }
 
 /**

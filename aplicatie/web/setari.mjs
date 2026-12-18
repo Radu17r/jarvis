@@ -4,6 +4,9 @@ import { dinServer, t, limba } from './i18n.mjs';
 import { parteVoci, parteVorbire } from './setari-voce.mjs';
 import { PARTI_MICI } from './setari-mici.mjs';
 import { PARTI_INTERFATA } from './setari-interfata.mjs';
+import { PARTI_LEGAL } from './setari-legal.mjs';
+import { acorduriLegale } from './acorduri-legal.mjs';
+import { PARTI_IDEI } from './setari-idei.mjs';
 
 const h = (tag, p = {}, ...copii) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(p)) { if (v == null) continue; if (k.startsWith('aria-') || k === 'role' || k === 'for') e.setAttribute(k, v); else e[k] = v; } e.append(...copii.flat().filter((x) => x != null)); return e; };
 const GRUPURI = ['general', 'voce', 'model', 'acces', 'memorie', 'dispozitive', 'raport', 'notificari', 'confidentialitate', 'despre'];
@@ -64,6 +67,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
         rand(t('s.voce.sensibilitate'), t('s.voce.sensibilitate.nota'), glisor(s.voce.sensibilitate, 0.1, 0.9, 0.05, (x) => pune({ voce: { sensibilitate: x } }), (x) => Math.round(x * 100) + '%')),
         rand(t('s.voce.tasta'), t('s.voce.tasta.nota'), lista(s.voce.tasta, TASTE.map((k) => [k, k ? t('s.tasta.' + k) : t('s.voce.tasta.fara')]), (x) => pune({ voce: { tasta: x } }))),
         rand(t('s.voce.intrerupere'), t('s.voce.intrerupere.nota'), comutator(s.voce.intrerupere, (x) => pune({ voce: { intrerupere: x } }))),
+        ...PARTI_IDEI.voce(s, u), // caracterul și modul mut (setari-idei.mjs)
         h('h3', { textContent: t('s.voce.local') }),
         semn(loc.stt, loc.stt === true ? t('s.voce.stt.da') : loc.stt === false ? t('s.voce.stt.nu') : t('s.voce.stt.lipsa')),
         semn(loc.tts, loc.tts === true ? t('s.voce.tts.da') : loc.tts === false ? t('s.voce.tts.nu') : t('s.voce.tts.lipsa')),
@@ -128,6 +132,7 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
         zona,
         m.are ? rand(t('s.memorie.noapte'), m.fise ? t('s.memorie.noapte.nota', m.fise.fise) : t('s.memorie.noapte.nota0'), comutator(s.memorie.rezumate, (x) => pune({ memorie: { rezumate: x } }), !pePC)) : null,
         m.are ? rand(t('s.memorie.import'), m.import ? t('s.memorie.import.ultim', cand(m.import.la), m.import.conversatii) : t('s.memorie.import.nota'), comutator(s.memorie.importAuto, (x) => pune({ memorie: { importAuto: x } }), !pePC)) : null,
+        pePC ? rand(t('s.primite'), t('s.primite.nota'), lista(s.primite?.zile ?? 0, [0, 7, 30, 90, 365].map((z) => [z, z ? t('s.primite.zile', z) : t('s.primite.niciodata')]), (x) => pune({ primite: { zile: Number(x) } }))) : null,
         m.are ? null : h('p', { className: 'nota', textContent: t('s.memorie.fara') }),
         ...(pePC && d.punte ? legaturaClaude(d.punte) : []),
         ...PARTI_MICI.memorie(s, u),
@@ -160,24 +165,20 @@ export function creeazaSetari({ leg, pePC, laDiscutie, configureaza, voci = () =
       rand(t('s.notif.plafon'), null, comutator(s.notificari.plafon, (x) => pune({ notificari: { plafon: x } }))),
       rand(t('s.notif.acorduri'), t('s.notif.acorduri.nota'), comutator(s.notificari.acorduri, (x) => pune({ notificari: { acorduri: x } }))),
       rand(t('s.notif.sistem'), t('s.notif.sistem.nota'), comutator(s.notificari.sistem, async (x) => {
+        if (x && !(await acorduriLegale.asigura('notificari'))) { deseneaza(); return; } // întâi ce înseamnă, apoi cererea browserului
         if (x && globalThis.Notification && Notification.permission !== 'granted') { const r = await Notification.requestPermission().catch(() => 'denied'); if (r !== 'granted') { deseneaza(); return stare(t('s.notif.sistem.refuzat'), true); } }
         pune({ notificari: { sistem: x } });
       }, !globalThis.Notification)),
       ...PARTI_MICI.notificari(s, u),
+      ...PARTI_IDEI.notificari(s, u), // când vorbește singur (setari-idei.mjs)
     ],
-    confidentialitate: (s) => {
-      const m = d.motor === 'chatgpt' ? 'OpenAI (ChatGPT)' : 'Anthropic (Claude)';
-      return [h('ul', { className: 'set-puncte' }, [
-        t('s.conf.pc'), s.mod === 'local' ? t('s.conf.motor.local') : t('s.conf.motor', m), t('s.conf.local'), t('s.conf.voce'), t('s.conf.trezire'), t('s.conf.telefon'), t('s.conf.ecran'), t('s.conf.vreme'), t('s.conf.memorie'),
-      ].map((x) => h('li', { textContent: x }))),
-      rand(t('s.conf.doarlocal'), t('s.conf.doarlocal.nota'), comutator(s.mod === 'local', (x) => pune({ mod: x ? 'local' : 'automat' }), !d.local.disponibil && s.mod !== 'local'))];
-    },
+    // Harta a ce pleacă de pe calculator, alegerile, acordurile, exportul și „Șterge tot” (setari-legal.mjs).
+    confidentialitate: (s) => PARTI_LEGAL.confidentialitate(s, u, [rand(t('s.conf.doarlocal'), t('s.conf.doarlocal.nota'), comutator(s.mod === 'local', (x) => pune({ mod: x ? 'local' : 'automat' }), !d.local.disponibil && s.mod !== 'local'))]),
     despre: () => [
       h('p', { className: 'set-versiune' }, 'Jarvis ', h('b', { textContent: d.versiune })),
       d.pagina ? h('p', {}, h('a', { href: d.pagina.replace(/\/+$/, '') + '/releases', target: '_blank', rel: 'noopener noreferrer', textContent: t('s.despre.actualizari') }), h('span', { className: 'nota', textContent: ' ' + t('s.despre.actualizari.nota') })) : null,
       d.pagina ? h('p', {}, h('a', { href: d.pagina, target: '_blank', rel: 'noopener noreferrer', textContent: t('s.despre.pagina') })) : null,
-      h('h3', { textContent: t('s.despre.licente') }),
-      h('ul', { className: 'set-puncte' }, ['s.lic.jarvis', 's.lic.node', 's.lic.motoare', 's.lic.trezire', 's.lic.vreme', 's.lic.local'].map((k) => h('li', { textContent: t(k) }))),
+      ...PARTI_LEGAL.despre(d.setari, u), // eticheta „asistent AI” și licențele, din licente.json
     ],
   };
 

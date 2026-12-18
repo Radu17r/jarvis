@@ -1,0 +1,47 @@
+// Costul spus înainte de o lucrare mare: tokeni, dolari și timp, înainte de orice cerere de nivel 3 sau mai mare, de o rulare Claude Code sau de o lucrare de noapte.
+// Când estimarea trece de pragul ales în Setări (și se plătește din creditul API), Jarvis întreabă înainte să pornească. Pe abonament spune doar cât ar fi echivalentul.
+// Estimarea pornește de la un tabel pe nivel și se ajustează după ce au costat de fapt cererile de același nivel și model din istoric.
+
+// Dolari pe un milion de tokeni (intrare, ieșire), doar pentru estimare. Aceleași cifre ca în tura de noapte.
+export const PRETURI = { 'Haiku 5.5': [0.10, 0.50], 'Sonnet 5.5': [2, 10], 'Opus 5.5': [4, 20], 'Fable 5.2': [10, 50] };
+// Tokeni tipici pe nivel (intrare cu tot contextul și uneltele, ieșire) și minute.
+export const TIPIC = { 1: { tokeni: 12_000, min: 0.2 }, 2: { tokeni: 30_000, min: 0.5 }, 3: { tokeni: 120_000, min: 3 }, 4: { tokeni: 250_000, min: 6 }, 5: { tokeni: 700_000, min: 20 } };
+const IESIRE = 0.12; // cam atât din tokeni sunt scriși de model; restul sunt citiți
+const rot = (n, z = 2) => Math.round(n * 10 ** z) / 10 ** z;
+const mediana = (l) => { const s = [...l].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+/** Costul unui număr de tokeni pe un model, în dolari. */
+export const costTokeni = (model, tokeni) => { const [i, o] = PRETURI[model] ?? PRETURI['Sonnet 5.5']; return (tokeni * (1 - IESIRE) * i + tokeni * IESIRE * o) / 1e6; };
+
+/**
+ * Estimarea unei cereri după decizia routerului: { nivel, model, portofel }. `istoric`: schimburile trecute, cu nivel, model, portofel, cost.
+ * Întoarce { tokeni, cost, minute, model, portofel, dinIstoric, cate } sau null sub nivelul 3 (cererile mici nu se estimează).
+ */
+export function estimeaza(d, istoric = []) {
+  const nivel = Number(d?.nivel); if (!(nivel >= 3) || !d.model || d.model === 'Fără model' || d.model === 'Local') return null;
+  const tip = TIPIC[Math.min(5, nivel)], baza = costTokeni(d.model, tip.tokeni);
+  // Ce au costat de fapt cererile la fel (același nivel și model, plătite din credit), din ultimele luni: mediana, ca o cerere neobișnuită să nu strice estimarea.
+  const la = istoric.filter((x) => x && !x.eroare && x.nivel === nivel && x.model === d.model && x.portofel === 'api' && Number(x.cost) > 0).slice(-30).map((x) => Number(x.cost));
+  const cost = la.length >= 3 ? mediana(la) : baza;
+  const tokeni = Math.round(la.length >= 3 ? tip.tokeni * (cost / baza) : tip.tokeni);
+  return { tokeni, cost: rot(cost, cost < 0.1 ? 3 : 2), minute: tip.min, model: d.model, portofel: d.portofel ?? '', dinIstoric: la.length >= 3, cate: la.length };
+}
+
+/** O rulare Claude Code: multe ture, citire de fișiere. Pe abonament nu costă nimic în plus; echivalentul se spune doar ca informație. */
+export function estimeazaCC(model = 'Opus 5.5', portofel = 'abonament', istoricCC = []) {
+  const la = istoricCC.map((x) => Number(x.cost ?? x.echivalent)).filter((x) => x > 0).slice(-20);
+  const cost = la.length >= 3 ? mediana(la) : costTokeni(model, 1_500_000), min = istoricCC.map((x) => Number(x.durataSec)).filter((x) => x > 0).slice(-20);
+  return { tokeni: Math.round(cost / costTokeni(model, 1) ), cost: rot(cost), minute: min.length >= 3 ? Math.max(1, Math.round(mediana(min) / 60)) : 15, model, portofel, dinIstoric: la.length >= 3, cate: la.length };
+}
+
+/** Trebuie întrebat? Doar când se plătește chiar din creditul API și estimarea trece de prag. */
+export const trebuieIntrebat = (e, { intrebaCost = true, pragCost = 0.5 } = {}) => !!e && intrebaCost && e.portofel === 'api' && e.cost > pragCost;
+
+const mii = (n) => (n >= 1e6 ? rot(n / 1e6, 1) + ' milioane' : n >= 1000 ? Math.round(n / 1000) + ' de mii' : String(n));
+const minuteText = (m) => (m < 1 ? 'sub un minut' : m < 60 ? `cam ${Math.round(m)} ${Math.round(m) === 1 ? 'minut' : 'minute'}` : `cam ${rot(m / 60, 1)} ore`);
+/** Estimarea într-o frază, pentru cardul de acord și pentru sub răspuns. */
+export function textEstimare(e) {
+  if (!e) return '';
+  const bani = e.portofel === 'api' ? `cam ${e.cost < 0.1 ? e.cost.toFixed(3) : e.cost.toFixed(2)} $ din creditul API` : `pe abonament (echivalent cam ${e.cost.toFixed(2)} $)`;
+  return `Estimare: ${bani}, ~${mii(e.tokeni)} tokeni, ${minuteText(e.minute)}, cu ${e.model}${e.dinIstoric ? `, după ${e.cate} cereri asemănătoare` : ''}.`;
+}

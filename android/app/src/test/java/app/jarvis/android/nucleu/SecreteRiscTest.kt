@@ -79,7 +79,10 @@ class SecreteRiscTest {
 
     @Test fun enterCereAcordInAfaraCautarii() {
         for (c in listOf("Mesaj", "entry", "Scrie un mesaj", "", "comentariu")) assertTrue(c, Risc.cereAcord("ecran.tasta", c))
-        for (c in listOf("Caută", "Search or type URL", "search_src_text", "Căutare în setări", "url_bar")) assertFalse(c, Risc.cereAcord("ecran.tasta", c))
+        for (c in listOf("Caută", "search_src_text", "Căutare în setări")) assertFalse(c, Risc.cereAcord("ecran.tasta", c))
+        // R9: în bara de adrese Enter deschide o adresă care poate duce afară ce s-a citit: cere acord, ca și scrisul acolo.
+        for (c in listOf("Search or type URL", "url_bar", "Introdu adresa")) { assertTrue(c, Risc.cereAcord("ecran.tasta", c)); assertTrue(c, Risc.cereAcord("ecran.scrie", c)) }
+        assertFalse(Risc.cereAcord("ecran.scrie", "Scrie un mesaj"))
         assertTrue(Risc.cereAcord("ecran.apasa-lung", "Șterge")); assertFalse(Risc.cereAcord("ecran.apasa-lung", "Poza 3"))
     }
 

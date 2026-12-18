@@ -3,6 +3,9 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PRIVAT } from './config.mjs';
+import { anteteAcces } from './acces-local.mjs';
+
+import { marcheazaText } from './eticheta-ai.mjs';
 import { dosarIesire, rezultate, setariNoapte, ziua } from './noapte.mjs';
 
 const F_ULTIM = join(PRIVAT, 'noapte', 'brief.json');
@@ -12,14 +15,15 @@ const cate = (n, unu, multe) => (n === 1 ? unu : `${n} ${multe}`);
 /* ---------- Vremea, pe scurt ---------- */
 /** Din tabelul uneltei prognoza: prima zi, într-un rând. Null dacă tabelul nu arată cum ne așteptăm. */
 export function vremePeScurt(tabel) {
-  const linii = String(tabel ?? '').split('\n'), loc = linii[0]?.split(',')[0]?.trim(); let zile = 0; const ore = [];
-  for (const l of linii.slice(1)) { if (/^\d{4}-\d\d-\d\d,/.test(l)) { if (++zile > 1) break; continue; } const c = l.split('|').map((x) => x.trim()); if (c.length >= 7 && /^\d\d:\d\d$/.test(c[0])) ore.push({ ora: c[0], t: +c[1], ploaie: +c[2], nori: +c[3], vant: +c[4], rafale: +c[5], din: c[6] }); }
+  const linii = String(tabel ?? '').split('\n'), loc = linii[0]?.split(',')[0]?.trim(); let zile = 0, soare = null; const ore = [];
+  for (const l of linii.slice(1)) { if (/^\d{4}-\d\d-\d\d,/.test(l)) { if (++zile > 1) break; soare = l.match(/răsărit (\d\d):(\d\d), apus (\d\d):(\d\d)/); continue; } const c = l.split('|').map((x) => x.trim()); if (c.length >= 7 && /^\d\d:\d\d$/.test(c[0])) ore.push({ ora: c[0], t: +c[1], ploaie: +c[2], nori: +c[3], vant: +c[4], rafale: +c[5], din: c[6] }); }
   if (!loc || !ore.length || ore.some((o) => Number.isNaN(o.t))) return null;
   const t = ore.map((o) => o.t), ploaie = Math.max(...ore.map((o) => o.ploaie || 0)), vant = ore.reduce((a, b) => (b.vant > a.vant ? b : a)), nori = Math.round(ore.reduce((s, o) => s + (o.nori || 0), 0) / ore.length);
-  // Pentru filmat contează lumina și ploaia: orele cu ploaie sub 30% și nori sub 70%.
-  const bune = ore.filter((o) => (o.ploaie || 0) < 30 && (o.nori || 0) < 70).map((o) => o.ora);
+  // Pentru filmat contează lumina și ploaia: orele cu ploaie sub 30% și nori sub 70%, dar numai cele cu lumină (de la o oră înainte de răsărit până la apus).
+  const minute = (h, m) => +h * 60 + +m, zi = soare ? [minute(soare[1], soare[2]) - 60, minute(soare[3], soare[4])] : null, cuLumina = (o) => { if (!zi) return true; const m = minute(...o.ora.split(':')); return m >= zi[0] && m < zi[1]; };
+  const bune = ore.filter((o) => cuLumina(o) && (o.ploaie || 0) < 30 && (o.nori || 0) < 70).map((o) => o.ora);
   return { loc, text: `${loc}: ${Math.min(...t)}–${Math.max(...t)} °C, ploaie cel mult ${ploaie}%, nori în medie ${nori}%, vânt până la ${vant.vant} kn din ${vant.din}${vant.rafale ? ` (rafale ${vant.rafale})` : ''}.`,
-    filmare: ploaie >= 60 ? 'Zi cu ploaie: filmările afară sunt riscante.' : bune.length ? `Pentru filmat afară, cele mai bune ore: ${bune[0]}–${bune.at(-1)}.` : 'Cer acoperit toată ziua: lumină plată pentru filmat afară.' };
+    filmare: ploaie >= 60 ? 'Zi cu ploaie: filmările afară sunt riscante.' : bune.length === 1 ? `Pentru filmat afară, cea mai bună oră: în jur de ${bune[0]}.` : bune.length ? `Pentru filmat afară, cele mai bune ore: ${bune[0]}–${bune.at(-1)}.` : 'Cer acoperit toată ziua: lumină plată pentru filmat afară.' };
 }
 
 /* ---------- Creditul și planul ---------- */
@@ -108,7 +112,7 @@ export function faBrief(deps = {}, { acum = Date.now() } = {}) {
     ]);
     const b = compune({ zi, noapte, idei: idei.idei, laTine, acorduri: await incearca(() => deps.acorduri?.(), []), vreme: vremePeScurt(vremeBrut), credit: creditPeScurt(st), mailuri, turaPornita: s.pornit, sectiuni: await incearca(() => deps.sectiuni?.(), []) });
     const dosar = join(dosarIesire(s), zi), cale = join(dosar, 'briefing.md');
-    let scris = cale; try { mkdirSync(dosar, { recursive: true }); writeFileSync(cale, b.text); } catch { scris = null; }
+    let scris = cale; try { mkdirSync(dosar, { recursive: true }); writeFileSync(cale, marcheazaText(b.text)); } catch { scris = null; } // fișierul spune că l-a scris un asistent AI
     const o = { v: 1, zi, la: new Date(acum).toISOString(), cale: scris, scurt: b.scurt, text: b.text, cost: Math.round((idei.cost || 0) * 1e4) / 1e4 };
     mkdirSync(join(PRIVAT, 'noapte'), { recursive: true }); writeFileSync(F_ULTIM + '.nou', JSON.stringify(o)); renameSync(F_ULTIM + '.nou', F_ULTIM);
     return o;
@@ -133,7 +137,7 @@ export function porneste({ anunta, jurnal = console.error, ...deps }) {
 // Unealta rulează în procesul de unelte al motorului; briefingul îl face serverul (el are conturile și ceasurile). Dacă serverul nu răspunde, rămâne ultimul făcut.
 async function deLaServer(proaspat) {
   try { const port = Number(readFileSync(join(PRIVAT, 'port.txt'), 'utf8')); if (!(port > 0)) return null;
-    const r = await fetch(`http://127.0.0.1:${port}/api/punte`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-jarvis': '1' }, body: JSON.stringify({ ce: 'brief', date: { proaspat } }), signal: AbortSignal.timeout(120_000) });
+    const r = await fetch(`http://127.0.0.1:${port}/api/punte`, { method: 'POST', headers: { 'content-type': 'application/json', ...anteteAcces(PRIVAT) }, body: JSON.stringify({ ce: 'brief', date: { proaspat } }), signal: AbortSignal.timeout(120_000) });
     return r.ok ? (await r.json()).brief ?? null : null; } catch { return null; }
 }
 /** Unealta lui Jarvis: „Jarvis, briefing”. */

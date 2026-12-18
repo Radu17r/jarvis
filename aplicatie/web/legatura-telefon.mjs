@@ -35,6 +35,7 @@ export function uita() {
 
 const numeAparat = () => { const u = globalThis.navigator?.userAgent ?? ''; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : 'Telefon'; };
 
+/** Leagă telefonul și întoarce codul scurt (M6), de arătat omului: pe calculator trebuie să apară același. */
 export async function imperecheaza(cod) {
   let citit; try { citit = C.citesteCod(cod); } catch { throw new Error(T('tel.e.intreg')); } // cripto.mjs e comun cu calculatorul și nu știe de limbi
   const { canal, secret } = citit, ki = await C.cheiImperechere(canal, secret);
@@ -56,7 +57,7 @@ export async function imperecheaza(cod) {
     if (y.cod !== 200) break;
     for (const m of y.r?.mesaje ?? []) {
       s.id = Math.max(s.id, m.i);
-      try { const p = await C.desigileaza(kP, canal, 'pt', m.d); if (p.n > s.nP) { s.nP = p.n; if (p.date?.l?.some((e) => e.imp)) { const vechi = citeste(); mem().setItem(CHEIE, JSON.stringify(s)); scos = null; if (vechi && vechi.canal !== canal) cere({ a: 'sterge', canal: vechi.canal }, vechi.tok, 8000).catch(() => {}); return; } } } catch {}
+      try { const p = await C.desigileaza(kP, canal, 'pt', m.d); if (p.n > s.nP) { s.nP = p.n; if (p.date?.l?.some((e) => e.imp)) { const vechi = citeste(); mem().setItem(CHEIE, JSON.stringify(s)); scos = null; if (vechi && vechi.canal !== canal) cere({ a: 'sterge', canal: vechi.canal }, vechi.tok, 8000).catch(() => {}); return C.codScurt(s.kTP, s.kPT); } } } catch {}
     }
   }
   cere({ a: 'sterge', canal }, tok, 8000).catch(() => {});

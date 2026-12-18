@@ -203,7 +203,11 @@ export function gaseste(nume, d = citeste()) {
   const are = (t) => { const s = simplu(t), ale = s.split(/[^a-z0-9]+/); return s.includes(q) || (cuvinte.length > 0 && cuvinte.every((w) => ale.some((x) => seamana(w, x)))); };
   const r = [];
   for (const c of d.clienti) { const totClientul = are(c.nume); for (const p of c.proiecte) if (totClientul || are(p.titlu)) r.push({ client: c, proiect: p }); if (totClientul && !c.proiecte.length) r.push({ client: c, proiect: null }); }
-  return r;
+  if (r.length) return r;
+  // „Studio Exemplu la Reclamă de primăvară”: clientul și proiectul spuse împreună. Fiecare bucată trebuie să se potrivească la client sau la proiect.
+  const bucati = q.split(/ (?:la|pentru|pe|din|cu) /).map((b) => b.trim()).filter(Boolean); if (bucati.length < 2 || bucati.length > 3) return r;
+  const parti = bucati.map((b) => gaseste(b, d)); if (parti.some((l) => !l.length)) return r;
+  return parti[0].filter((x) => parti.every((l) => l.some((y) => y.client === x.client && y.proiect === x.proiect)));
 }
 export function textRunde(nume) {
   const l = gaseste(nume); if (!l.length) return `Nu găsesc niciun client sau proiect cu numele „${curat(nume, 60)}”.`;

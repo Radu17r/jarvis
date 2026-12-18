@@ -3,6 +3,7 @@
 // Mesajele sunt ciorne de copiat: de aici nu se trimite nimic.
 import { limba, loc, t as T, tn } from './i18n.mjs';
 import './texte-evidenta.mjs';
+import { randOre } from './teren.mjs'; // orele și tariful real pe oră (Teren › Ore)
 
 const $ = (s) => document.querySelector(s);
 export const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii.flat(Infinity).filter((x) => x != null && x !== false)); return e; };
@@ -78,6 +79,7 @@ export async function clienti({ cere, pePC, alege }) {
     [pePC && alege ? buton(T('k.contract.alege'), async () => { try { const f = (await alege('contract')).fisier; if (f) schimba.pune('contract', f); } catch (e) { stare.textContent = e.message; } }, 'intreaba') : null, sterge('p' + p.id, T('k.pr.sterge'), () => fa('proiect-sterge', { client: c.id, id: p.id }))]);
     return h('li', { className: 'st-proiect' + (p.incheiat ? ' inchis' : '') }, h('b', { textContent: p.titlu + (p.incheiat ? ` (${T('k.pr.incheiat.scurt')})` : '') }),
       h('p', { className: 'stadiu', textContent: p.oferta ? T('k.of.rand', bani(p.oferta.suma, p.oferta.moneda), stareaOfertei(p.oferta.stare)) + (p.oferta.data ? ' · ' + ziua(p.oferta.data) : '') : T('k.of.lipsa') }),
+      (() => { const o = randOre(d.ore?.find((x) => x.id === p.id)); return o ? h('p', { className: 'stadiu', textContent: o }) : null; })(),
       h('p', {}, semne, ' ', T('k.runde', textRunde(r))), r.extra ? nota(T('k.runde.extra.motiv', r.motiv)) : null,
       nota(pePC ? (p.contract ? T('k.contract', p.contract) : T('k.contract.lipsa')) : p.areContract ? T('k.contract.pc') : T('k.contract.lipsa')),
       h('div', { className: 'butoane' }, r.ramase ? buton(T('k.runde.foloseste'), () => fa('runda', { client: c.id, proiect: p.id, fel: 'foloseste' })) : null, r.folosite || r.extra ? buton(T('k.runde.anuleaza'), () => fa('runda', { client: c.id, proiect: p.id, fel: 'anuleaza' }), 'intreaba') : null),

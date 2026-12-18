@@ -44,6 +44,13 @@ export async function cheiSesiune(canal, secret, comun, secretTel) {
   return { tp: b64(o.subarray(0, 32)), pt: b64(o.subarray(32)) };
 }
 
+// M6: codul scurt al legăturii, din cheile de sesiune. Apare pe telefon și pe calculator; omul îl confirmă pe calculator.
+// Cine a furat codul QR și s-a legat primul vede alt cod pe telefonul lui decât nimic pe al tău: nu ai ce confirma.
+export async function codScurt(kTP, kPT) {
+  const h = new Uint8Array(await s.digest('SHA-256', te.encode(`${VERSIUNE}|cod|${kTP}|${kPT}`))), n = new DataView(h.buffer).getUint32(0) % 1_000_000, t = String(n).padStart(6, '0');
+  return t.slice(0, 3) + ' ' + t.slice(3);
+}
+
 // Contor bazat pe timp, strict crescător: spune și cât de vechi e mesajul, și că nu a mai fost văzut.
 export const urmator = (ultim, acum = Date.now()) => Math.max(Math.floor(acum), (ultim || 0) + 1);
 const aad = (canal, dir, n) => te.encode(`${VERSIUNE}|${canal}|${dir}|${n}`);

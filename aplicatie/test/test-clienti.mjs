@@ -100,7 +100,7 @@ test('briefingul de dimineață are secțiunea Clienți, cu ce e scadent, și o 
   const { compune } = await import('../brief.mjs'), b = compune({ zi: '2026-03-16', sectiuni: sec });
   assert.match(b.text, /\n## Clienți\n- Factura EX-001 \(Studio Exemplu\), 2\.500 RON, e restantă de 6 zile\.\n/); assert.match(b.scurt, /La clienți ai un lucru pentru azi\./);
   assert.doesNotMatch(compune({ zi: '2026-03-16' }).text, /Clienți/); gol(); assert.deepEqual(S.sectiuniBrief(ACUM), []);
-  assert.match(sursa('punte-server.mjs'), /sectiuni: \(\) => sectiuniBrief\(\)/); assert.match(sursa('brief.mjs'), /sectiuni: await incearca\(\(\) => deps\.sectiuni\?\.\(\), \[\]\)/);
+  assert.match(sursa('punte-server.mjs'), /sectiuni: (async )?\(\) => (\[\.\.\.)?sectiuniBrief\(\)/); assert.match(sursa('brief.mjs'), /sectiuni: await incearca\(\(\) => deps\.sectiuni\?\.\(\), \[\]\)/);
 });
 
 const CSV = `Client;Persoană;Email;Proiect;Ofertă;Data ofertei;Stare;Contract;Runde;Factură;Suma facturii;Scadență;Plătită;Următoarea acțiune;Până la
@@ -145,6 +145,8 @@ test('cu voce, fără model: „ce facturi am neîncasate?” și „câte runde
   assert.equal(K.raspunsDirect('Hey Jarvis, câte runde de revizie mai are clipul de prezentare', ACUM), 'Clip de prezentare (Studio Exemplu): mai are 2 runde de revizie din 3.');
   for (let i = 0; i < 2; i++) K.schimba('runda', { client: c, proiect: p, fel: 'foloseste' }, opt);
   assert.equal(K.raspunsDirect('câte runde mai are la clip de prezentare?', ACUM), 'Clip de prezentare (Studio Exemplu): nu mai are runde de revizie, le-a folosit pe toate cele 3; o rundă în plus se dă doar motivat.');
+  // Clientul și proiectul spuse împreună: se potrivește proiectul acela, nu „nu găsesc”.
+  assert.equal(K.raspunsDirect('câte runde de revizie mai are Studio Exemplu la clipul de prezentare?', ACUM), 'Clip de prezentare (Studio Exemplu): nu mai are runde de revizie, le-a folosit pe toate cele 3; o rundă în plus se dă doar motivat.'); assert.match(K.raspunsDirect('câte runde mai are Studio Exemplu la Firma Necunoscută?', ACUM), /^Nu găsesc/);
   assert.match(K.raspunsDirect('câte runde mai are Firma Necunoscută?', ACUM), /^Nu găsesc niciun client sau proiect cu numele/); assert.match(K.raspunsDirect('câte runde mai are', ACUM), /Spune-mi clientul sau proiectul/);
   // Cererile obișnuite nu sunt oprite aici.
   for (const alt of ['scrie o factură pentru Studio Exemplu', 'ce vreme e mâine', 'trimite facturile neîncasate la contabil și apoi fă un rezumat lung cu tot ce s-a întâmplat luna asta la fiecare client în parte', 'câte runde are un meci de box']) assert.equal(K.raspunsDirect(alt, ACUM), null, alt);

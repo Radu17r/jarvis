@@ -128,7 +128,10 @@ function deschidePlayer(p0) {
   }
   const sari = (sec, canta = !video.paused) => { let n = p.segmente.findIndex((s) => sec < s.de + s.dur); if (n < 0) n = p.segmente.length - 1; if (n === seg && video.src) { video.currentTime = sec - p.segmente[n].de; return; } arata(n, Math.max(0, sec - p.segmente[n].de), canta); };
   const scrieCeas = () => { ceas.textContent = `${timecod(acum(), p.fps)} / ${p.tcDurata}`; if (document.activeElement !== cursor) cursor.value = Math.floor(acum()); };
-  video.ontimeupdate = scrieCeas; video.onplay = () => { pornitDeOm = true; };
+  // Telecomanda (Teren): pe calculator, playerul își spune starea, ca telefonul să-l poată porni, opri și muta.
+  let spusLa = 0; const spuneTc = (acum0 = false) => { if (!o.pePC || (!acum0 && Date.now() - spusLa < 3000)) return; spusLa = Date.now(); o.local('/api/teren', { ce: 'tc-stare', date: { id: p.id, nume: p.nume, sec: acum(), durata: p.durata, canta: !video.paused, timecod: timecod(acum(), p.fps) } }).catch(() => {}); };
+  video.ontimeupdate = () => { scrieCeas(); spuneTc(); }; video.onplay = () => { pornitDeOm = true; spuneTc(true); }; video.onpause = () => spuneTc(true); video.onseeked = () => spuneTc(true);
+  const ceasTc = o.pePC ? setInterval(() => spuneTc(true), 45_000) : null; // și pe pauză, ca telefonul să știe că previzualizarea e tot deschisă
   video.onended = () => { if (seg + 1 < p.segmente.length) arata(seg + 1, 0, pornitDeOm); };
   cursor.oninput = () => sari(Number(cursor.value));
 
@@ -163,8 +166,9 @@ function deschidePlayer(p0) {
   const lan = S.lan ? buton(t('md.pl.lan'), async () => { const r = await incearca(() => cere('previz-link', { id: p.id })); legatura.replaceChildren(...(r?.link ? [...(S.retea?.privata === false ? [h('strong', { className: 'md-atentie', textContent: t('md.pl.lan.atentie') + ' ' })] : []), t('md.pl.lan.nota') + ' ', h('a', { href: r.link, target: '_blank', rel: 'noopener noreferrer', textContent: r.link })] : [t('md.pl.lan.fara')])); }, 'intreaba') : null;
   corp.replaceChildren(h('div', { className: 'butoane' }, buton(t('md.pl.inapoi'), () => { inchidePlayer(); deseneaza(); }, 'intreaba')), h('h3', { textContent: p.nume }), video, ceas, cursor,
     h('div', { className: 'md-forma' }, text, h('div', { className: 'butoane' }, semn, dicteaza, trimite, aprob)), sub, h('h3', { textContent: t('md.pl.note') }), note, lan ? h('div', { className: 'butoane' }, lan) : null, legatura);
-  player = { id: p.id, aduLaZi, inchide() { rec?.abort?.(); video.pause(); video.removeAttribute('src'); video.load?.(); for (const u of adrese.values()) URL.revokeObjectURL(u); adrese.clear(); } };
-  aduLaZi(p); scrieCeas(); arata(0); $('#sertar').scrollTop = 0;
+  const comanda = (c) => { if (c.id && c.id !== p.id) return; if (c.fel === 'canta') { pornitDeOm = true; video.play().catch(() => {}); } else if (c.fel === 'pauza') video.pause(); else if (c.fel === 'sari') sari(Math.max(0, Math.min(p.durata, Number(c.sec) || 0))); else if (c.fel === 'inapoi' || c.fel === 'inainte') sari(Math.max(0, Math.min(p.durata, acum() + (c.fel === 'inapoi' ? -5 : 5)))); };
+  player = { id: p.id, aduLaZi, comanda, inchide() { clearInterval(ceasTc); if (o.pePC) o.local('/api/teren', { ce: 'tc-stare', date: {} }).catch(() => {}); rec?.abort?.(); video.pause(); video.removeAttribute('src'); video.load?.(); for (const u of adrese.values()) URL.revokeObjectURL(u); adrese.clear(); } };
+  aduLaZi(p); scrieCeas(); arata(0); spuneTc(true); $('#sertar').scrollTop = 0;
 }
 
 /* ---------- Spațiu ---------- */
@@ -237,6 +241,8 @@ export function eveniment(e) {
   if (document.activeElement?.matches?.('#sertar textarea, #sertar input:not([type="checkbox"])') && !player) return; // nu redesenăm peste ce scrie omul
   clearTimeout(ceasReincarcare); ceasReincarcare = setTimeout(incarca, 600);
 }
+/** O comandă de la telecomanda de pe telefon (Teren), pentru previzualizarea deschisă acum pe calculator. */
+export function telecomanda(c) { if (c && player?.comanda) player.comanda(c); }
 /** Un anunț al Studioului în conversație primește un buton care deschide fila lui. */
 export function laAnunt(e, el) {
   const f = { 'media-randari': 'randari', 'media-previz': 'previz', 'media-disc': 'disc', 'media-filmare': 'filmare' }[e?.panou]; if (!f || !el) return;

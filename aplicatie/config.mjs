@@ -93,4 +93,18 @@ export async function scrieCheia(m, valoare) {
   await ps(`$k = [Console]::In.ReadToEnd().Trim(); ConvertTo-SecureString $k -AsPlainText -Force | ConvertFrom-SecureString | Set-Content -LiteralPath '${cale(m).replace(/'/g, "''")}'`, valoare);
   citite[m] = valoare;
 }
+/**
+ * M7: o cheie de 32 de octeți pentru un fișier de pe disc (de exemplu telefoane.json), ținută criptată de Windows (DPAPI) pentru acest utilizator.
+ * Fără PowerShell (teste, alt sistem) întoarce null, iar fișierul rămâne cum era.
+ */
+export async function cheieDisc(nume) {
+  const f = join(PRIVAT, `${nume}.cheie`), q = f.replace(/'/g, "''");
+  try {
+    if (existsSync(f)) { const h = await ps(`$s = Get-Content -LiteralPath '${q}' | ConvertTo-SecureString; [Net.NetworkCredential]::new('', $s).Password`); return /^[0-9a-f]{64}$/.test(h) ? Buffer.from(h, 'hex') : null; }
+    const h = (await import('node:crypto')).randomBytes(32).toString('hex');
+    mkdirSync(PRIVAT, { recursive: true });
+    await ps(`$k = [Console]::In.ReadToEnd().Trim(); ConvertTo-SecureString $k -AsPlainText -Force | ConvertFrom-SecureString | Set-Content -LiteralPath '${q}'`, h);
+    return Buffer.from(h, 'hex');
+  } catch { return null; }
+}
 export function stergeCheia(m) { if (!CHEI[m]) return; delete citite[m]; rmSync(cale(m), { force: true }); }

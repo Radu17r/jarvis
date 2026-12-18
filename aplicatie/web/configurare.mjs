@@ -103,7 +103,12 @@ const ECRANE = [
         const { link, expira } = await trimite('/api/telefon/nou'), qr = h('canvas', { role: 'img', 'aria-label': T('c.tel.qr') }), cate = c.telefoane.length; deseneaza(qr, link);
         zona.replaceChildren(qr, h('div', {}, h('ol', {}, h('li', { textContent: T('c.tel.pas1') }), h('li', { textContent: T('c.tel.pas2') }), h('li', { textContent: T('c.tel.pas3') })),
           p(T('c.tel.expira', new Date(expira).toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' })), 'nota'), buton(T('c.tel.copiaza'), (e) => navigator.clipboard.writeText(link).then(() => { e.target.textContent = T('c.tel.copiat'); }))));
-        ceas = setInterval(async () => { try { c = await (await fetch('/api/config')).json(); } catch { return; } if (c.telefoane.length > cate) { clearInterval(ceas); zona.replaceChildren(p(T('c.tel.conectat'), 'bine')); arataLista(); } else if (Date.now() > new Date(expira)) { clearInterval(ceas); arata(4); } }, 2000);
+        ceas = setInterval(async () => { try { c = await (await fetch('/api/config')).json(); } catch { return; }
+          // M6: legătura nouă se confirmă aici, după codul scurt arătat și pe telefon.
+          const nouT = (c.telefoaneDeConfirmat ?? [])[0];
+          if (nouT && !zona.querySelector('.confirma-cod')) { const raspunde = async (da) => { try { c = await trimite('/api/telefon/confirma', { id: nouT.id, da }); } catch (e) { gresit.textContent = e.message; } };
+            zona.replaceChildren(h('div', { className: 'confirma-cod' }, p(T('c.tel.confirma', nouT.cod)), buton(T('c.tel.da'), () => raspunde(true)), buton(T('c.tel.nu'), async () => { await raspunde(false); clearInterval(ceas); arata(4); }))); return; }
+          if (c.telefoane.length > cate) { clearInterval(ceas); zona.replaceChildren(p(T('c.tel.conectat'), 'bine')); arataLista(); } else if (Date.now() > new Date(expira)) { clearInterval(ceas); arata(4); } }, 2000);
       } catch (e) { gresit.textContent = e.message; nou.disabled = false; }
     });
     zona.append(nou); arataLista();

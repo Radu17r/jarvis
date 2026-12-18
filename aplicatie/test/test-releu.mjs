@@ -125,7 +125,7 @@ async function lume({ limite, invitatie = INVITATIE } = {}) {
   return w;
 }
 async function pereche(o) {
-  const w = await lume(o); w.imp = await w.pc.imperechere('Telefon de test'); await imperecheaza(w.imp.link);
+  const w = await lume(o); w.imp = await w.pc.imperechere('Telefon de test'); w.cod = await imperecheaza(w.imp.link); await w.pc.confirma(w.imp.id, true);
   w.leg = creeazaLegatura({ laStare: (s) => w.stari.push(s) });
   return w;
 }
@@ -162,7 +162,12 @@ test('împerechere: codul stă doar în fragment, apoi cheia se schimbă', async
   const w = await lume(), { id, link, expira } = await w.pc.imperechere('Telefonul meu'), cod = link.split('#')[1];
   assert.ok(link.startsWith(w.url + '/#')); assert.equal(cod.length, 32); assert.ok(expira - Date.now() > 9 * 60_000 && expira - Date.now() <= 10 * 60_000);
   assert.deepEqual(w.pc.dispozitive(), [], 'înainte de telefon nu apare niciun dispozitiv');
-  assert.equal(esteImperecheat(), false); await imperecheaza(link); assert.equal(esteImperecheat(), true);
+  assert.equal(esteImperecheat(), false); const scurt = await imperecheaza(link); assert.equal(esteImperecheat(), true);
+  // M6: până la confirmarea pe calculator telefonul nu poate cere nimic; calculatorul arată același cod scurt ca telefonul.
+  assert.match(scurt, /^\d{3} \d{3}$/); assert.deepEqual(w.pc.dispozitive(), []); assert.deepEqual(w.pc.deConfirmat().map((x) => [x.id, x.cod]), [[id, scurt]]);
+  { const leg = creeazaLegatura({ laStare: () => {} }); w.gest = async (c, emite) => emite({ tip: 'stare', versiune: 'nu trebuia' }); await assert.rejects(leg.stare(), (e) => e.message.includes('Confirmă legătura pe calculator') && e.message.includes(scurt)); leg.inchide(); }
+  await assert.rejects(w.pc.confirma('alt-id', true), /Nu e nicio legătură/);
+  await w.pc.confirma(id, true); assert.deepEqual(w.pc.deConfirmat(), []);
   const [d] = w.pc.dispozitive(); assert.equal(d.id, id); assert.equal(d.nume, 'Telefonul meu'); assert.ok(d.vazut > 0);
   const t = w.fisier().telefoane[0]; assert.equal(t.stare, 'legat'); assert.ok(!('secret' in t) && !('privat' in t), 'secretul din cod se șterge după împerechere');
   const tot = JSON.stringify(w.jurnal), secret = C.b64(C.dinB64(cod).subarray(8));
@@ -171,6 +176,17 @@ test('împerechere: codul stă doar în fragment, apoi cheia se schimbă', async
   assert.notEqual(w.telStare().kTP, w.telStare().kPT);
   w.leg = creeazaLegatura({ laStare: (s) => w.stari.push(s) }); w.gest = async (c, emite) => emite({ tip: 'stare', versiune: 't' });
   assert.deepEqual(await w.leg.stare(), { versiune: 't' });
+});
+
+test('M7: cheile legăturii stau pe disc criptate; fișierul vechi, în clar, se rescrie criptat', async () => {
+  const { criptatDisc, decriptatDisc, creeazaReleu } = await import('../releu-pc.mjs'), k = C.aleator(32), d = mkdtempSync(join(tmpdir(), 'jarvis-m7-'));
+  const plic = criptatDisc(Buffer.from(k), JSON.stringify({ v: 1, telefoane: [{ kTP: 'SECRET-TP' }] })); assert.ok(!plic.includes('SECRET-TP')); assert.match(decriptatDisc(Buffer.from(k), plic), /SECRET-TP/);
+  assert.throws(() => decriptatDisc(Buffer.from(C.aleator(32)), plic), 'altă cheie nu deschide');
+  writeFileSync(join(d, 'telefoane.json'), JSON.stringify({ v: 1, telefoane: [{ id: 'x', canal: 'x', stare: 'legat', kTP: 'SECRET-TP', kPT: 'SECRET-PT', tok: 't', nT: 0, nP: 0, respinse: [], idPrimit: 0, nume: 'Vechi' }], deSters: [] }));
+  const r = creeazaReleu({ dosar: d, url: 'https://releu.invalid', invitatie: 'i', gestioneaza: async () => {}, cheieDisc: Buffer.from(k), fetch: async () => { throw new Error('fără rețea'); } });
+  r.opreste(); const pe = readFileSync(join(d, 'telefoane.json'), 'utf8'); assert.ok(!pe.includes('SECRET-TP') && !pe.includes('SECRET-PT'), 'rescris criptat'); assert.equal(JSON.parse(pe).v, 2);
+  assert.deepEqual(r.dispozitive().map((x) => x.nume), ['Vechi'], 'telefonul legat rămâne');
+  rmSync(d, { recursive: true, force: true });
 });
 
 test('a doua folosire a aceluiași cod este refuzată', async () => {

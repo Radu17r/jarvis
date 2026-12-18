@@ -56,6 +56,16 @@ export function laPlanPlin(d, s, plata = 'automat', plin = 'Abonamentul e plin a
 export const CERUT_MODELUL = 'ai cerut tu modelul';
 
 /**
+ * Modelul pe trepte: o lucrare de nivel 3 plătită din creditul API merge pe Sonnet 5.5 cu efort mare, la jumătate din prețul lui Opus.
+ * Rămâne pe Opus când modelul a fost cerut pe nume, când lucrează un agent (aplicațiile cer modelul mare) și la lucrul pas cu pas pe ecran sau pe telefon.
+ * Pe abonament nu se schimbă nimic. Motivul apare sub răspuns, în `dece`.
+ */
+export function treaptaDinCredit(d) {
+  if (d.nivel !== 3 || d.portofel !== 'api' || d.model !== 'Opus 5.5' || d.motiv === CERUT_MODELUL || d.agent || d.pc || d.telefon) return d;
+  return { ...d, model: 'Sonnet 5.5', effort: 'high', treapta: 2, dece: [d.dece, 'Sonnet 5.5 în loc de Opus 5.5, ca să țină creditul'].filter(Boolean).join('; ') };
+}
+
+/**
  * Utilizatorul spune cu vorbe din ce să se plătească: „folosește creditul”, „din cei 100$”, „treci pe credit”, „pe abonament”.
  * Întoarce { plata: 'api'|'abonament', permanent, doar } sau null. `doar` = cererea e numai comanda asta. Întrebările („cât mai am din credit?”) nu sunt comenzi.
  */

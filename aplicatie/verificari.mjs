@@ -103,7 +103,7 @@ export async function locuri({ buget = 15_000, acum = Date.now() } = {}) {
 
 /* ---------- Ștergerea, doar în Coșul de reciclare ---------- */
 /** Trimite în Coș fișierele și dosarele date. Întoarce câte au plecat; ce e ținut deschis de un program rămâne pe loc. */
-async function laCosWindows(cai) {
+export async function laCosWindows(cai) {
   const r = await ps("Add-Type -AssemblyName Microsoft.VisualBasic; $n = 0; foreach ($c in ([Console]::In.ReadToEnd() -split \"`n\")) { $c = $c.Trim(); if (-not $c) { continue }; try { if (Test-Path -LiteralPath $c -PathType Container) { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($c, 'OnlyErrorDialogs', 'SendToRecycleBin', 'ThrowException') } elseif (Test-Path -LiteralPath $c) { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($c, 'OnlyErrorDialogs', 'SendToRecycleBin', 'ThrowException') } else { continue }; $n++ } catch {} }; $n", cai.join('\n'), 600_000);
   return Number(r) || 0;
 }

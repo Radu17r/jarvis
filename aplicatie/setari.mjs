@@ -1,10 +1,12 @@
 // Setările din meniul Setări: valori implicite, verificare și ce are voie să schimbe telefonul.
 // Stau în config.json, la `setari`. Tot ce vine din interfață trece pe aici înainte să fie scris.
 import { existsSync } from 'node:fs';
-import { isAbsolute, resolve } from 'node:path';
-import { config, scrieSetari } from './config.mjs';
+import { isAbsolute, join, resolve } from 'node:path';
+import { PRIVAT, config, scrieSetari } from './config.mjs';
 import { DE_PE_TELEFON_MICI, IMPLICITE_MICI, verificaMici } from './setari-mici.mjs';
 import { IMPLICITE_INTERFATA, verificaInterfata } from './interfata.mjs';
+import { IMPLICITE_LEGAL, verificaLegal } from './legal-setari.mjs';
+import { DE_PE_TELEFON_IDEI, IMPLICITE_IDEI, verificaIdei } from './caracter.mjs';
 
 export const IMPLICITE = {
   limba: 'ro', tema: 'intunecat', text: 'normal',
@@ -17,15 +19,20 @@ export const IMPLICITE = {
   // Lucrul pe ecranul calculatorului (pc-control.mjs): pornit sau nu, cât de liber, tasta care îl oprește pe loc și semnele de pe ecran.
   pc: { pornit: true, nivel: 'intreaba', tasta: 'Ctrl+Alt+Esc', overlay: true },
   memorie: { rezumate: true, importAuto: true },
+  // Copiile din „Primite” (fișierele trase în chat) mai vechi de atâtea zile pleacă în Coșul de reciclare. 0 = niciodată.
+  primite: { zile: 0 },
   notificari: { retea: true, raport: true, plafon: true, sistem: false, acorduri: true },
   ...IMPLICITE_MICI, // sunetele și „nu deranja”
   ...IMPLICITE_INTERFATA, // HUD-ul, paleta de comenzi și „Ce e pe ecran” (interfata.mjs)
+  ...IMPLICITE_LEGAL, // confidențialitatea și înlocuirile pentru uz comercial (legal-setari.mjs)
+  ...IMPLICITE_IDEI, // butoanele TARS, modul mut și însoțitorul: pauze, predare, promisiuni, ciorne, pragul de cost (caracter.mjs)
 };
 export const TASTE_PC = ['Ctrl+Alt+Esc', 'Ctrl+Alt+Pause', 'Ctrl+Alt+F12', 'Ctrl+Shift+F12', 'Ctrl+Alt+Q', ''];
 const ALEGERI = { limba: ['ro', 'en'], tema: ['intunecat', 'luminos', 'sistem'], text: ['mic', 'normal', 'mare'], mod: ['automat', 'internet', 'local'], plata: ['automat', 'api', 'abonament'] };
 // De pe telefon nu se pot schimba adresele și comenzile de pe calculator și nici ce ține de memoria de pe el.
-const DE_PE_TELEFON = new Set(['limba', 'tema', 'text', 'voce', 'mod', 'plata', 'avertizare80', 'aplicatiiBlocate', 'notificari', 'local.pentruMici', ...DE_PE_TELEFON_MICI]);
+const DE_PE_TELEFON = new Set(['limba', 'tema', 'text', 'voce', 'mod', 'plata', 'avertizare80', 'aplicatiiBlocate', 'notificari', 'local.pentruMici', ...DE_PE_TELEFON_MICI, ...DE_PE_TELEFON_IDEI]);
 
+export const ZILE_PRIMITE = [0, 7, 30, 90, 365];
 const eObiect = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const uneste = (a, b) => { const r = { ...a }; for (const [k, v] of Object.entries(b ?? {})) if (k in a) r[k] = eObiect(a[k]) ? uneste(a[k], eObiect(v) ? v : {}) : v; return r; };
 /** Setările de acum, completate cu valorile implicite. */
@@ -44,6 +51,13 @@ function adresa(v, nume) {
 }
 
 /** Verifică o schimbare parțială și întoarce setările noi, întregi. Aruncă o eroare cu mesaj pentru utilizator. */
+/** Locuri în care pot ajunge fișiere scrise de altcineva decât omul: acolo nu se ia o comandă de rulat. */
+export function locNesigur(cale) {
+  const c = resolve(String(cale ?? '')).toLowerCase(), sub = (d) => !!d && (c + '\\').startsWith(resolve(d).toLowerCase().replace(/\\?$/, '\\'));
+  if (/^\\\\/.test(c)) return true; // \\server\share
+  const acasa = process.env.USERPROFILE || process.env.HOME || '';
+  return [PRIVAT, config().folder && join(config().folder, 'Primite'), process.env.TEMP, process.env.TMP, acasa && join(acasa, 'Downloads'), acasa && join(acasa, 'AppData', 'Local', 'Temp')].some(sub) || /\\(downloads|descarcari|descărcări|temp|primite)\\/.test(c);
+}
 export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {}) {
   if (!eObiect(o)) throw new Error('Nu am primit nicio setare.');
   const n = structuredClone(acum), permis = (cheie) => { if (dePe !== 'calculator' && !DE_PE_TELEFON.has(cheie)) throw new Error('Setarea aceasta se schimbă doar de pe calculator.'); };
@@ -55,6 +69,8 @@ export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {})
     else if (k === 'aplicatiiBlocate') {
       if (!Array.isArray(v)) throw new Error('Aplicațiile blocate se dau ca listă.');
       n[k] = [...new Set(v.map((x) => String(x).replace(/[^\p{L}\p{N} .+_-]/gu, '').trim().toLowerCase().slice(0, 40)).filter((x) => x.length >= 2))].slice(0, 40);
+      // De pe telefon lista doar crește: o aplicație se scoate din blocaj numai de pe calculator (M8).
+      if (dePe !== 'calculator' && (acum.aplicatiiBlocate ?? []).some((x) => !n[k].includes(x))) throw new Error('De pe telefon poți doar adăuga aplicații blocate. Le scoți din listă de pe calculator.');
     } else if (k === 'voce') {
       if (!eObiect(v)) throw new Error('Setările de voce nu sunt bune.');
       if (v.nume !== undefined) n.voce.nume = String(v.nume).replace(/[\r\n<>]/g, ' ').trim().slice(0, 80);
@@ -76,6 +92,8 @@ export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {})
       if (v.pornesteVoce !== undefined) {
         const p = String(v.pornesteVoce).trim().replace(/^"|"$/g, '');
         if (p && (!isAbsolute(p) || !/\.(cmd|bat)$/i.test(p) || !existsSync(p))) throw new Error('Comanda de pornire a vocii trebuie să fie calea completă a unui fișier .cmd sau .bat care există.');
+        // Nu dintr-un loc în care ajung fișiere de la alții: datele lui Jarvis (fișierele primite), Descărcări, Temp, rețea (R1).
+        if (p && locNesigur(resolve(p))) throw new Error('Comanda de pornire a vocii nu poate sta în Descărcări, în Temp, pe rețea sau în fișierele primite de Jarvis. Mut-o într-un folder al tău.');
         n.local.pornesteVoce = p ? resolve(p) : '';
       }
     } else if (k === 'pc') {
@@ -87,6 +105,11 @@ export function verificaSetari(o, { dePe = 'calculator', acum = setari() } = {})
       if (v.tasta !== undefined) { if (!TASTE_PC.includes(v.tasta)) throw new Error('Tasta de oprire aleasă nu poate fi folosită.'); n.pc.tasta = v.tasta; }
     } else if (verificaMici(k, v, n)) { /* sunetele și „nu deranja” */
     } else if (verificaInterfata(k, v, n)) { /* HUD-ul, paleta și tastele lor */
+    } else if (k === 'primite') {
+      if (!eObiect(v) || !ZILE_PRIMITE.includes(v.zile)) throw new Error('Curățenia din „Primite” poate fi: niciodată, după 7, 30, 90 sau 365 de zile.');
+      n.primite.zile = v.zile;
+    } else if (verificaLegal(k, v, n)) { /* confidențialitatea */
+    } else if (verificaIdei(k, v, n)) { /* reglajele TARS și însoțitorul */
     } else if (k === 'memorie' || k === 'notificari') {
       if (!eObiect(v)) throw new Error('Setarea nu e bună.');
       for (const [c, x] of Object.entries(v)) { if (!(c in IMPLICITE[k])) throw new Error('Setare necunoscută.'); n[k][c] = bool(x, c); }

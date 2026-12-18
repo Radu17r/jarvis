@@ -11,7 +11,7 @@ Fără ele, aplicația rămâne utilă (pagină, voce, mod offline, comenzi loca
 Pagina primește `window.JarvisAndroid` (din `android/app/src/main/assets/punte.js`, pus înaintea paginii, doar pe adresa ei și doar în fereastra principală):
 
 ```js
-JarvisAndroid.versiune            // 3 (de la aplicația 1.2.0; tipurile din §1.1 cer versiune >= 2, cel din §1.2 versiune >= 3)
+JarvisAndroid.versiune            // 4 (de la aplicația 1.3.0; tipurile din §1.1 cer versiune >= 2, cel din §1.2 versiune >= 3, cele din §1.3 versiune >= 4)
 await JarvisAndroid.cere(tip, date) // întoarce datele sau aruncă Error (cu .cod)
 JarvisAndroid.laEveniment(f)      // evenimente de la aplicație; întoarce funcția de oprire
 ```
@@ -69,6 +69,16 @@ Eveniment către pagină, la apăsarea pe „Vorbește”: `{ ev:'vorbeste' }` (
 - Cererile din `acorduri` intră în același registru ca la `acord-arata`: aceleași 10 minute, un singur răspuns (din widget sau din notificare, care apasă primul), **Da** doar cu telefonul deblocat, același eveniment `acord-raspuns` și aceeași păstrare până se încarcă pagina. O cerere închisă cu `acord-inchide` dispare și din widget.
 - Fără veste de la pagină 15 minute, widgetul nu mai arată lucrări și scrie „actualizat la HH:mm” în locul stării. Ultimul răspuns rămâne.
 - `info` are în plus `widget: true / false`.
+
+### 1.3 Modul cască (versiune 4)
+
+Aplicația urmărește ieșirile de sunet (căști cu fir, Bluetooth, USB, BLE, aparate auditive; mașina prin Bluetooth) și spune paginii când se schimbă. Pagina (`aplicatie/web/casca.mjs`) pornește sau oprește modul cască pe calculator doar dacă în ecranul telefonului e pornit „Modul cască automat” (`automat`).
+
+| `tip` | `date` | răspuns |
+|---|---|---|
+| `casca-stare` | - | `{ conectat, automat }` |
+
+Eveniment către pagină, la conectare și la deconectare (și o dată la pornire): `{ ev:'casca', conectat, automat }`. `info` are în plus `casca: { conectat, automat }`. Aplicația doar citește lista ieșirilor audio: nu ascultă și nu schimbă sunetul.
 
 ## 2. În pagină (`aplicatie/web/`)
 

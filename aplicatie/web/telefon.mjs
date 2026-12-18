@@ -7,6 +7,15 @@ const instalata = matchMedia('(display-mode: standalone)').matches || navigator.
 const mesaj = (s) => ({ conectat: '', 'pc-oprit': t('tel.pcoprit'), 'fara-internet': t('tel.faranet'), revocat: t('tel.revocat') })[s];
 const h = (tag, p = {}, ...copii) => { const e = Object.assign(document.createElement(tag), p); e.append(...copii); return e; };
 
+/** M6: codul scurt al legăturii, de comparat cu cel de pe calculator, unde se confirmă. */
+function arataCodul(cod) {
+  return new Promise((gata) => {
+    const ok = h('button', { className: 'buton plin', textContent: 'OK' }); ok.onclick = () => { $('#panou').hidden = true; gata(); };
+    $('#panou').replaceChildren(h('div', { className: 'foaie una' }, h('div', { className: 'pas' }, h('h2', { id: 'panou-titlu', textContent: cod }), h('p', { textContent: t('tel.cod.confirma', cod) }), h('div', { className: 'subsol' }, ok))));
+    $('#panou').hidden = false;
+  });
+}
+
 /** Cere codul de pe PC. Pe iPhone, aplicația pusă pe ecran are altă memorie decât Safari, deci codul se lipește în ea. */
 function cereCodul(motiv) {
   return new Promise((gata) => {
@@ -17,7 +26,7 @@ function cereCodul(motiv) {
       h('div', {}, h('label', { htmlFor: 'cod', textContent: t('tel.link') }), camp), gresit, h('div', { className: 'subsol' }, buton));
     f.onsubmit = async (e) => {
       e.preventDefault(); buton.disabled = true; gresit.textContent = '';
-      try { await imperecheaza(camp.value.trim()); $('#panou').hidden = true; gata(); } catch (x) { gresit.textContent = x.message; } finally { buton.disabled = false; }
+      try { const cod = await imperecheaza(camp.value.trim()); $('#panou').hidden = true; if (cod) await arataCodul(cod); gata(); } catch (x) { gresit.textContent = x.message; } finally { buton.disabled = false; }
     };
     $('#panou').replaceChildren(h('div', { className: 'foaie una' }, f)); $('#panou').hidden = false;
   });
@@ -36,7 +45,7 @@ export async function porneste({ laConectare }) {
   addEventListener('hashchange', () => location.reload()); // cod nou scanat cu aplicația deja deschisă
   // Codul din link se folosește o singură dată, apoi dispare din bara de adresă.
   let motiv; const cod = location.hash.slice(1);
-  if (cod) { history.replaceState(null, '', location.pathname); try { await imperecheaza(cod); } catch (e) { motiv = e.message; } }
+  if (cod) { history.replaceState(null, '', location.pathname); try { const scurt = await imperecheaza(cod); if (scurt) await arataCodul(scurt); } catch (e) { motiv = e.message; } }
   if (!esteImperecheat()) await cereCodul(motiv);
   const leg = creeazaLegatura({ laStare: async (s) => {
     $('#legatura').textContent = mesaj(s) ?? '';

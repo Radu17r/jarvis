@@ -31,6 +31,10 @@ Aplicația are memoria ei, separată de Chrome, deci telefonul se conectează o 
 
 În Jarvis apasă **Telefonul**, sus în dreapta. Lista de acolo are câte un buton pentru fiecare acces. Le dai pe cele pe care le vrei; fără ele, partea respectivă pur și simplu lipsește.
 
+De la versiunea 1.3.2, fiecare buton arată întâi un ecran care spune ce face Jarvis cu accesul respectiv (ce date, de ce, unde ajung, cum îl oprești). Abia după **Sunt de acord** se deschide setarea sistemului. Acordul rămâne în listă cu data lui și se retrage cu **Retrage acordul**; tot acolo, jos, **Șterge datele de pe telefon** șterge tot ce ține Jarvis pe telefon.
+
+De reținut: Google a anunțat că, din 2026–2027, pe telefoanele certificate, aplicațiile instalate din fișier vor trebui să vină de la un dezvoltator verificat. Dacă Android refuză instalarea, aplicația trebuie semnată de un cont de dezvoltator înregistrat la Google; Setările restricționate de mai jos rămân valabile.
+
 ### Setări restricționate (Android 13 și mai nou), o singură dată
 
 Pentru aplicațiile instalate din fișier, Android ține blocate Accesibilitatea și accesul la notificări. Dacă la pasul următor comutatorul e gri sau scrie „Setare restricționată”:

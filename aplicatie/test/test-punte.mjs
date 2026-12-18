@@ -210,10 +210,20 @@ test('continuarea: reia sesiunea cu --resume sau pornește una nouă cu predarea
   const b = P.comandaContinuare({ proiect: 'Reclamă Brutăria Luca', claude }); assert.equal(b.folder, lucru, 'fără folder: cel de lucru'); const predare = readFileSync(b.fisier, 'utf8');
   assert.match(predare, /^# Predare din Jarvis: Reclamă Brutăria Luca/); assert.match(predare, /montaj în lucru/); assert.match(predare, /trei piese calde/); assert.match(predare, /varianta 3/); assert.match(predare, /verifică în fișiere/); assert.ok(!predare.includes('Cât e ceasul'));
   assert.match(b.linii.at(-1), /^".+" "Citește fișierul .+predare-\d{14}\.md \(predarea din Jarvis\)/);
+  // Uneltele MCP „jarvis” sunt pomenite doar când legătura cu Claude Code e pornită: altfel sesiunea le caută degeaba.
+  assert.match(P.predare({ proiect: 'Reclamă Brutăria Luca', unelte: true }), /unealta nota\.$/); assert.doesNotMatch(P.predare({ proiect: 'Reclamă Brutăria Luca', unelte: false }), /MCP|unealta nota/);
   for (const rau of ['abc" & calc & "', '../../x', 'a b', 'x%PATH%x']) assert.throws(() => P.comandaContinuare({ id: rau, folder: lucru, claude }), /id bun/);
   assert.equal(P.comandaContinuare({ id: ID, folder: 'C:\\nu" & calc', claude }).folder, lucru); assert.equal(P.comandaContinuare({ id: ID, folder: join(TEMP, 'nu-exista'), claude }).folder, lucru);
   assert.throws(() => P.comandaContinuare({ id: ID, claude: join(TEMP, 'lipsa.exe') }), /Nu găsesc programul Claude/);
   const r = P.deschideTerminal({ id: ID, folder: lucru, claude }); assert.deepEqual(r, { deschis: true, folder: lucru, nou: false }); assert.ok(readdirSync(P.PREDARI).some((f) => /^continua-\d{14}\.cmd$/.test(f)));
+});
+
+test('titlul sesiunii: cel pus de om, apoi cel automat; o sesiune fără titlu (pornită cu -p) ia începutul ultimei cereri', () => {
+  const f = join(TEMP, 'titlu.jsonl'), scrie = (...r) => writeFileSync(f, r.map((x) => JSON.stringify(x)).join('\n') + '\n');
+  scrie({ type: 'user', message: { role: 'user', content: 'salut' } }, { type: 'last-prompt', lastPrompt: 'Repară  titlul din\nindex.html', sessionId: 's' });
+  assert.equal(H.titlulDin(f), 'Repară titlul din index.html');
+  scrie({ type: 'ai-title', aiTitle: 'Titlu automat', sessionId: 's' }, { type: 'last-prompt', lastPrompt: 'altceva', sessionId: 's' }); assert.equal(H.titlulDin(f), 'Titlu automat');
+  scrie({ type: 'user', message: { role: 'user', content: 'salut' } }); assert.equal(H.titlulDin(f), ''); assert.equal(H.titlulDin(join(TEMP, 'lipsa.jsonl')), '');
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }

@@ -65,7 +65,7 @@ export function creeazaPunte(d, { ceasuri = true } = {}) {
       return r || null;
     } catch { return null; } finally { clearTimeout(ceas); }
   }
-  const depsBrief = { stare: d.stare, intreaba, proiecte: titluri, laTine, acorduri, vreme: (loc) => prognoza(loc, 1), mailuri, sectiuni: () => sectiuniBrief() };
+  const depsBrief = { stare: d.stare, intreaba, proiecte: titluri, laTine, acorduri, vreme: (loc) => prognoza(loc, 1), mailuri, sectiuni: async () => [...sectiuniBrief(), ...(await import('./teren-server.mjs').then((m) => m.sectiuniTeren(), () => []))] };
   const pentruEcran = (b) => (b ? { zi: b.zi, la: b.la, scurt: b.scurt, text: b.text, cale: b.cale } : null);
 
   /* ---------- Ce cere pagina ---------- */

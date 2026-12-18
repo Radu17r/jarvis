@@ -46,14 +46,18 @@ object Secrete {
 
 /** Ascunde codurile și numerele de card din textele citite de pe ecran sau din notificări, înainte să plece mai departe. */
 object Mascare {
-    private val cuvantCod = Regex("\\b(cod|codul|code|otp|pin|parola|password|passcode|verificare|verification|autentificare|authentication|token|cvv|cvc|3d ?secure|tranzactie|confirmare)\\b")
+    private val cuvantCod = Regex("\\b(cod|codul|code|otp|pin|parola|password|passcode|verificare|verification|autentificare|authentication|token|cvv|cvc|3d ?secure|tranzactie|confirmare|" +
+        // M21: mai multe limbi și formulări
+        "kod|codigo|codice|bestatigungscode|sicherheitscode|einmalcode|einmal|login|sign in|signin|log in|unic|activare|one time|2fa|mfa|verify|securitate|security|access|acces)\\b")
     private val cifre = Regex("(?<![\\d.,])\\d{4,8}(?![\\d])")
+    /** Coduri despărțite sau cu litere: „123 456”, „123-456”, „G-482913”, „AB12CD”. */
+    private val codDespartit = Regex("(?<![\\w.,])(?:[A-Z]{1,3}-)?\\d{3}[ -]\\d{3}(?![\\w])|(?<![\\w])[A-Z]{1,3}-\\d{4,8}(?![\\w])|(?<![\\w])(?=[A-Z0-9]{6,8}(?![\\w]))(?=[A-Z0-9]*\\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6,8}")
     private val card = Regex("(?:\\d[ \\-]?){13,19}")
 
     fun text(s: String?): String {
         var t = s ?: return ""
         t = card.replace(t) { m -> val c = m.value.filter { it.isDigit() }; if (c.length in 13..19 && Secrete.luhn(c)) "••••" else m.value }
-        if (cuvantCod.containsMatchIn(Text.curat(t))) t = cifre.replace(t, "••••")
+        if (cuvantCod.containsMatchIn(Text.curat(t))) t = cifre.replace(codDespartit.replace(t, "••••"), "••••")
         return t
     }
 }

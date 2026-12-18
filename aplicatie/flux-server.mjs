@@ -7,6 +7,7 @@ import * as C from './cc-lucrare.mjs';
 import * as K from './cronologie-proiect.mjs';
 import * as P from './punte.mjs';
 import * as R from './retete.mjs';
+import { acordCostCC } from './idei-server.mjs';
 
 const peRand = (t, n) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
 const minute = (sec) => (sec < 90 ? `${Math.max(1, Math.round(sec))} s` : `${Math.round(sec / 60)} min`);
@@ -33,7 +34,8 @@ export function creeazaFlux(d) {
     proiect = peRand(proiect, 80) || (() => { const p = P.proiectPentru({ titlu: cerere }); return p.cunoscut ? p.nume : ''; })();
     const unde = C.folderBun(folder || folderulProiectului(proiect) || config().folder), m = C.alegeModel({ cerere, model });
     const r = rafinat ? await C.rafineaza({ cerere, proiect, intreaba }) : { rafinat: null, cost: 0 };
-    const b = C.scrieBrief({ cerere, proiect, folder: unde, predare: proiect ? P.predare({ proiect }) : '', rafinat: r.rafinat });
+    const pred = proiect ? P.predare({ proiect }) : ''; // doar titlul și data înseamnă că Jarvis nu știe nimic despre proiect: secțiunea ar fi goală
+    const b = C.scrieBrief({ cerere, proiect, folder: unde, predare: pred.split('\n').filter((l) => l.trim()).length > 2 ? pred : '', rafinat: r.rafinat });
     return { cerere, proiect, folder: unde, model: m.model, motiv: m.motiv, titlu: b.titlu, brief: b.text };
   }
   const pentruEcran = (r, pc) => ({ id: r.id, titlu: r.titlu, proiect: r.proiect, model: r.model, stare: r.stare, inceput: r.inceput, ...(r.sfarsit ? { sfarsit: r.sfarsit } : {}), ...(r.sesiune ? { sesiune: r.sesiune } : {}), ...(pc ? { folder: r.folder, brief: r.fisierBrief ?? '' } : {}),
@@ -57,6 +59,7 @@ export function creeazaFlux(d) {
     const lipsa = await disponibil();
     if (!lipsa.ok) return emite({ tip: 'eroare', mesaj: lipsa.motiv === 'fara-abonament' ? 'Lucrul în Claude Code merge pe abonamentul Claude, iar el nu e conectat pe acest calculator.' : 'Claude nu e instalat pe acest calculator. Îl pui din Setări, la pașii de configurare.' });
     if (inLucru().length >= 2) return emite({ tip: 'eroare', mesaj: 'Lucrează deja două sesiuni Claude Code. Așteaptă una sau oprește-o.' });
+    if (!(await acordCostCC(ales.model, d.portofel ?? 'abonament', { emite, cereAcord, opreste, jurnal: K.jurnal }))) return emite({ tip: 'gata', raspuns: 'Bine, nu am pornit Claude Code.' }); // estimarea înainte; peste prag, pe credit API, întreabă
     rulari.set(id, r); semn('cc', id); peTabla(r, 'ruleaza', 'scriu brieful'); let ultimaTabla = 0;
     let p; try { emite({ tip: 'unealta', nume: 'brief', agent: C.AGENT_CC }); p = await pregateste(cerut); } catch (e) { rulari.delete(id); semn('cc', id); peTabla(r, 'eroare', peRand(e.message, 150)); return emite({ tip: 'eroare', mesaj: peRand(e.message, 300) }); }
     if (inLucru().some((x) => x !== r && x.folder && x.folder.toLowerCase() === p.folder.toLowerCase())) { rulari.delete(id); semn('cc', id); peTabla(r, 'eroare', 'folderul e ocupat de altă sesiune'); return emite({ tip: 'eroare', mesaj: 'În folderul acesta lucrează deja o sesiune Claude Code. Așteapt-o sau oprește-o.' }); }

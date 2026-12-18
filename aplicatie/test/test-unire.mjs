@@ -1,4 +1,4 @@
-// După unirea ramurilor (1.6.0, apoi valul al doilea la 1.7.0): nimic din ce a adus vreuna nu lipsește din pachet, din pagina telefonului sau din lista de cereri a releului.
+// După unirea ramurilor (1.6.0, apoi valul al doilea la 1.7.0 și cele șapte ramuri din 1.8.0): nimic din ce a adus vreuna nu lipsește din pachet, din pagina telefonului sau din lista de cereri a releului.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -61,9 +61,9 @@ test('tabla de lucrări primește tura de noapte, rulările Claude Code și expo
   assert.match(citeste('noapte.mjs'), /lucrari\.pune\(\{ id: 'noapte:' \+ t\.id, fel: 'noapte'/); assert.match(citeste('flux-server.mjs'), /d\.lucrari\?\.pune\(\{ id: 'cc:' \+ r\.id, fel: 'claude-code'/); assert.match(citeste('media-server.mjs'), /lucrari\.pune\(\{ id, fel: 'randare'/);
   assert.match(server, /creeazaFlux\(\{ lucrari, /); assert.match(citeste('interfata-server.mjs'), /lucrari\.leaga\(semnaleaza\)/);
 });
-test('versiunea 1.7.0 pe calculator, 1.2.0 pe telefon', () => {
-  assert.equal(JSON.parse(citeste('package.json')).version, '1.7.0');
-  const gradle = citeste('..', 'android', 'app', 'build.gradle.kts'); assert.match(gradle, /versionName = "1\.2\.0"/); assert.match(gradle, /versionCode = 3\b/);
+test('versiunea 1.8.0 pe calculator, 1.4.0 pe telefon', () => {
+  assert.equal(JSON.parse(citeste('package.json')).version, '1.8.0');
+  const gradle = citeste('..', 'android', 'app', 'build.gradle.kts'); assert.match(gradle, /versionName = "1\.4\.0"/); assert.match(gradle, /versionCode = 7\b/);
 });
 
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok    ' + n); } catch (e) { rele++; console.log('  PICAT ' + n + '\n        ' + String(e.stack ?? e).split('\n').slice(0, 4).join('\n        ')); } }

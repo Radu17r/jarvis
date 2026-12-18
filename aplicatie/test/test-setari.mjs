@@ -117,12 +117,12 @@ test('fiecare cheie folosită în pagină există în tabel', () => {
   const folosite = new Set();
   for (const m of sursa('index.html').matchAll(/data-i18n(?:-aria|-ph)?="([^"]+)"/g)) folosite.add(m[1]);
   // Toate modulele paginii, mai puțin tabelele înseși (textele cu „m.” au testul lor în test-mici.mjs).
-  const module = readdirSync(WEB).filter((f) => f.endsWith('.mjs') && !['i18n.mjs', 'texte-mici.mjs', 'texte-flux.mjs', 'texte-evidenta.mjs', 'texte-interfata.mjs'].includes(f)); assert.ok(module.length > 25, 'am găsit doar ' + module.length + ' module');
+  const module = readdirSync(WEB).filter((f) => f.endsWith('.mjs') && !['i18n.mjs', 'texte-mici.mjs', 'texte-flux.mjs', 'texte-evidenta.mjs', 'texte-interfata.mjs', 'texte-teren.mjs', 'texte-idei.mjs', 'texte-legal.mjs'].includes(f)); assert.ok(module.length > 25, 'am găsit doar ' + module.length + ' module');
   for (const f of module) {
     for (const m of sursa(f).matchAll(/\b[tT]\(\s*(?:[\w.]+ \? )?'([a-z0-9][\w.]*[\w])'(?: : '([\w.]+)')?/g)) { folosite.add(m[1]); if (m[2]) folosite.add(m[2]); }
     for (const m of sursa(f).matchAll(/\btn\(\s*[^,()]+,\s*'([a-z0-9][\w.]*[\w])'/g)) { folosite.add(m[1] + '.1'); folosite.add(m[1] + '.n'); } // textele cu număr: forma pentru unu și cea pentru mai mulți
   }
-  for (const k of [...folosite]) if (/^[mi]\./.test(k) || k.startsWith('f.') || k.startsWith('k.') || k.startsWith('md.')) folosite.delete(k); // textele „f.” (texte-flux.mjs) și „k.” (texte-evidenta.mjs) le verifică test-i18n.mjs, cele cu „md.” test-media.mjs // „i.”: HUD-ul și paleta, verificate în test-i18n.mjs
+  for (const k of [...folosite]) if (/^(m|i|ia)\./.test(k) || k.startsWith('f.') || k.startsWith('k.') || k.startsWith('md.') || k.startsWith('l.') || k.startsWith('tr.') || k.startsWith('at.')) folosite.delete(k); // „tr.”: Teren, verificate în test-i18n.mjs și test-teren.mjs; // textele „f.” (texte-flux.mjs) și „k.” (texte-evidenta.mjs) le verifică test-i18n.mjs, cele cu „md.” test-media.mjs // „i.”: HUD-ul și paleta, verificate în test-i18n.mjs
   for (const m of sursa('setari.mjs').matchAll(/'(s\.lic\.\w+)'/g)) folosite.add(m[1]);
   // Textele fixe venite de la calculator („srv.”) se caută după textul românesc, nu după cheie: dinServer() din i18n.mjs. Că fiecare mai există în sursele calculatorului verifică test-i18n.mjs.
   assert.match(sursa('i18n.mjs'), /k\.startsWith\('srv\.'\)/); for (const k of Object.keys(TEXTE.ro)) if (k.startsWith('srv.')) folosite.add(k);
@@ -165,11 +165,19 @@ test('tema luminoasă păstrează portocaliul și nu lasă culori închise scris
 });
 
 /* ---------- Pachetul ---------- */
-test('versiunea 1.7.0 și fișierele noi sunt în lista de construire și în cea a paginii de telefon', () => {
-  const p = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')); assert.equal(p.version, '1.7.0'); assert.match(p.homepage, /^https:\/\/github\.com\//);
+test('versiunea 1.8.0 și fișierele noi sunt în lista de construire și în cea a paginii de telefon', () => {
+  const p = JSON.parse(readFileSync(join(AICI, 'package.json'), 'utf8')); assert.equal(p.version, '1.8.0'); assert.match(p.homepage, /^https:\/\/github\.com\//);
   const sw = sursa('sw.js'); for (const f of ['i18n.mjs', 'setari.mjs']) assert.ok(sw.includes(`'${f}'`), f + ' lipsește din sw.js');
   const server = readFileSync(join(AICI, 'server.mjs'), 'utf8'); for (const f of ['i18n.mjs', 'setari.mjs', 'voce-locala.mjs']) assert.ok(server.includes(`'${f}'`), f + ' nu e servit');
 });
 
+test('M8: de pe telefon lista de aplicații blocate doar crește, iar Autonom nu se pornește', async () => {
+  const acum = { ...structuredClone(IMPLICITE), aplicatiiBlocate: ['revolut', 'whatsapp'] };
+  assert.throws(() => verificaSetari({ aplicatiiBlocate: [] }, { dePe: 'telefon', acum }), /doar adăuga/); assert.throws(() => verificaSetari({ aplicatiiBlocate: ['revolut'] }, { dePe: 'telefon', acum }), /doar adăuga/);
+  assert.deepEqual(verificaSetari({ aplicatiiBlocate: ['revolut', 'whatsapp', 'gmail'] }, { dePe: 'telefon', acum }).aplicatiiBlocate, ['revolut', 'whatsapp', 'gmail']); assert.deepEqual(verificaSetari({ aplicatiiBlocate: [] }, { acum }).aplicatiiBlocate, [], 'de pe calculator se poate goli');
+  const srv = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs'), 'utf8'); assert.match(srv, /Autonom se pornește doar de pe calculator/);
+  const ses = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'sesiune.mjs'), 'utf8'); assert.match(ses, /!\(deLa === 'telefon' && autonom\)/);
+  const { locNesigur } = await import('../setari.mjs'); for (const c of ['C:\\Users\\a\\Downloads\\v.cmd', '\\\\server\\x\\v.cmd', join(tmpdir(), 'v.cmd')]) assert.equal(locNesigur(c), true, c); assert.equal(locNesigur('C:\\Jarvis\\voce\\porneste.cmd'), false);
+});
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }
 rmSync(D, { recursive: true, force: true }); console.log(`\n${teste.length - rele} din ${teste.length} teste trecute.`); process.exit(rele ? 1 : 0);

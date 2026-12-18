@@ -14,15 +14,19 @@ const { TEXTE_FLUX } = await import('../web/texte-flux.mjs'); // la fel: Rețete
 const { TEXTE_MEDIA } = await import('../web/texte-media.mjs'); // la fel, textele Studioului
 const { TEXTE_EVIDENTA } = await import('../web/texte-evidenta.mjs'); // la fel: clienții, bugetele, gustul
 const { TEXTE_INTERFATA } = await import('../web/texte-interfata.mjs'); // la fel textele HUD-ului și ale paletei
+const { TEXTE_LEGAL } = await import('../web/texte-legal.mjs'); // la fel: confidențialitatea, licențele, acordurile, „Asistent AI”
+const { TEXTE_IDEI } = await import('../web/texte-idei.mjs'); // la fel textele însoțitorului
+const { TEXTE_TEREN } = await import('../web/texte-teren.mjs'); // la fel, textele foii Teren
+const { TEXTE_ATELIER } = await import('../web/texte-atelier.mjs'); // la fel textele Atelierului
 const teste = [], test = (n, f) => teste.push([n, f]);
-const TABELE = ['i18n.mjs', 'texte-mici.mjs', 'texte-flux.mjs', 'texte-media.mjs', 'texte-evidenta.mjs', 'texte-interfata.mjs'], DIACRITICE = /[ăâîșțĂÂÎȘȚşţŞŢ]/, locuri = (s) => (s.match(/\{\d\}/g) ?? []).sort();
+const TABELE = ['i18n.mjs', 'texte-mici.mjs', 'texte-flux.mjs', 'texte-media.mjs', 'texte-evidenta.mjs', 'texte-interfata.mjs', 'texte-legal.mjs', 'texte-idei.mjs', 'texte-teren.mjs', 'texte-atelier.mjs'], DIACRITICE = /[ăâîșțĂÂÎȘȚşţŞŢ]/, locuri = (s) => (s.match(/\{\d\}/g) ?? []).sort();
 const MODULE = readdirSync(WEB).filter((f) => f.endsWith('.mjs') && !TABELE.includes(f));
 
 /* ---------- (e) Ecranele acoperite ---------- */
 // Fiecare fișier al paginii ține de un ecran. Un modul nou trebuie trecut aici, altfel testul cade: așa nu rămâne un ecran neverificat.
 const ECRANE = {
   'ecranul principal (conversația, starea, vocea, cuvântul de trezire)': ['index.html', 'app.mjs', 'text.mjs', 'scena.mjs', 'inel.mjs', 'mici.mjs', 'sunete.mjs', 'intrerupere.mjs', 'router.mjs', 'voce-jarvis.mjs', 'voce-locala.mjs', 'trezire.mjs', 'trezire-nucleu.mjs', 'trezire-sunet.mjs', 'trezire-lucrator.mjs'],
-  'Setări, toate grupurile (General, Voce, Model și plată, Acces cu lucrul pe ecranul calculatorului, Memorie, Dispozitive, Raport, Notificări, Confidențialitate, Despre)': ['setari.mjs', 'setari-voce.mjs', 'setari-mici.mjs'],
+  'Setări, toate grupurile (General, Voce, Model și plată, Acces cu lucrul pe ecranul calculatorului, Memorie, Dispozitive, Raport, Notificări, Confidențialitate, Despre)': ['setari.mjs', 'setari-voce.mjs', 'setari-mici.mjs', 'setari-legal.mjs', 'acorduri-legal.mjs'],
   'Agenți': ['graf.mjs'],
   'Raportul săptămânal': ['raport.mjs'],
   'configurarea de la început': ['configurare.mjs', 'qr.mjs'],
@@ -35,9 +39,12 @@ const ECRANE = {
   'fișierele din chat': ['fisiere-chat.mjs'],
   'Studio (randări, previzualizări, spațiu, filmare)': ['media.mjs'],
   'Clienți': ['clienti.mjs', 'evidenta.mjs'],
+  'Teren (carduri și discuri, note de filmare, ore, vreme și jurnal, modul cască, telecomanda)': ['teren.mjs', 'casca.mjs'],
   'bugetele din Costuri': ['bugete.mjs'],
   'Gust': ['gust.mjs'],
+  'Atelier (markere, transcriere, generări, programări, dictare, mascare)': ['atelier.mjs'],
   'modul HUD, paleta de comenzi și „Ce e pe ecran”': ['hud.mjs', 'hud-nucleu.mjs', 'paleta.mjs', 'paleta-nucleu.mjs', 'legatura-mica.mjs', 'interfata-butoane.mjs', 'setari-interfata.mjs', 'widget-telefon.mjs'],
+  'însoțitorul (caracterul, analiza, ciornele, promisiunile)': ['idei.mjs', 'setari-idei.mjs'],
   'pagina de pe telefon (împerecherea, legătura, acordurile, aplicația Android)': ['telefon.mjs', 'legatura-telefon.mjs', 'acorduri-telefon.mjs', 'android.mjs', 'cripto.mjs'],
 };
 const DIN_ECRANE = Object.values(ECRANE).flat();
@@ -48,12 +55,12 @@ test('lista ecranelor acoperă fiecare fișier al paginii, o singură dată', ()
   for (const [ecran, f] of Object.entries(ECRANE)) assert.ok(f.some((x) => (x === 'index.html' ? /data-i18n=/.test(sursa(x)) : /from '\.\/i18n\.mjs'/.test(sursa(x)))), ecran);
   for (const g of ['general', 'voce', 'model', 'acces', 'memorie', 'dispozitive', 'raport', 'notificari', 'confidentialitate', 'despre']) { assert.ok(TEXTE.en['s.g.' + g], g); assert.match(sursa('setari.mjs'), new RegExp(`\\b${g}\\b`), g); }
   // Familiile de chei ale fiecărui ecran există în engleză; „s.pc.” e lucrul pe ecranul calculatorului, „s.voce.” și „s.vorb.” sunt Vocea.
-  for (const p of ['s.pc.', 's.acces', 's.voce.', 's.vorb.', 'c.', 'g.', 'r.', 'n.', 'p.', 'tel.', 'm.cost.', 'm.nd.', 'm.copie.', 'm.fis.', 'f.r.', 'f.e.', 'f.cc.', 'f.cr.', 'srv.f.', 'k.', 'srv.']) assert.ok(Object.keys(TEXTE.en).filter((k) => k.startsWith(p)).length >= 2, p);
+  for (const p of ['s.pc.', 's.acces', 's.voce.', 's.vorb.', 'c.', 'g.', 'r.', 'n.', 'p.', 'tel.', 'm.cost.', 'm.nd.', 'm.copie.', 'm.fis.', 'f.r.', 'f.e.', 'f.cc.', 'f.cr.', 'srv.f.', 'k.', 'tr.', 'srv.tr.', 'srv.', 'l.h.', 'l.ac.', 'l.lic.']) assert.ok(Object.keys(TEXTE.en).filter((k) => k.startsWith(p)).length >= 2, p);
 });
 
 /* ---------- (a) Aceleași chei în ambele limbi ---------- */
 test('româna și engleza au exact aceleași chei și aceleași locuri de completat, în ambele tabele', () => {
-  for (const [nume, tabel] of [['i18n.mjs', TEXTE], ['texte-mici.mjs', TEXTE_MICI], ['texte-flux.mjs', TEXTE_FLUX], ['texte-interfata.mjs', TEXTE_INTERFATA], ['texte-evidenta.mjs', TEXTE_EVIDENTA], ['texte-media.mjs', TEXTE_MEDIA]]) {
+  for (const [nume, tabel] of [['i18n.mjs', TEXTE], ['texte-mici.mjs', TEXTE_MICI], ['texte-flux.mjs', TEXTE_FLUX], ['texte-interfata.mjs', TEXTE_INTERFATA], ['texte-evidenta.mjs', TEXTE_EVIDENTA], ['texte-media.mjs', TEXTE_MEDIA], ['texte-legal.mjs', TEXTE_LEGAL], ['texte-idei.mjs', TEXTE_IDEI], ['texte-teren.mjs', TEXTE_TEREN], ['texte-atelier.mjs', TEXTE_ATELIER]]) {
     assert.deepEqual(Object.keys(tabel).sort(), ['en', 'ro'], nume);
     assert.deepEqual(Object.keys(tabel.en).sort(), Object.keys(tabel.ro).sort(), nume);
     for (const k of Object.keys(tabel.ro)) { assert.ok(tabel.ro[k].trim() && tabel.en[k].trim(), k); assert.deepEqual(locuri(tabel.en[k]), locuri(tabel.ro[k]), k); }
@@ -62,7 +69,11 @@ test('româna și engleza au exact aceleași chei și aceleași locuri de comple
   for (const k of Object.keys(TEXTE_FLUX.ro)) assert.ok(k.startsWith('f.') || k.startsWith('srv.f.'), k);
   for (const k of Object.keys(TEXTE_MEDIA.ro)) assert.ok(/^(md|srv\.md)\./.test(k), k);
   for (const k of Object.keys(TEXTE_EVIDENTA.ro)) assert.ok(k.startsWith('k.'), k);
+  for (const k of Object.keys(TEXTE_TEREN.ro)) assert.ok(/^(tr|srv\.tr)\./.test(k), k);
   for (const k of Object.keys(TEXTE_INTERFATA.ro)) assert.ok(/^(i|srv\.i)\./.test(k), k);
+  for (const k of Object.keys(TEXTE_LEGAL.ro)) assert.ok(/^(l|srv\.l)\./.test(k), k);
+  for (const k of Object.keys(TEXTE_IDEI.ro)) assert.ok(/^(ia|srv\.ia)\./.test(k), k);
+  for (const k of Object.keys(TEXTE_ATELIER.ro)) assert.ok(/^(at|srv\.at)\./.test(k), k);
   for (const k of Object.keys(TEXTE.ro)) if (/\.1$/.test(k)) assert.ok(k.slice(0, -1) + 'n' in TEXTE.ro, k + ' are nevoie și de forma „.n”');
   assert.ok(Object.keys(TEXTE.ro).length > 900, 'doar ' + Object.keys(TEXTE.ro).length + ' chei');
 });

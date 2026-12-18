@@ -48,7 +48,18 @@ object Acord {
         return r
     }
 
-    fun raspunde(id: Int, da: Boolean) { inAsteptare?.takeIf { it.id == id }?.raspuns?.complete(da) }
+    /**
+     * M19: „Aprob” contează doar cu telefonul deblocat (cine ține telefonul blocat în mână nu poate aproba un apel sau un SMS).
+     * Cu telefonul blocat, apăsarea e ignorată: cererea așteaptă deblocarea, refuzul sau expirarea.
+     */
+    fun raspunde(id: Int, da: Boolean, c: Context? = null) {
+        val ctx = c ?: Aplicatie.instanta
+        if (da && ctx != null && ctx.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) {
+            principal.post { android.widget.Toast.makeText(ctx, "Deblochează telefonul, apoi apasă Aprob.", android.widget.Toast.LENGTH_LONG).show() }
+            return
+        }
+        inAsteptare?.takeIf { it.id == id }?.raspuns?.complete(da)
+    }
 
     private fun arata(c: Context, q: Cerere) {
         val inFata = arataInAplicatie
@@ -77,7 +88,8 @@ object Acord {
             .setContentTitle(q.titlu).setContentText(q.detalii).setStyle(Notification.BigTextStyle().bigText(q.detalii))
             .setContentIntent(deschide).setAutoCancel(true).setTimeoutAfter(RABDARE)
             .addAction(Notification.Action.Builder(null, "Refuz", buton(false)).build())
-            .addAction(Notification.Action.Builder(null, "Aprob", buton(true)).build())
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .addAction(Notification.Action.Builder(null, "Aprob", buton(true)).apply { if (android.os.Build.VERSION.SDK_INT >= 31) setAuthenticationRequired(true) }.build())
             .build()
         try { c.getSystemService(NotificationManager::class.java).notify(NOTIFICARE, n) } catch (_: Exception) { raspunde(q.id, false) }
     }
@@ -92,13 +104,17 @@ object Acord {
             background = GradientDrawable().apply { setColor(c.getColor(R.color.panou)); setStroke(dp(c, 1), c.getColor(R.color.atentie)) }
         }
         cutie.addView(TextView(c).apply { text = titlu; setTextColor(c.getColor(R.color.atentie)); textSize = 16f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
-        cutie.addView(TextView(c).apply { text = detalii.take(600); setTextColor(c.getColor(R.color.text)); textSize = 15f; setPadding(0, dp(c, 6), 0, dp(c, 10)); maxLines = 8 })
+        // M23: cardul arată tot textul care pleacă (derulabil), nu o bucată din el.
+        val corp = TextView(c).apply { text = detalii; setTextColor(c.getColor(R.color.text)); textSize = 15f; setPadding(0, dp(c, 6), 0, dp(c, 10)) }
+        cutie.addView(android.widget.ScrollView(c).apply { addView(corp) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, if (detalii.length > 400) dp(c, 260) else LinearLayout.LayoutParams.WRAP_CONTENT))
         val rand = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
         fun buton(text: String, da: Boolean) = Button(c).apply {
             this.text = text; isAllCaps = false; textSize = 15f
             setTextColor(if (da) Color.BLACK else c.getColor(R.color.text))
             background = GradientDrawable().apply { cornerRadius = dp(c, 10).toFloat(); setColor(if (da) c.getColor(R.color.accent) else c.getColor(R.color.linie)) }
             setOnClickListener { laRaspuns(da) }
+            // S29: „Aprob” se poate apăsa abia după o clipă, ca un deget căzut pe ecran să nu aprobe din greșeală.
+            if (da) { isEnabled = false; alpha = 0.5f; postDelayed({ isEnabled = true; alpha = 1f }, 700) }
         }
         rand.addView(buton("Refuz", false), LinearLayout.LayoutParams(dp(c, 120), dp(c, 46)).apply { marginEnd = dp(c, 10) })
         rand.addView(buton("Aprob", true), LinearLayout.LayoutParams(dp(c, 120), dp(c, 46)))
@@ -108,5 +124,5 @@ object Acord {
 }
 
 class ReceptorAcord : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { Acord.raspunde(i.getIntExtra("id", -1), i.getBooleanExtra("da", false)) }
+    override fun onReceive(c: Context, i: Intent) { Acord.raspunde(i.getIntExtra("id", -1), i.getBooleanExtra("da", false), c) }
 }

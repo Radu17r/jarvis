@@ -3,7 +3,7 @@
 // De pe telefon vin în bucăți, prin releul criptat, cu limita lui de mărime.
 import { appendFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { basename, extname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { PRIVAT, config } from './config.mjs';
 
@@ -25,10 +25,12 @@ const registru = new Map(), inLucru = new Map(), aleCererii = new Map(); // id f
 const tine = (m, k, v, max) => { m.set(k, v); while (m.size > max) m.delete(m.keys().next().value); return v; };
 export const dosarPrimite = () => join(config().folder || PRIVAT, 'Primite'); // fără folder de lucru (înainte de configurare), în folderul de date
 
+// Fișierele primite care s-ar putea rula (programe, scripturi, scurtături) se păstrează cu „.txt” la coadă: se pot citi, dar nu pornesc (R1, S10).
+export const EXECUTABIL = /\.(exe|com|bat|cmd|ps1|psm1|psd1|ps1xml|psc1|vbs|vbe|js|jse|wsf|wsh|wsc|msi|msp|mst|scr|pif|lnk|url|hta|cpl|reg|jar|appref-ms|application|gadget|msc|inf|sct|chm|dll|ocx|sys|scf|library-ms|settingcontent-ms|xll|iso|img|vhd|vhdx|appx|msix|appxbundle|msixbundle|diagcab)$/i;
 /** Numele, fără cale și fără semnele pe care Windows nu le primește. */
 export function numeCurat(nume) {
   const n = basename(String(nume ?? '').replace(/\\/g, '/')).replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/^\.+/, '').replace(/[. ]+$/, '').trim().slice(-120);
-  return n || 'fisier';
+  return !n ? 'fisier' : EXECUTABIL.test(n) ? n + '.txt' : n;
 }
 /** O cale liberă în „Primite”: „poza.jpg”, apoi „poza (2).jpg”. */
 function caleLibera(nume) {
@@ -38,8 +40,34 @@ function caleLibera(nume) {
 }
 function inregistreaza(cale, { copiat }) {
   const st = statSync(cale), nume = basename(cale), id = randomUUID();
+  if (copiat) noteazaCopia(cale, st);
   return tine(registru, id, { id, nume, cale, marime: st.size, fel: felul(nume), copiat }, 500);
 }
+/* ---------- Curățenia din „Primite” ---------- */
+// Doar copiile făcute de Jarvis (fișierele trase în chat sau trimise de pe telefon) sunt ale lui. Fiecare e trecută într-o listă, cu mărimea și clipa primirii.
+// După numărul de zile ales în Setări (0 = niciodată, cum e la început), copiile vechi pleacă în Coșul de reciclare, de unde se pot lua înapoi.
+// Nu se atinge nimic altceva: fișierele alese de pe disc (rămân unde sunt și nu intră în listă), ce a pus omul cu mâna lui în „Primite” și copiile schimbate după primire.
+const LISTA_COPII = join(PRIVAT, 'primite.json');
+const copii = () => { try { const l = JSON.parse(readFileSync(LISTA_COPII, 'utf8')); return Array.isArray(l) ? l : []; } catch { return []; } };
+const scrieCopii = (l) => { try { writeFileSync(LISTA_COPII, JSON.stringify(l.slice(-5000))); } catch (e) { console.error(e); } };
+function noteazaCopia(cale, st) { scrieCopii([...copii().filter((c) => c.cale !== cale), { cale, marime: st.size, la: Date.now() }]); }
+/**
+ * Trimite în Coș copiile din „Primite” mai vechi de `zile` zile. `laCos(cai)` e cel care mută (verificari.mjs); întoarce { mutate, octeti }.
+ * O copie pleacă doar dacă e încă în dosarul „Primite”, are aceeași mărime ca la primire și nu a fost schimbată de atunci; altfel iese doar din listă și rămâne pe disc.
+ */
+export async function curataPrimite({ zile, laCos, acum = Date.now() } = {}) {
+  if (!(zile > 0) || typeof laCos !== 'function') return { mutate: 0, octeti: 0 };
+  const dosar = resolve(dosarPrimite()).toLowerCase(), l = copii(), vechi = l.filter((c) => acum - c.la >= zile * 86_400_000), deDus = [];
+  if (!vechi.length) return { mutate: 0, octeti: 0 };
+  for (const c of vechi) { try { const st = statSync(c.cale); if (st.isFile() && resolve(dirname(c.cale)).toLowerCase() === dosar && st.size === c.marime && st.mtimeMs <= c.la + 60_000) deDus.push(c); } catch {} }
+  if (deDus.length) await laCos(deDus.map((c) => c.cale));
+  const plecate = deDus.filter((c) => !existsSync(c.cale));
+  // Din listă ies toate cele vechi: cele plecate, cele dispărute și cele care nu mai sunt „ale lui” (schimbate sau mutate). Cele pe care Coșul nu le-a putut lua rămân pentru data viitoare.
+  const raman = new Set(deDus.filter((c) => existsSync(c.cale)).map((c) => c.cale)); scrieCopii(l.filter((c) => !vechi.includes(c) || raman.has(c.cale)));
+  for (const [id, f] of registru) if (plecate.some((c) => c.cale === f.cale)) registru.delete(id);
+  return { mutate: plecate.length, octeti: plecate.reduce((a, c) => a + c.marime, 0) };
+}
+
 /** Ce află pagina despre un fișier primit. Calea rămâne pe calculator: pe ecran ajunge doar în textul cererii. */
 export const pentruEcran = ({ id, nume, marime, fel }) => ({ id, nume, marime, fel });
 

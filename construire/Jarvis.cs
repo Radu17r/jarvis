@@ -1,6 +1,6 @@
 // Pictograma Jarvis: pornește serverul fără fereastră neagră, deschide interfața și stă lângă ceas.
 // Interfața se deschide în Edge, fiindcă doar browserul complet are recunoașterea vocii și vocile românești.
-// Tot ea ține tastele globale (paleta de comenzi și „Ce e pe ecran”), fereastra paletei deasupra celorlalte și intrările din meniu pentru modul HUD.
+// Tot ea ține tastele globale (paleta de comenzi, „Ce e pe ecran”, dictarea și rescrierea), fereastra paletei deasupra celorlalte și intrările din meniu pentru modul HUD.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -29,7 +29,7 @@ static class Pornire
     static Process server; static volatile bool oprire; static int reporniri; static readonly object lacat = new object();
     // Cu alt folder de date (la probe) e alt Jarvis: are numele lui, ca să nu se încurce cu cel instalat.
     static readonly string Sufix = Environment.GetEnvironmentVariable("JARVIS_DATE") == null ? "" : "-" + BitConverter.ToString(SHA1.Create().ComputeHash(Encoding.UTF8.GetBytes(Date.ToLowerInvariant())), 0, 4).Replace("-", "");
-    static readonly string FisierTaste = Path.Combine(Date, "taste.json");
+    static readonly string FisierTaste = Path.Combine(Date, "taste.json"), FisierDictare = Path.Combine(Date, "dictare.json");
     static string limba = "ro";
     static string T(string ro, string en) { return limba == "en" ? en : ro; }
 
@@ -103,16 +103,22 @@ static class Pornire
         {
             try
             {
-                string a = "http://127.0.0.1:" + File.ReadAllText(FisierPort).Trim() + "/"; var c = (HttpWebRequest)WebRequest.Create(a); c.Timeout = 2000; c.Proxy = null;
+                // Serverul e viu când dă un fișier al paginii; pagina însăși cere cheia (R1).
+                string a = "http://127.0.0.1:" + File.ReadAllText(FisierPort).Trim() + "/"; var c = (HttpWebRequest)WebRequest.Create(a + "icoane/icon-192.png"); c.Timeout = 2000; c.Proxy = null;
                 using (c.GetResponse()) adresa = a;
             }
             catch { Thread.Sleep(250); }
         }
         if (adresa == null) { MessageBox.Show("Jarvis nu a pornit. Detaliile sunt în " + Jurnal, "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-        string b = Browser();
-        if (b != null) { Process.Start(new ProcessStartInfo(b, "--app=" + adresa + " --window-size=1320,860") { UseShellExecute = false }); return; }
-        Process.Start(adresa);
+        string b = Browser(), intrare = Intrare(adresa.TrimEnd('/'), "/"); if (intrare == null) { MessageBox.Show("Lipsește cheia lui Jarvis. Detaliile sunt în " + Jurnal, "Jarvis", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        if (b != null) { Process.Start(new ProcessStartInfo(b, "--app=" + intrare + " --window-size=1320,860" + Profil()) { UseShellExecute = false }); return; }
+        Process.Start(intrare);
     }
+    // Cheia serverului local, din dosarul privat (o face serverul la prima pornire). Pagina o primește o dată, ca cookie, prin /intra.
+    static string Cheie() { try { var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Path.Combine(Date, "acces.json")), "\"cheie\"\\s*:\\s*\"([0-9a-f]{64})\""); return m.Success ? m.Groups[1].Value : null; } catch { return null; } }
+    static string Intrare(string baza, string spre) { string k = Cheie(); return k == null ? null : baza + "/intra?k=" + k + "&spre=" + Uri.EscapeDataString(spre); }
+    // Fereastra lui Jarvis are profilul ei de browser: extensiile din profilul obișnuit nu o pot citi și nu pot chema serverul cu cookie-ul ei (M15).
+    static string Profil() { return " --user-data-dir=\"" + Path.Combine(Date, "pagina-profil") + "\" --no-first-run --no-default-browser-check"; }
     static string Browser()
     {
         foreach (var exe in new[] { "msedge.exe", "chrome.exe" })
@@ -135,7 +141,7 @@ static class Pornire
         try
         {
             string a = Adresa(); if (a == null) return false;
-            var c = (HttpWebRequest)WebRequest.Create(a + cale); c.Method = "POST"; c.ContentType = "application/json"; c.Headers["x-jarvis"] = "1"; c.Timeout = 20000; c.Proxy = null;
+            var c = (HttpWebRequest)WebRequest.Create(a + cale); c.Method = "POST"; c.ContentType = "application/json"; c.Headers["x-jarvis"] = "1"; string k = Cheie(); if (k != null) c.Headers["x-jarvis-cheie"] = k; c.Timeout = 20000; c.Proxy = null;
             byte[] corp = Encoding.UTF8.GetBytes(json); using (var s = c.GetRequestStream()) s.Write(corp, 0, corp.Length);
             using (c.GetResponse()) return true;
         }
@@ -167,9 +173,9 @@ static class Pornire
     }
     static void DeschidePaleta(string semn)
     {
-        string a = Adresa(), b = Browser(); if (a == null || b == null) return;
+        string a = Adresa(), b = Browser(); if (a == null || b == null) return; string intrare = Intrare(a, "/paleta.html"); if (intrare == null) return;
         var zona = Screen.FromPoint(Cursor.Position).WorkingArea; int l = Math.Min(720, zona.Width - 40), h = 380;
-        Process.Start(new ProcessStartInfo(b, "--app=" + a + "/paleta.html" + semn + " --window-size=" + l + "," + h + " --window-position=" + (zona.Left + (zona.Width - l) / 2) + "," + (zona.Top + zona.Height / 6)) { UseShellExecute = false });
+        Process.Start(new ProcessStartInfo(b, "--app=" + intrare + semn + " --window-size=" + l + "," + h + " --window-position=" + (zona.Left + (zona.Width - l) / 2) + "," + (zona.Top + zona.Height / 6) + Profil()) { UseShellExecute = false });
         for (int i = 0; i < 60; i++) { Thread.Sleep(100); IntPtr f = Fereastra(TITLU_PALETA); if (f != IntPtr.Zero) { InFata(f); return; } }
     }
     /// Fereastra paletei rămâne deasupra celorlalte și primește tastele.
@@ -192,20 +198,22 @@ static class Pornire
     /// Tastele globale: citite din taste.json (îl scrie serverul din Setări) și ținute cât rulează pictograma. La ieșire se eliberează toate.
     sealed class Taste : NativeWindow
     {
-        DateTime citit = DateTime.MinValue; string acum = null; readonly List<int> luate = new List<int>();
+        DateTime citit = DateTime.MinValue, cititD = DateTime.MinValue; string acum = null; readonly List<int> luate = new List<int>();
         public Taste() { CreateHandle(new CreateParams()); }
         /// Întoarce true dacă s-a schimbat ceva (tastele sau limba).
         public bool Citeste()
         {
             try
             {
-                var la = File.Exists(FisierTaste) ? File.GetLastWriteTimeUtc(FisierTaste) : DateTime.MinValue; if (la == citit) return false; citit = la;
-                string text = la == DateTime.MinValue ? "{}" : File.ReadAllText(FisierTaste); if (text == acum) return false; acum = text;
+                var la = File.Exists(FisierTaste) ? File.GetLastWriteTimeUtc(FisierTaste) : DateTime.MinValue; var laD = File.Exists(FisierDictare) ? File.GetLastWriteTimeUtc(FisierDictare) : DateTime.MinValue;
+                if (la == citit && laD == cititD) return false; citit = la; cititD = laD;
+                string textD = laD == DateTime.MinValue ? "{}" : File.ReadAllText(FisierDictare), text = (la == DateTime.MinValue ? "{}" : File.ReadAllText(FisierTaste)) + textD; if (text == acum) return false; acum = text;
                 var o = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(text) ?? new Dictionary<string, object>();
                 object l; if (o.TryGetValue("limba", out l) && l is string) limba = (string)l;
-                Elibereaza(); numeTaste = new string[3];
+                var od = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(textD) ?? new Dictionary<string, object>();
+                Elibereaza(); numeTaste = new string[5];
                 if (Environment.GetEnvironmentVariable("JARVIS_FARA_TASTE") != null) return true;
-                Ia(1, o, "paleta"); Ia(2, o, "ecran");
+                Ia(1, o, "paleta"); Ia(2, o, "ecran"); Ia(3, od, "dictare"); Ia(4, od, "rescrie");
                 return true;
             }
             catch (Exception e) { Scrie(null, "Tastele globale: " + e.Message); return false; }
@@ -214,16 +222,110 @@ static class Pornire
         {
             object v; if (!o.TryGetValue(cheie, out v)) return; var t = v as Dictionary<string, object>; if (t == null) return;
             int mod = Convert.ToInt32(t["mod"]), vk = Convert.ToInt32(t["vk"]); string nume = Convert.ToString(t["nume"]);
-            if (RegisterHotKey(Handle, id, (uint)mod | 0x4000, (uint)vk)) { luate.Add(id); numeTaste[id] = nume; Scrie(null, "Tasta globală " + nume + " (" + cheie + ") e a lui Jarvis."); } // MOD_NOREPEAT
+            if (RegisterHotKey(Handle, id, (uint)mod | 0x4000, (uint)vk)) { luate.Add(id); numeTaste[id] = nume; if (id == 3) Dictare.Tasta = vk; Scrie(null, "Tasta globală " + nume + " (" + cheie + ") e a lui Jarvis."); } // MOD_NOREPEAT
             else Scrie(null, "Tasta globală " + nume + " (" + cheie + ") e folosită de alt program. Alege alta din Setări.");
         }
         public void Elibereaza() { foreach (int id in luate) UnregisterHotKey(Handle, id); luate.Clear(); }
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == 0x0312) { string ce = (int)m.WParam == 1 ? "paleta" : "ecran"; ThreadPool.QueueUserWorkItem(delegate { Fa(ce); }); } // WM_HOTKEY
+            if (m.Msg == 0x0312) // WM_HOTKEY
+            {
+                int id = (int)m.WParam;
+                if (id == 3) Dictare.Porneste(Dictare.Dicteaza); else if (id == 4) Dictare.Porneste(Dictare.Rescrie);
+                else { string ce = id == 1 ? "paleta" : "ecran"; ThreadPool.QueueUserWorkItem(delegate { Fa(ce); }); }
+            }
             base.WndProc(ref m);
         }
     }
+
+    /* ---------- Dictarea oriunde și rescrierea pe loc ---------- */
+    // Sunetul se înregistrează cu MCI (din Windows) cât e ținută tasta și pleacă la serverul local; textul se lipește prin clipboard, apoi clipboardul e pus la loc.
+    // În câmpurile de parolă nu se scrie nimic. Rescrierea copiază selecția, întreabă stilul dintr-un meniu lângă cursor și lipește textul nou (Ctrl+Z îl anulează).
+    static class Dictare
+    {
+        public static volatile int Tasta; static int ocupat;
+        public static void Porneste(Action fa)
+        {
+            if (Interlocked.CompareExchange(ref ocupat, 1, 0) != 0) return;
+            var f = new Thread(delegate () { try { fa(); } catch (Exception e) { Scrie(null, "Dictare: " + e.Message); } finally { Interlocked.Exchange(ref ocupat, 0); } }) { IsBackground = true };
+            f.SetApartmentState(ApartmentState.STA); f.Start(); // clipboardul și meniul cer un fir STA
+        }
+        static string Mci(string c) { var r = new StringBuilder(256); int e = mciSendString(c, r, 256, IntPtr.Zero); if (e != 0) throw new Exception("MCI " + e + ": " + c.Split(' ')[0]); return r.ToString(); }
+        static string Aplicatia(IntPtr f) { try { uint p; GetWindowThreadProcessId(f, out p); return Process.GetProcessById((int)p).ProcessName; } catch { return ""; } }
+        /// Câmpul în care se scrie e unul de parolă? (doar câmpurile Win32 obișnuite spun asta)
+        static bool Parola(IntPtr f)
+        {
+            uint p; var gi = new GUITHREADINFO(); gi.cbSize = Marshal.SizeOf(gi);
+            if (!GetGUIThreadInfo(GetWindowThreadProcessId(f, out p), ref gi) || gi.hwndFocus == IntPtr.Zero) return false;
+            return (GetWindowLong(gi.hwndFocus, -16) & 0x20) != 0; // GWL_STYLE, ES_PASSWORD
+        }
+        static void AsteaptaModificatorii() { for (int i = 0; i < 60; i++) { bool apasat = false; foreach (int k in new[] { 0x10, 0x11, 0x12, 0x5B, 0x5C }) if ((GetAsyncKeyState(k) & 0x8000) != 0) apasat = true; if (!apasat) return; Thread.Sleep(50); } }
+        static void Apasa(byte tasta) { keybd_event(0x11, 0, 0, UIntPtr.Zero); keybd_event(tasta, 0, 0, UIntPtr.Zero); keybd_event(tasta, 0, 2, UIntPtr.Zero); keybd_event(0x11, 0, 2, UIntPtr.Zero); } // Ctrl + tasta
+        /// Ce era în clipboard (text, imagine sau fișiere), ca să fie pus la loc după lipire.
+        sealed class Pastrat { string text; Image poza; System.Collections.Specialized.StringCollection fisiere;
+            public Pastrat() { try { if (Clipboard.ContainsText()) text = Clipboard.GetText(); else if (Clipboard.ContainsImage()) poza = Clipboard.GetImage(); else if (Clipboard.ContainsFileDropList()) fisiere = Clipboard.GetFileDropList(); } catch { } }
+            public void PuneLaLoc() { try { if (text != null) Clipboard.SetText(text); else if (poza != null) Clipboard.SetImage(poza); else if (fisiere != null) Clipboard.SetFileDropList(fisiere); else Clipboard.Clear(); } catch { } } }
+        static void Lipeste(IntPtr f, string text)
+        {
+            var vechi = new Pastrat(); AsteaptaModificatorii();
+            for (int i = 0; i < 5; i++) { try { Clipboard.SetText(text); break; } catch { Thread.Sleep(60); } }
+            InFata(f); Thread.Sleep(80); Apasa(0x56); Thread.Sleep(350); vechi.PuneLaLoc(); // Ctrl+V
+        }
+        static string Titlu(IntPtr f) { try { var t = new StringBuilder(200); GetWindowText(f, t, 200); return t.ToString(); } catch { return ""; } }
+        static Dictionary<string, object> Trimite(string cale, byte[] corp, string tip, string aplicatie, string titlu)
+        {
+            string a = Adresa(); if (a == null) throw new Exception("serverul nu e pornit");
+            var c = (HttpWebRequest)WebRequest.Create(a + cale); c.Method = "POST"; c.ContentType = tip; c.Headers["x-jarvis"] = "1"; string k = Cheie(); if (k != null) c.Headers["x-jarvis-cheie"] = k; c.Headers["x-aplicatie"] = aplicatie; c.Headers["x-titlu"] = Uri.EscapeDataString(titlu ?? ""); c.Timeout = 90000; c.Proxy = null; // cheia serverului local (R1), ca la celelalte cereri ale pictogramei
+            using (var s = c.GetRequestStream()) s.Write(corp, 0, corp.Length);
+            HttpWebResponse r; try { r = (HttpWebResponse)c.GetResponse(); } catch (WebException e) { r = e.Response as HttpWebResponse; if (r == null) throw; }
+            using (r) using (var t = new StreamReader(r.GetResponseStream(), Encoding.UTF8)) return new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(t.ReadToEnd()) ?? new Dictionary<string, object>();
+        }
+        static void Spune(string ce) { Scrie(null, "Dictare: " + ce); }
+        public static void Dicteaza()
+        {
+            IntPtr f = GetForegroundWindow(); if (Parola(f)) { Spune(T("câmpul e de parolă, nu scriu în el", "password field, nothing typed")); return; }
+            string wav = Path.Combine(Path.GetTempPath(), "jarvis-dictare-" + Guid.NewGuid().ToString("N") + ".wav"), aplicatie = Aplicatia(f), titlu = Titlu(f);
+            try
+            {
+                Mci("open new type waveaudio alias jdictare");
+                try
+                {
+                    Mci("set jdictare time format ms bitspersample 16 channels 1 samplespersec 16000 bytespersec 32000 alignment 2"); Mci("record jdictare");
+                    var ceas = Stopwatch.StartNew(); int vk = Tasta;
+                    while (ceas.ElapsedMilliseconds < 60000 && vk != 0 && (GetAsyncKeyState(vk) & 0x8000) != 0) Thread.Sleep(40);
+                    Thread.Sleep(150); Mci("stop jdictare"); Mci("save jdictare \"" + wav + "\"");
+                }
+                finally { try { Mci("close jdictare"); } catch { } }
+                var r = Trimite("/api/atelier/sunet", File.ReadAllBytes(wav), "audio/wav", aplicatie, titlu);
+                object text; if (r.TryGetValue("text", out text) && !string.IsNullOrEmpty(text as string)) Lipeste(f, (string)text + " ");
+                else { object e; if (r.TryGetValue("eroare", out e)) Spune(Convert.ToString(e)); }
+            }
+            finally { try { File.Delete(wav); } catch { } }
+        }
+        public static void Rescrie()
+        {
+            IntPtr f = GetForegroundWindow(); if (Parola(f)) return; string aplicatie = Aplicatia(f), titlu = Titlu(f);
+            var vechi = new Pastrat(); AsteaptaModificatorii();
+            string selectat = null; try { Clipboard.Clear(); } catch { }
+            Apasa(0x43); for (int i = 0; i < 20 && selectat == null; i++) { Thread.Sleep(50); try { if (Clipboard.ContainsText()) selectat = Clipboard.GetText(); } catch { } } // Ctrl+C
+            vechi.PuneLaLoc(); if (string.IsNullOrWhiteSpace(selectat)) { Spune(T("nu e niciun text selectat", "no text selected")); return; }
+            string stil = null; var meniu = new ContextMenuStrip();
+            foreach (var x in new[] { new[] { "politicos", T("Mai politicos", "More polite") }, new[] { "scurt", T("Mai scurt", "Shorter") }, new[] { "profesional", T("Profesional", "Professional") }, new[] { "corecteaza", T("Corectează", "Fix spelling") }, new[] { "engleza", T("În engleză", "In English") }, new[] { "romana", T("În română", "In Romanian") } })
+            { string cheie = x[0]; meniu.Items.Add(x[1], null, delegate { stil = cheie; }); }
+            meniu.Closed += delegate { Application.ExitThread(); };
+            meniu.Show(Cursor.Position); meniu.Focus(); Application.Run();
+            meniu.Dispose(); if (stil == null) return;
+            var j = new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "text", selectat }, { "stil", stil }, { "aplicatie", aplicatie }, { "titlu", titlu } });
+            var r = Trimite("/api/atelier/rescrie", Encoding.UTF8.GetBytes(j), "application/json", aplicatie, titlu);
+            object nou; if (r.TryGetValue("text", out nou) && !string.IsNullOrEmpty(nou as string)) Lipeste(f, (string)nou); else { object e; if (r.TryGetValue("eroare", out e)) Spune(Convert.ToString(e)); }
+        }
+    }
+    [StructLayout(LayoutKind.Sequential)] struct GUITHREADINFO { public int cbSize, flags; public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret; public int l, t, r, b; }
+    [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern int mciSendString(string comanda, StringBuilder raspuns, int lungime, IntPtr fereastra);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint cum, UIntPtr extra);
+    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint fir, ref GUITHREADINFO info);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr f, int index);
 
     delegate bool LaFereastra(IntPtr f, IntPtr p);
     [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr f, int id, uint mod, uint vk);

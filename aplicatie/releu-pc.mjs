@@ -1,5 +1,6 @@
 // Clientul de pe PC al releului: câte un canal criptat cu fiecare telefon împerecheat.
 // PC-ul nu deschide niciun port: el sună la releu, ridică cererile telefonului și trimite înapoi evenimentele.
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as C from './web/cripto.mjs';
@@ -21,13 +22,19 @@ const SCURTE = Object.assign(Object.create(null), { stare: {}, stop: {}, sesiune
   // Rețetele, „Fă tu în Claude Code” și cronologia pe proiect (flux-server.mjs hotărăște ce are voie telefonul).
   flux: { ce: 'string', date: 'object' } }, CERERI_TELEFON_MICI); // și funcțiile mici
 SCURTE.media = { ce: 'string', date: 'object' }; // și Studioul: randări, previzualizări, discuri, filmare (media-server.mjs hotărăște ce are voie telefonul)
-export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, fetch: cerereHttp = globalThis.fetch, acum = Date.now }) {
+SCURTE.teren = { ce: 'string', date: 'object' }; // și Teren: carduri, note de filmare, ore, vreme, modul cască, telecomanda (teren-server.mjs hotărăște ce are voie telefonul)
+SCURTE.atelier = { ce: 'string', date: 'object' }; // și Atelierul (atelier-server.mjs hotărăște ce are voie telefonul)
+// M7: cheile legăturilor stau pe disc criptate (AES-256-GCM), cu o cheie ținută de Windows (DPAPI, config.cheieDisc). Un fișier vechi, în clar, se citește și se rescrie criptat.
+export const criptatDisc = (cheie, text) => { const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', cheie, iv), o = Buffer.concat([c.update(text, 'utf8'), c.final()]); return JSON.stringify({ v: 2, iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), date: o.toString('base64') }); };
+export const decriptatDisc = (cheie, brut) => { const p = JSON.parse(brut); if (p?.v !== 2) return brut; if (!cheie) throw new Error('fără cheie'); const d = createDecipheriv('aes-256-gcm', cheie, Buffer.from(p.iv, 'base64')); d.setAuthTag(Buffer.from(p.tag, 'base64')); return Buffer.concat([d.update(Buffer.from(p.date, 'base64')), d.final()]).toString('utf8'); };
+export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, fetch: cerereHttp = globalThis.fetch, acum = Date.now, cheieDisc = null }) {
   const baza = String(url).replace(/\/+$/, ''), fisier = join(dosar, 'telefoane.json'), vii = new Map();
-  let oprit = false, date = { v: 1, telefoane: [], deSters: [] }, ceasSalvare = null, ceasSters = null;
-  try { const d = JSON.parse(readFileSync(fisier, 'utf8')); if (d?.v === 1 && Array.isArray(d.telefoane)) date = { ...d, deSters: d.deSters ?? [] }; } catch {}
+  let oprit = false, date = { v: 1, telefoane: [], deSters: [] }, ceasSalvare = null, ceasSters = null, inClar = false;
+  try { const brut = readFileSync(fisier, 'utf8'), d = JSON.parse(decriptatDisc(cheieDisc, brut)); inClar = JSON.parse(brut)?.v === 1; if (d?.v === 1 && Array.isArray(d.telefoane)) date = { ...d, deSters: d.deSters ?? [] }; }
+  catch (e) { if (e?.message !== 'ENOENT' && e?.code !== 'ENOENT') { try { renameSync(fisier, `${fisier}.necitit-${Date.now()}`); } catch {} } } // nu se poate citi (altă cheie): se păstrează deoparte, nu se suprascrie
 
   // Scriere întreagă sau deloc: o pană de curent nu lasă cheile pe jumătate.
-  const salveaza = () => { clearTimeout(ceasSalvare); ceasSalvare = null; mkdirSync(dosar, { recursive: true }); writeFileSync(fisier + '.tmp', JSON.stringify(date), { mode: 0o600 }); renameSync(fisier + '.tmp', fisier); };
+  const salveaza = () => { clearTimeout(ceasSalvare); ceasSalvare = null; mkdirSync(dosar, { recursive: true }); writeFileSync(fisier + '.tmp', cheieDisc ? criptatDisc(cheieDisc, JSON.stringify(date)) : JSON.stringify(date), { mode: 0o600 }); renameSync(fisier + '.tmp', fisier); };
   const salveazaCurand = () => { if (!ceasSalvare) { ceasSalvare = setTimeout(() => { try { salveaza(); } catch {} }, 1000); ceasSalvare.unref(); } };
   const anunta = () => { try { laSchimbare?.(); } catch {} };
   const stareLeg = (v, ok) => { if (v.ok !== ok) { v.ok = ok; anunta(); } };
@@ -72,8 +79,9 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
       const secret = C.dinB64(t.secret), ki = await C.cheiImperechere(t.canal, secret), d = (await C.desigileaza(ki.sprePc, t.canal, 'ip', plic)).date;
       const k = await C.cheiSesiune(t.canal, secret, await C.secretComun(t.privat, d.pub), C.dinB64(d.t));
       // Din clipa asta codul din QR nu mai deschide nimic: secretul lui se șterge, iar cheia nouă depinde și de telefon.
-      Object.assign(t, { stare: 'legat', kTP: k.tp, kPT: k.pt, nume: t.nume || String(d.nume ?? '').slice(0, 40) || 'Telefon', vazut: acum() });
-      delete t.secret; delete t.privat; delete t.expira;
+      // M6: legătura nouă așteaptă confirmarea pe calculator (codul scurt de pe ambele ecrane); până atunci telefonul nu poate cere nimic.
+      Object.assign(t, { stare: 'confirma', kTP: k.tp, kPT: k.pt, cod: await C.codScurt(k.tp, k.pt), nume: t.nume || String(d.nume ?? '').slice(0, 40) || 'Telefon', vazut: acum(), expira: acum() + IMPERECHERE });
+      delete t.secret; delete t.privat;
       v.kT = await C.cheie(t.kPT); v.kP = await C.cheie(t.kTP);
       pune(v, { imp: 1 }); anunta();
     } catch {} // un plic care nu se potrivește cu secretul din cod nu leagă nimic
@@ -83,7 +91,7 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
     const t = v.t; if (!(m?.i > t.idPrimit) || typeof m.d !== 'string') return;
     t.idPrimit = m.i; salveazaCurand();
     if (m.d.startsWith('imp.')) { if (t.stare === 'asteapta') { await leaga(v, m.d.slice(4)); salveaza(); } return; } // doar primul telefon
-    if (t.stare !== 'legat') return;
+    if (t.stare !== 'legat' && t.stare !== 'confirma') return;
     let p; try { p = await C.desigileaza(v.kP, t.canal, 'tp', m.d); } catch { return; } // modificat pe drum sau scris cu altă cheie
     const { n, date: d } = p, ora = acum(), c = d?.c;
     if (n <= t.nP || t.respinse.includes(n) || typeof c !== 'string' || c.length > 32) return; // reluat
@@ -95,7 +103,8 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
     }
     // Contorul ajunge pe disc înainte de execuție: același plic, reluat după o repornire, e respins.
     t.nP = n; t.respinse = t.respinse.filter((r) => r > n); t.vazut = ora; salveaza();
-    if (n < ora - VALABIL) return pune(v, { c, refuz: 'vechi', ora }); // a stat în coadă cât PC-ul era oprit, sau ceasul telefonului e în urmă
+    if (n < ora - VALABIL) return pune(v, { c, refuz: 'vechi', ora });
+    if (t.stare === 'confirma') { pune(v, { c, e: { tip: 'eroare', mesaj: `Confirmă legătura pe calculator: acolo trebuie să apară codul ${t.cod}, același ca pe telefon.` } }); return pune(v, { c, sf: 1 }); } // a stat în coadă cât PC-ul era oprit, sau ceasul telefonului e în urmă
     if (d.intreb) return pune(v, { c, activ: v.lucru.has(c) ? 1 : 0 });
     const q = d.cerere, bun = q && typeof q === 'object' && ((q.tip === 'mesaj' && typeof q.text === 'string') || (q.tip === 'acord' && typeof q.id === 'string' && typeof q.da === 'boolean') || SCURTE[q.tip]);
     if (!bun || v.lucru.has(c) || v.lucru.size >= 20) return pune(v, { c, sf: 1 });
@@ -113,7 +122,7 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
   async function bucla(v) {
     const t = v.t; let rateu = 0;
     while (!v.ctl.signal.aborted) {
-      if (t.stare === 'asteapta' && acum() > t.expira) return scoate(v, true);
+      if ((t.stare === 'asteapta' || t.stare === 'confirma') && acum() > t.expira) return scoate(v, true);
       // Textul se adună ~300 ms; orice alt eveniment pleacă la prima cerere liberă.
       if (v.iesire.length && v.iesire.every((x) => x.e?.tip === 'text')) { const rest = 300 - (Date.now() - v.trimisLa); if (rest > 0) await dormi(v, rest, true); }
       const activ = v.lucru.size > 0 || v.iesire.length > 0 || v.zbor.length > 0;
@@ -143,7 +152,7 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
   function porneste(t) {
     const v = { t, ctl: new AbortController(), iesire: [], zbor: [], lucru: new Set(), urmariri: 0, asteptare: null, kT: null, kP: null, ok: null, liniste: 0, trimisLa: 0, trezeste: null };
     vii.set(t.id, v);
-    (async () => { if (t.stare === 'legat') { v.kT = await C.cheie(t.kPT); v.kP = await C.cheie(t.kTP); } await bucla(v); })().catch(() => {});
+    (async () => { if (t.stare === 'legat' || t.stare === 'confirma') { v.kT = await C.cheie(t.kPT); v.kP = await C.cheie(t.kTP); } await bucla(v); })().catch(() => {});
   }
   // Scos de aici = oprit pe loc: bucla moare, cheile dispar de pe disc, cererile în lucru primesc semnalul de oprire.
   function scoate(v, peReleu) {
@@ -181,12 +190,21 @@ export function creeazaReleu({ dosar, url, invitatie, gestioneaza, laSchimbare, 
     return { id: t.id, link: `${baza}/#${C.scrieCod(canalO, secret)}`, expira: t.expira };
   }
 
+  if (inClar && cheieDisc) { try { salveaza(); } catch {} } // M7: fișierul vechi, în clar, se rescrie criptat
   // Fără telefoane și fără împerechere în curs nu pornește nicio buclă, deci nicio cerere pe rețea.
   for (const t of date.telefoane) porneste(t);
   if (date.deSters.length) curataReleul().catch(() => {});
 
   return {
     dispozitive: () => date.telefoane.filter((t) => t.stare === 'legat').map(({ id, nume, creat, vazut }) => ({ id, nume, creat, vazut })),
+    /** Legăturile noi care așteaptă confirmarea pe calculator, cu codul lor scurt (M6). */
+    deConfirmat: () => date.telefoane.filter((t) => t.stare === 'confirma').map(({ id, nume, cod, expira }) => ({ id, nume, cod, expira })),
+    /** Confirmarea de pe calculator: da = legătura începe să lucreze; nu = telefonul e scos pe loc. */
+    async confirma(id, da) {
+      const v = vii.get(id); if (!v || v.t.stare !== 'confirma') throw new Error('Nu e nicio legătură de confirmat cu acest cod.');
+      if (!da) return scoate(v, true);
+      v.t.stare = 'legat'; delete v.t.expira; delete v.t.cod; salveaza(); anunta();
+    },
     imperechere,
     async sterge(id) { const v = vii.get(id); if (v) await scoate(v, true); },
     stare: () => { const s = [...vii.values()]; return oprit || !s.length ? 'oprit' : s.some((v) => v.ok) ? 'conectat' : 'fara-internet'; },

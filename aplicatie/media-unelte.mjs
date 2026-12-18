@@ -1,5 +1,6 @@
 // Uneltele Studioului pentru Jarvis: previzualizarea pe telefon și starea randărilor, a discurilor și a filmării.
 // Rulează în procesul de unelte al motorului; lucrul îl face serverul (el are ceasurile și lista), la care ajung prin portul lui de pe acest calculator.
+import { anteteAcces } from './acces-local.mjs';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +8,7 @@ import { join } from 'node:path';
 const PRIVAT = process.env.JARVIS_DATE || join(homedir(), '.jarvis');
 async function laServer(ce, date = {}) {
   let port; try { port = Number(readFileSync(join(PRIVAT, 'port.txt'), 'utf8')); } catch {} if (!(port > 0)) throw new Error('Jarvis nu e pornit pe calculator.');
-  const r = await fetch(`http://127.0.0.1:${port}/api/media`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-jarvis': '1' }, body: JSON.stringify({ ce, date }), signal: AbortSignal.timeout(60_000) }), o = await r.json().catch(() => ({}));
+  const r = await fetch(`http://127.0.0.1:${port}/api/media`, { method: 'POST', headers: { 'content-type': 'application/json', ...anteteAcces(PRIVAT) }, body: JSON.stringify({ ce, date }), signal: AbortSignal.timeout(60_000) }), o = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(o.mesaj || 'Studioul nu a răspuns.'); return o;
 }
 

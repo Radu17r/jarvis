@@ -15,6 +15,7 @@ export const PREFERATE = {
   ro: ['ro-RO-EmilNeural', 'ro_RO-mihai', 'ro-RO-AlinaNeural'],
   en: ['en-GB-RyanNeural', 'en-GB-ThomasNeural', 'en_GB-alan', 'bm_george', 'en-GB-OliverNeural', 'bm_lewis'],
 };
+export const VOCI_NECOMERCIALE = ['en_GB-alan']; // setul de date: „not licensed for commercial use” (licente.json)
 const VECHE = [{ id: '', nume: 'Vocea locală', limba: 'ro', motor: 'piper', online: false }]; // server de voce dinainte de lista de voci
 
 /* ---------- Limba unui text ---------- */
@@ -29,10 +30,11 @@ export function limbaTextului(text, implicit = 'ro') {
 
 /**
  * Vocile de încercat, în ordine, pentru o limbă. Întâi cea aleasă în Setări, apoi rezervele; fără internet rămân doar cele offline.
- * @param {{limba: 'ro'|'en', alese?: {ro?: string, en?: string}, voci: {id: string, limba: string, online: boolean}[], online: boolean, ceruta?: string}} o
+ * `ocolite`: vocile scoase din Setări › Confidențialitate (de exemplu Piper „alan”, necomercială); vorbesc doar dacă sunt cerute anume, la probă.
+ * @param {{limba: 'ro'|'en', alese?: {ro?: string, en?: string}, voci: {id: string, limba: string, online: boolean}[], online: boolean, ceruta?: string, ocolite?: string[]}} o
  */
-export function alegeVocea({ limba, alese = {}, voci, online, ceruta }) {
-  const pe = new Map(voci.map((v) => [v.id, v])), bune = (id) => { const v = pe.get(id); return v && v.limba === limba && (online || !v.online); };
+export function alegeVocea({ limba, alese = {}, voci, online, ceruta, ocolite = [] }) {
+  const pe = new Map(voci.map((v) => [v.id, v])), bune = (id) => { const v = pe.get(id); return v && v.limba === limba && (online || !v.online) && (id === ceruta || !ocolite.includes(id)); };
   const ordine = [ceruta, alese[limba], ...(PREFERATE[limba] ?? []), ...voci.filter((v) => v.limba === limba).map((v) => v.id)];
   const r = [...new Set(ordine.filter((id) => id != null && bune(id)))];
   // Nicio voce pentru limba asta: mai bine vocea românească (sau oricare) decât tăcere.
@@ -70,9 +72,10 @@ const ia = (u, o = {}, ms = 1500) => fetch(u, { ...o, signal: AbortSignal.timeou
 /**
  * @param {{adresa: () => string, areNet?: () => boolean, alese?: () => object, viteza?: () => number, cache?: object, cere?: Function, rabdare?: number, lent?: number}} o `cere` e fetch-ul (altul doar la teste)
  * `rabdare`: cât se așteaptă o voce online aleasă automat înainte să vorbească cea offline (ms); `lent`: cât e ocolită apoi (ms).
+ * `prag`: o voce online aleasă automat a cărei latență mediană (ultimele rostiri, cel puțin trei) trece de atât (ms) nu mai e așteptată deloc: vorbește întâi cea offline (Piper).
  */
-export function creeazaVoce({ adresa, areNet: net = () => true, alese = () => ({}), viteza = () => 1, cache = null, cere = ia, rabdare = 2500, lent = 120_000 }) {
-  let lista = { la: 0, u: '', voci: null }; const masuri = new Map(), incete = new Map(); // voce → ultimele latențe (ms); voce → până când e ocolită
+export function creeazaVoce({ adresa, areNet: net = () => true, alese = () => ({}), viteza = () => 1, cache = null, cere = ia, rabdare = 1200, lent = 120_000, prag = 1200, ocolite = () => [] }) {
+  let lista = { la: 0, u: '', voci: null }; const masuri = new Map(), incete = new Map(), probate = new Map(), mediana = (l) => (l?.length ? [...l].sort((x, y) => x - y)[Math.floor(l.length / 2)] : null); // voce → ultimele latențe (ms); voce → până când e ocolită
   /** Vocile pe care le are serverul de voce acum. Listă goală: nu e niciun server. */
   async function voci(proaspat = false) {
     const u = adresa(); if (!u) return [];
@@ -94,13 +97,15 @@ export function creeazaVoce({ adresa, areNet: net = () => true, alese = () => ({
     const u = adresa(); if (!u) throw new Error('Vocea lui Jarvis nu e configurată pe acest calculator.');
     const toate = await voci(); if (!toate.length) throw new Error('Serverul de voce nu răspunde.');
     limba = limba === 'ro' || limba === 'en' ? limba : limbaTextului(text, 'ro'); v = Math.min(1.6, Math.max(0.6, Number(v) || 1));
-    const a = alese(), dorite = alegeVocea({ limba, alese: a, voci: toate, online: net(), ceruta }), info = (id) => toate.find((x) => x.id === id), t0 = Date.now(); let ultima = null;
+    const a = alese(), dorite = alegeVocea({ limba, alese: a, voci: toate, online: net(), ceruta, ocolite: ocolite() }), info = (id) => toate.find((x) => x.id === id), t0 = Date.now(); let ultima = null;
     // O frază ținută minte vine pe loc: cu vocea aleasă de om, dacă a ales una; altfel cu cea mai bună care a spus-o vreodată.
     for (const [i, id] of (dorite[0] === ceruta || dorite[0] === a[limba] ? dorite.slice(0, 1) : dorite).entries()) { const pastrat = cache?.ia(id, v, text); if (pastrat) return { ...pastrat, voce: id, motor: info(id).motor, limba, ms: Date.now() - t0, cache: true, rezerva: i > 0 }; }
     // Vocea aleasă de om (în Setări sau la probă) se așteaptă oricât. Una online aleasă automat are răbdare scurtă: dacă întârzie, vorbește cea offline,
     // iar cea online e ocolită o vreme, ca frazele aceluiași răspuns să nu schimbe vocea între ele. Sunetul ei întârziat tot se ține minte.
     const aleasa = (id) => id === ceruta || id === a[limba], areOffline = dorite.some((id) => !info(id).online), acum = Date.now();
-    const ocolita = (id) => info(id).online && !aleasa(id) && areOffline && (incete.get(id) ?? 0) > acum, ordine = [...dorite.filter((id) => !ocolita(id)), ...dorite.filter(ocolita)];
+    // Vocea online care e de obicei lentă (mediana peste prag) nu mai face pe nimeni să aștepte: cea offline vorbește prima.
+    const inceata = (id) => (masuri.get(id)?.length ?? 0) >= 3 && mediana(masuri.get(id)) > prag;
+    const ocolita = (id) => info(id).online && !aleasa(id) && areOffline && ((incete.get(id) ?? 0) > acum || inceata(id)), ordine = [...dorite.filter((id) => !ocolita(id)), ...dorite.filter(ocolita)];
     const adu = async (id) => {
       const inceput = Date.now(), r = await cere(u + '/tts', { method: 'POST', headers: { 'content-type': 'text/plain; charset=utf-8', ...(id ? { 'x-voce': id } : {}), 'x-viteza': String(v) }, body: text }, info(id).online ? 15_000 : 30_000);
       if (!r.ok) throw new Error(`serverul de voce a răspuns ${r.status}`);
@@ -108,6 +113,8 @@ export function creeazaVoce({ adresa, areNet: net = () => true, alese = () => ({
       if (audio.length < 100) throw new Error('sunet gol');
       noteaza(id, Date.now() - inceput); cache?.pune(id, v, text, audio, tip); return { audio, tip };
     };
+    // Din când în când e încercată pe lângă, fără să fie așteptată: dacă și-a revenit, mediana scade și vorbește iar ea. Sunetul ei se ține minte.
+    for (const id of dorite) if (ocolita(id) && inceata(id) && (incete.get(id) ?? 0) <= acum && (probate.get(id) ?? 0) + lent <= acum && dorite.some((x) => !ocolita(x))) { probate.set(id, acum); adu(id).catch(() => {}); }
     for (const id of ordine) {
       const i = dorite.indexOf(id), cerut = adu(id).then((x) => ({ x }), (e) => ({ e })), grabit = info(id).online && !aleasa(id) && ordine.slice(ordine.indexOf(id) + 1).some((x) => !info(x).online);
       let ceas; const r = grabit ? await Promise.race([cerut, new Promise((g) => { ceas = setTimeout(g, rabdare, null); })]) : await cerut; clearTimeout(ceas);
@@ -120,11 +127,12 @@ export function creeazaVoce({ adresa, areNet: net = () => true, alese = () => ({
 
   /** Ce arată Setări › Voce: vocile pe limbi, ce s-ar folosi acum și cât a durat până la sunet (mediana ultimelor rostiri). */
   async function pentruPagina() {
-    const toate = await voci(true), a = alese(), on = net(), mediana = (l) => (l?.length ? [...l].sort((x, y) => x - y)[Math.floor(l.length / 2)] : null);
-    return { are: toate.length > 0, voci: toate.map((x) => ({ ...x, ms: mediana(masuri.get(x.id)) })), acum: Object.fromEntries(['ro', 'en'].map((l) => [l, toate.length ? alegeVocea({ limba: l, alese: a, voci: toate, online: on })[0] ?? null : null])) };
+    const toate = await voci(true), a = alese(), on = net();
+    return { are: toate.length > 0, voci: toate.map((x) => ({ ...x, ms: mediana(masuri.get(x.id)) })), acum: Object.fromEntries(['ro', 'en'].map((l) => [l, toate.length ? alegeVocea({ limba: l, alese: a, voci: toate, online: on, ocolite: ocolite() })[0] ?? null : null])) };
   }
   return { voci, rosteste, pentruPagina, uita: () => { lista = { la: 0, u: '', voci: null }; incete.clear(); } };
 }
 
 /** Vocea acestui Jarvis: adresa și alegerile vin din Setări, frazele se țin în folderul de date. */
-export const voce = creeazaVoce({ adresa: () => setari().local.tts, areNet, alese: () => ({ ro: setari().voce.ro, en: setari().voce.en }), viteza: () => setari().voce.viteza, cache: creeazaCache({ dosar: join(PRIVAT, 'voce-cache') }) });
+// Setări › Confidențialitate: „doar voci offline” înseamnă că vocile Microsoft online nu se mai cer; „Kokoro în loc de Alan” scoate vocea Piper necomercială.
+export const voce = creeazaVoce({ ocolite: () => (setari().legal?.faraAlan ? VOCI_NECOMERCIALE : []), adresa: () => setari().local.tts, areNet: () => areNet() && !setari().legal?.doarVociOffline, alese: () => ({ ro: setari().voce.ro, en: setari().voce.en }), viteza: () => setari().voce.viteza, cache: creeazaCache({ dosar: join(PRIVAT, 'voce-cache') }) });

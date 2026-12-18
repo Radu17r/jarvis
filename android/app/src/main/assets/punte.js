@@ -25,7 +25,7 @@
   };
 
   window.JarvisAndroid = Object.freeze({
-    versiune: 3,
+    versiune: 4,
     /** cere('actiune', {actiune: 'ecran.citeste'}) și restul tipurilor din INTEGRARE_PC.md. */
     cere,
     /** Evenimente venite de la aplicație. Întoarce funcția care oprește ascultarea. */

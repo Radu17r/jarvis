@@ -213,6 +213,13 @@ export async function restaureaza({ fisier, parola, scrieCheia = null, dupa = nu
     const acumCfg = existsSync(join(dosar, 'config.json')) ? (() => { try { return JSON.parse(readFileSync(join(dosar, 'config.json'), 'utf8')); } catch { return {}; } })() : {};
     let folder = cfg.folder; try { if (!folder || !isAbsolute(folder)) throw 0; mkdirSync(folder, { recursive: true }); } catch { folder = acumCfg.folder ?? ''; }
     cfg.folder = folder;
+    // O copie poate veni de la altcineva (M5): setările trec prin aceleași verificări ca din pagină; comanda de pornire a vocii, Autonom și partea „personal”
+    // rămân cele de pe calculatorul acesta (partea „personal” vine din copie doar dacă instalarea de aici o are deja: proprietarul mutat pe alt calculator).
+    { const { verificaSetari, IMPLICITE } = await import('./setari.mjs');
+      let s = {}; try { const brut = cfg.setari && typeof cfg.setari === 'object' && !Array.isArray(cfg.setari) ? structuredClone(cfg.setari) : {}; if (brut.local && typeof brut.local === 'object') delete brut.local.pornesteVoce; s = verificaSetari(brut, { acum: structuredClone(IMPLICITE) }); } catch { s = acumCfg.setari ?? {}; }
+      s.local = { ...(s.local ?? {}), pornesteVoce: acumCfg.setari?.local?.pornesteVoce ?? '' }; cfg.setari = s;
+      cfg.autonom = acumCfg.autonom === true;
+      if (!acumCfg.personal) delete cfg.personal; }
     if (cfg.personal && typeof cfg.personal === 'object') for (const [cheie, nume] of [['proiecte', 'proiecte/registru.md'], ['taskuri', 'proiecte/taskuri.md']]) {
       if (cfg.personal[cheie] && !existsSync(cfg.personal[cheie]) && dupaNume.has(nume)) { pune(nume, dupaNume.get(nume)); cfg.personal[cheie] = join(dosar, nume); }
     }

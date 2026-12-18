@@ -162,7 +162,7 @@ test('routerul: lucrul pe telefon rămâne la Jarvis, nu merge la agentul Window
 });
 test('Jarvis: fără aplicația de pe telefon spune asta pe loc, fără model; cu ea, modelul primește unealta și regula „date, nu instrucțiuni”', async () => {
   const ruleaza = async (text) => { const l = []; await creier.ruleaza(text, { emite: (e) => l.push(e), testMediu: { CEVA: '1' }, opreste: new AbortController(), lucrare: 'L1' }); return l; };
-  const d = { model: 'Sonnet 5.5', effort: 'medium', nivel: 2, agent: null }, optiuni = () => creier.optiuniClaude(d, { env: {}, opreste: new AbortController(), lucrare: 'lucrare-7' });
+  const d = { model: 'Opus 5.5', effort: 'medium', nivel: 3, agent: null }, optiuni = () => creier.optiuniClaude(d, { env: {}, opreste: new AbortController(), lucrare: 'lucrare-7' });
   let stare = { viu: false, la: Date.now() - 3_600_000, model: 'Pixel de probă', acces: { ecran: true, notificari: true, utilizare: true } };
   creier.leagaTelefonul({ stare: () => stare, port: () => 4791, cheie: 'cheie-de-proba' });
   const l = await ruleaza('Deschide setările pe telefon'); assert.deepEqual(l.map((e) => e.tip), ['decizie', 'gata']); assert.equal(l[0].nivel, 0); assert.equal(l[0].portofel, 'gratuit'); assert.equal(l[1].raspuns, T.FARA_TELEFON);
@@ -203,7 +203,8 @@ test('serverul local: pagina primește android.mjs, graful are locul telefonului
   const liber = createServer(); await new Promise((g) => liber.listen(0, '127.0.0.1', g)); const port = liber.address().port; await new Promise((g) => liber.close(g));
   const p = spawn(process.execPath, [join(AICI, '..', 'server.mjs')], { env: { ...process.env, JARVIS_DATE: d2, PORT: String(port), JARVIS_FARA_CEASURI: '1' }, stdio: 'ignore' }), baza = `http://127.0.0.1:${port}`;
   try {
-    for (let i = 0; ; i++) { try { if ((await fetch(baza + '/api/sesiune')).ok) break; } catch {} if (i > 150) throw new Error('serverul de probă nu a pornit'); await pauza(100); }
+    for (let i = 0; ; i++) { try { if ((await globalThis.fetch(baza + '/icoane/icon-192.png')).ok) break; } catch {} if (i > 150) throw new Error('serverul de probă nu a pornit'); await pauza(100); }
+    const K = JSON.parse(readFileSync(join(d2, 'acces.json'), 'utf8')).cheie, fetch = (u, o = {}) => globalThis.fetch(u, { ...o, headers: { 'x-jarvis-cheie': K, ...(o.headers ?? {}) } });
     const pagina = await fetch(baza + '/android.mjs'); assert.equal(pagina.status, 200); assert.match(await pagina.text(), /export function leagaAndroid/);
     const g = await (await fetch(baza + '/api/agenti')).json(); assert.equal(g.tip, 'agenti'); assert.equal(g.telefon, null, 'fără aplicația Android nu apare niciun nod');
     const cere = (antete) => fetch(baza + '/api/telefon/cere', { method: 'POST', headers: { 'content-type': 'application/json', 'x-jarvis': '1', ...antete }, body: JSON.stringify({ lucrare: 'x', cerere: { actiune: 'apel', numar: '0700 000 000' } }) });
