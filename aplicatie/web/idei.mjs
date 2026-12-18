@@ -75,6 +75,14 @@ export function butonAnunt(e) {
   return null;
 }
 
+/** „Nu mă interesează” sub un anunț nechemat care are un fel (panou); cele urgente și loturile nu au. După trei, calculatorul întreabă o dată dacă să renunțe. */
+export function butonRespinge(e) {
+  const fel = String(e?.fel ?? e?.panou ?? '');
+  if (!e?.prioritate || e.prioritate === 'urgent' || e.lot || !/^[a-z0-9-]{2,40}$/.test(fel)) return null;
+  const b = buton(t('ia.respinge'), async () => { b.disabled = true; try { await cere('anunt-respins', { fel }); b.replaceWith(h('span', { className: 'nota', textContent: t('ia.respins') })); } catch { b.disabled = false; } }, 'legatura');
+  return b;
+}
+
 /* ---------- Foile ---------- */
 function foaie(titlu) {
   const f = document.querySelector('#sertar'), stare = h('p', { className: 'nota', role: 'status' }), corp = h('div', { className: 'st-foaie' }, nota(t('s.incarca')));
@@ -139,6 +147,7 @@ export async function deschideFoaia() {
     const asteapta = d.anunturi?.asteapta ?? 0;
     corp.replaceChildren(
       asteapta ? h('div', { className: 'st-memento' }, nota(t('ia.coada', asteapta)), buton(t('ia.coada.acum'), () => fa('anunturi-acum'))) : null,
+      d.oprite?.length ? h('div', { className: 'st-memento' }, nota(t('ia.oprite', d.oprite.join(', '))), buton(t('ia.oprite.porneste'), () => fa('anunturi-reporneste'))) : null,
       h('h3', { textContent: t('ia.pregatit.titlu') }), nota(t('ia.pregatit.nota')),
       d.pregatite.length ? h('ul', { className: 'marunte' }, d.pregatite.map((p) => h('li', { className: 'st-memento' }, h('span', { textContent: `${p.titlu} · ${ora(p.la)}` }), h('span', {}, buton(t('ia.pregatit.deschide'), () => deschidePregatit(p.id), 'legatura'), buton('×', () => fa('pregatit-sterge', { id: p.id }), 'buton mic st-x'))))) : nota(t('ia.pregatit.gol')),
       h('h3', { textContent: t('ia.promisiuni.titlu') }),

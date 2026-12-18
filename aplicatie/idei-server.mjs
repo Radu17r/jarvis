@@ -4,8 +4,10 @@
 import { join } from 'node:path';
 import { PRIVAT } from './config.mjs';
 import { comandaCaracter, promptCaracter } from './caracter.mjs';
-import { creeazaPoarta, motivOcupat } from './anunturi.mjs';
-import { ePrimaDinZi, prindeUndeAmRamas, undeAmRamas } from './predare.mjs';
+import { creeazaPoarta, creeazaRespingeri, felAnunt, motivOcupat } from './anunturi.mjs';
+import { ePrimaDinZi, notaPredare, prindeGataPeAzi, prindePentruMaine, prindeUndeAmRamas, undeAmRamas } from './predare.mjs';
+import { adaugaCronologie } from './punte.mjs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { creeazaPromisiuni, gasestePromisiuni, textPromisiune } from './promisiuni.mjs';
 import { estimeaza, estimeazaCC, textEstimare, trebuieIntrebat } from './estimare.mjs';
 import { REGULA_CARANTINA } from './carantina.mjs';
@@ -23,6 +25,7 @@ import { coada as coadaNoapte } from './noapte.mjs';
 const ins = () => setari().insotitor, car = () => setari().caracter;
 const promisiuni = creeazaPromisiuni(join(PRIVAT, 'idei', 'promisiuni.json'));
 const pregatite = creeazaPregatite(join(PRIVAT, 'pregatite'));
+const respinse = creeazaRespingeri(join(PRIVAT, 'idei', 'anunturi-respinse.json'));
 let D = { semnaleaza: () => {}, anunta: null, intreabaSiFa: null, intreaba: null, lucrariSesiune: () => [], acum: () => null,
   cronologie: (p) => cronologieProiect({ proiect: p, limita: 10, zile: 60 }), proiecte: () => proiecteCuActivitate({ zile: 30 }).slice(0, 8), tabla: () => lucrari.lista(),
   noapte: () => { try { return { taskuri: coadaNoapte().taskuri.filter((t) => t.stare === 'asteapta').length }; } catch { return null; } } };
@@ -43,7 +46,7 @@ function ocupat() {
 /** Leagă poarta de anunțul adevărat din sesiune. Întoarce funcția prin care trec toate anunțurile. */
 export function leagaPoarta(publicaAnunt) {
   poarta = creeazaPoarta({ publica: publicaAnunt, ocupat, pornit: () => !process.env.JARVIS_FARA_CEASURI && ins().pauze !== false, // fără ceasuri (teste) nimic nu le-ar mai elibera, deci trec pe loc
-    rar: () => Math.round(90 - car().initiativa * 0.8) });
+    rar: () => Math.round(90 - car().initiativa * 0.8), renuntat: (fel) => respinse.renuntat(fel) });
   return (text, extra) => poarta.trece(text, extra);
 }
 
@@ -121,18 +124,40 @@ export async function acordCostCC(model, portofel, { emite, cereAcord, opreste, 
 /* ---------- Răspunsurile pe loc, fără model ---------- */
 /** „Umor la 30%”, „mod mut”, „unde am rămas?”, „analiză”. Întoarce textul răspunsului sau null dacă cererea nu e de aici. */
 /** Textul e una din comenzile de mai jos (unele schimbă setări): o cerere speculativă așteaptă întâi confirmarea. Nu face nimic. */
-export const eComandaIdei = (text) => { try { return !!(comandaCaracter(text, car()) || prindeUndeAmRamas(text) || prindeAnaliza(text)); } catch { return true; } };
+export const eComandaIdei = (text) => { try { return !!(comandaCaracter(text, car()) || prindeUndeAmRamas(text) || prindeAnaliza(text) || prindeGataPeAzi(text) || (intrebatMaine() && prindePentruMaine(text))); } catch { return true; } };
+
+/* ---------- Predarea de seară ---------- */
+// „Gata pe azi”: Jarvis notează ce s-a făcut azi și întreabă un singur lucru, ce rămâne pentru mâine. Nota intră în cronologia proiectului,
+// iar dimineața „Unde am rămas” o pune pe primul loc. Fără model și fără cost.
+const F_PREDARE = join(PRIVAT, 'idei', 'predare.json');
+let intrebat = null; // { proiect, la }: după „gata pe azi” fără text, următoarea frază „mâine: …” (în 20 de minute) e răspunsul
+const intrebatMaine = () => !!intrebat && Date.now() - intrebat.la < 20 * 60_000;
+export const ultimaPredareSeara = () => { try { return JSON.parse(readFileSync(F_PREDARE, 'utf8')); } catch { return null; } };
+function predaSeara(proiect, ramane) {
+  const n = notaPredare({ proiect, ramane, istoric: ultimele(80), cronologie: D.cronologie });
+  try { adaugaCronologie({ proiect, sursa: 'predare', titlu: n.titlu, text: n.text, deschise: n.deschise }); } catch (e) { console.error(e); }
+  try { mkdirSync(join(PRIVAT, 'idei'), { recursive: true }); writeFileSync(F_PREDARE, JSON.stringify({ la: new Date().toISOString(), proiect, ramane, text: n.text })); } catch (e) { console.error(e); }
+  return n;
+}
 export async function raspunsIdei(text) {
   const c = comandaCaracter(text, car());
   if (c) { if (c.schimbare) { const s = puneSetari(c.schimbare); try { D.semnaleaza({ tip: 'setari', setari: s }); } catch {} } return c.raspuns; }
   // Un proiect pe care nu îl găsește nici registrul, nici cronologia, nici conversația merge la model, care caută în ce știe (treapta de memorie, pe Haiku).
   const u = prindeUndeAmRamas(text); if (u) { const r = textUnde(u.proiect); if (!u.proiect || r.gasit) return r.text; }
   if (prindeAnaliza(text)) { const a = await analizaUltimului({ presupuneri: true }); return a ? a.text : 'Încă nu am niciun răspuns de analizat.'; }
+  const g = prindeGataPeAzi(text);
+  if (g) {
+    if (g.ramane) { intrebat = null; const n = predaSeara(g.proiect, g.ramane); return `${n.scurt} Dimineața îți spun de unde reiei.\n\n${n.text}`; }
+    predaSeara(g.proiect, ''); intrebat = { proiect: g.proiect, la: Date.now() };
+    return 'Am notat ce ai făcut azi. Ce rămâne pentru mâine? Spune „mâine: …”.';
+  }
+  const m = intrebatMaine() ? prindePentruMaine(text) : null;
+  if (m) { const p = intrebat.proiect; intrebat = null; const n = predaSeara(p, m); return `${n.scurt} Dimineața îți spun de unde reiei.`; }
   return null;
 }
 function dateUnde(proiect) {
   let amintiri = []; try { amintiri = K.deAmintit().map((x) => ({ text: K.textAmintire(x) })); } catch {}
-  return { proiect, istoric: ultimele(60), cronologie: D.cronologie, proiecte: D.proiecte(), acorduri: D.lucrariSesiune().flatMap((l) => l.acorduri ?? []), lucrari: D.tabla(), amintiri, noapte: D.noapte() };
+  return { proiect, istoric: ultimele(60), cronologie: D.cronologie, proiecte: D.proiecte(), acorduri: D.lucrariSesiune().flatMap((l) => l.acorduri ?? []), lucrari: D.tabla(), amintiri, noapte: D.noapte(), predare: ultimaPredareSeara() };
 }
 export const textUnde = (proiect = '') => undeAmRamas(dateUnde(proiect));
 
@@ -151,7 +176,7 @@ export async function analizaUltimului({ id = null, presupuneri = false } = {}) 
 async function cere(ce, date = {}, dePe = 'calculator') {
   date = date && typeof date === 'object' ? date : {};
   if (ce === 'activ') { const x = String(date.ce ?? ''); activ = ['scrie', 'vorbeste', 'asculta'].includes(x) ? { ce: x === 'asculta' ? 'vorbeste' : x, la: Date.now() } : null; if (!activ) poarta?.liber(); return { tip: 'idei', ok: true }; }
-  if (ce === 'stare') return { tip: 'idei', anunturi: poarta?.stare() ?? null, promisiuni: promisiuni.lista().filter((p) => !p.gata).slice(-30), pregatite: pregatite.lista().slice(0, 20).map(({ id, titlu, la }) => ({ id, titlu, la })) };
+  if (ce === 'stare') return { tip: 'idei', anunturi: poarta?.stare() ?? null, oprite: respinse.oprite(), promisiuni: promisiuni.lista().filter((p) => !p.gata).slice(-30), pregatite: pregatite.lista().slice(0, 20).map(({ id, titlu, la }) => ({ id, titlu, la })) };
   if (ce === 'analiza') { const a = await analizaUltimului({ id: date.id ? String(date.id) : null, presupuneri: date.presupuneri === true }); if (!a) throw new Error('Nu mai găsesc răspunsul acesta.'); const { text, scurt, ...rest } = a; return { tip: 'idei', analiza: { ...rest, text } }; }
   if (ce === 'unde') { const u = textUnde(String(date.proiect ?? '').slice(0, 80)); return { tip: 'idei', unde: u }; }
   if (ce === 'pregatit') return { tip: 'idei', pregatit: { id: String(date.id ?? ''), text: pregatite.citeste(date.id) } };
@@ -159,6 +184,16 @@ async function cere(ce, date = {}, dePe = 'calculator') {
   if (ce === 'promisiune-gata') { promisiuni.gata(String(date.id ?? '')); return cere('stare'); }
   if (ce === 'promisiune-sterge') { promisiuni.sterge(String(date.id ?? '')); return cere('stare'); }
   if (ce === 'anunturi-acum') { poarta?.pas(true); return cere('stare'); }
+  // „Nu mă interesează” sub un anunț: la a treia oară pentru același fel, o singură întrebare dacă să renunț la el. Răspunsul e al omului, pe card.
+  if (ce === 'anunt-respins') {
+    const fel = felAnunt({ fel: date.fel }); if (!fel) throw new Error('Anunțul acesta nu se poate opri.');
+    const r = respinse.respinge(fel);
+    if (r.intreaba && D.intreabaSiFa) D.intreabaSiFa({ text: `Anunțurile de felul „${fel}”`, titlu: `Renunț la anunțurile de felul acesta („${fel}”)?`, motiv: 'anunțuri respinse de trei ori', unealta: 'anunturi',
+      detalii: `Le-ai respins de ${r.numar} ori. Cele urgente (acorduri, exporturi eșuate) vin oricum. Le pornești înapoi din foaia Promisiuni și ciorne.`,
+      fa: async () => { respinse.renunta(fel); return 'Bine, nu le mai spun.'; }, altfel: 'Bine, le păstrez.' });
+    return { tip: 'idei', respins: r.numar, intrebat: r.intreaba };
+  }
+  if (ce === 'anunturi-reporneste') { respinse.reporneste(date.fel ? String(date.fel) : null); return cere('stare'); }
   throw new Error('Cerere necunoscută.');
 }
 export const COMENZI_IDEI = { '/api/idei': async (b, res, json) => json(res, 200, await cere(String(b.ce ?? ''), b.date, 'calculator')) };

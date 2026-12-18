@@ -16,6 +16,35 @@ export function prindeUndeAmRamas(text) {
 }
 
 /**
+ * Seara: „gata pe azi”, „gata pe azi cu Site de prezentare”, „am terminat pe azi; mâine: culorile la clipul doi”, „done for today”.
+ * Întoarce { proiect, ramane } sau null. `ramane` e ce ai spus pentru mâine, dacă l-ai spus deja.
+ */
+export function prindeGataPeAzi(text) {
+  const t = String(text ?? '').replace(/\s+/g, ' ').trim(); if (!t || t.length > 400) return null;
+  const s = simplu(t), m = s.match(/^(?:(?:hei|hey|ok|bun)\s+)?(?:jarvis\s*,?\s*)?(?:gata(?: (?:cu lucrul|de lucru))? pe (?:azi|ziua de azi|astazi)|am terminat pe (?:azi|astazi)|inchid (?:ziua|pe azi)|done for (?:today|the day)|that'?s it for today)(?:\s+(?:cu|la|pe|with|on)\s+([^,;:.]{2,80}))?\s*(?:[,;:.]\s*(?:iar\s+)?(?:pentru maine|maine|ramane(?: pentru maine)?|tomorrow|for tomorrow)\s*[:,-]?\s*(.*))?$/d);
+  if (!m) return null;
+  // Numele și textul pentru mâine se iau din original (cu diacritice și majuscule), de la aceleași poziții.
+  const din = (k) => (m[k] ? t.slice(...m.indices[k]).trim() : '');
+  return { proiect: din(1), ramane: din(2).replace(/[.!]+$/, '').slice(0, 300) };
+}
+/** „Mâine: …”, „pentru mâine: …”, „rămâne: …”: răspunsul la întrebarea de seară. Întoarce textul sau null. */
+export function prindePentruMaine(text) {
+  const t = String(text ?? '').replace(/\s+/g, ' ').trim(), m = simplu(t).match(/^(?:pentru maine|maine|ramane(?: pentru maine)?|for tomorrow|tomorrow)\s*[:,-]\s*(.{3,300})$/);
+  return m ? t.slice(t.length - m[1].length).replace(/[.!]+$/, '').trim() : null;
+}
+/**
+ * Nota de predare de seară: ce s-a făcut azi (din cronologie sau din conversație) și ce rămâne pentru mâine. Fără model.
+ * Întoarce { titlu, text, scurt, deschise } pentru cronologie.
+ */
+export function notaPredare({ proiect = '', ramane = '', istoric = [], cronologie = () => null, acum = Date.now() } = {}) {
+  const azi = new Date(acum).toDateString(), deAzi = (la) => new Date(la).toDateString() === azi;
+  let facute = proiect ? (cronologie(proiect)?.randuri ?? []).filter((r) => deAzi(r.la) && r.sursa !== 'predare').slice(0, 6).map((r) => peRand(r.titlu, 120)) : [];
+  if (!facute.length) facute = istoric.filter((x) => !x.anunt && !x.eroare && x.cerere && deAzi(x.la) && (!proiect || simplu(x.cerere + ' ' + x.raspuns).includes(simplu(proiect)))).slice(-6).map((x) => peRand(x.cerere, 120));
+  const text = [facute.length ? `Azi:\n${facute.map((x) => '• ' + x).join('\n')}` : 'Azi: nimic notat în conversație.', ramane ? `Rămâne pentru mâine: ${ramane}` : ''].filter(Boolean).join('\n\n');
+  return { titlu: proiect ? `Predarea de azi: ${proiect}` : 'Predarea de azi', text, scurt: ramane ? `Am notat pentru mâine: ${peRand(ramane, 160)}.` : 'Am notat ce ai făcut azi.', deschise: ramane ? [ramane] : [] };
+}
+
+/**
  * Rezumatul. `date` vine de la server, ca funcția să se poată proba fără disc:
  *   istoric: ultimele schimburi { la, cerere, raspuns, eroare, anunt, proiect }
  *   cronologie(proiect): rândurile unui proiect (cronologie-proiect.mjs), cele mai noi întâi
@@ -26,7 +55,7 @@ export function prindeUndeAmRamas(text) {
  *   noapte: { taskuri, ruleaza }
  * Întoarce { scurt, text, proiect }: `scurt` se spune cu voce, `text` e cel scris.
  */
-export function undeAmRamas({ proiect = '', istoric = [], cronologie = () => null, proiecte = [], acorduri = [], lucrari = [], amintiri = [], noapte = null, acum = Date.now() } = {}) {
+export function undeAmRamas({ proiect = '', istoric = [], cronologie = () => null, proiecte = [], acorduri = [], lucrari = [], amintiri = [], noapte = null, predare = null, acum = Date.now() } = {}) {
   const sectiuni = [], spus = [];
   const p = proiect ? proiecte.find((x) => simplu(x.nume) === simplu(proiect)) ?? proiecte.find((x) => x.nume && (simplu(x.nume).includes(simplu(proiect)) || simplu(proiect).includes(simplu(x.nume)))) : null;
   const numeP = p?.nume || proiect;
@@ -47,8 +76,11 @@ export function undeAmRamas({ proiect = '', istoric = [], cronologie = () => nul
   if (vii.length) spus.push(vii.length === 1 ? `Rulează: ${peRand(vii[0].titlu, 60)}.` : `${vii.length} lucrări rulează.`);
   // Pasul următor: stadiul din registru, apoi ce e de făcut la clienți, apoi ce a rămas deschis în cronologie.
   const urm = [];
+  // Ce ai lăsat aseară pentru azi (nota de predare, cel mult trei zile), pe primul loc.
+  const lasat = predare?.ramane && acum - Date.parse(predare.la) < 3 * ZI && (!numeP || !predare.proiect || simplu(predare.proiect) === simplu(numeP)) ? `Ai lăsat pentru azi${predare.proiect && !numeP ? ` (${predare.proiect})` : ''}: ${peRand(predare.ramane, 200)}` : null;
+  if (lasat) urm.push(lasat);
   if (p?.stadiu) urm.push(peRand(p.stadiu, 200));
-  const deschise = numeP ? (cronologie(numeP)?.randuri ?? []).flatMap((r) => r.deschise ?? []).slice(0, 3) : [];
+  const deschise = numeP ? (cronologie(numeP)?.randuri ?? []).filter((r) => r.sursa !== 'predare' || !lasat).flatMap((r) => r.deschise ?? []).slice(0, 3) : [];
   urm.push(...deschise.map((d) => peRand(d, 160)));
   const am = (numeP ? amintiri.filter((a) => simplu(a.text).includes(simplu(numeP).split(' ')[0])) : amintiri).slice(0, 3).map((a) => peRand(a.text, 160));
   urm.push(...am);

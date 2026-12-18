@@ -4,6 +4,8 @@
 //   cand    la fel, dar se strâng și pleacă împreună, într-un singur anunț, din când în când
 // Cercetarea spune că aceeași sugestie e primită de circa trei ori mai bine la momentul potrivit; ChatGPT Pulse arată ce pățește inițiativa fără frână.
 import { randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 export const GRADE = ['urgent', 'azi', 'cand'];
 // Aplicațiile în care omul e de obicei într-un apel sau prezintă (numele procesului, fără .exe).
@@ -29,10 +31,12 @@ export function motivOcupat({ acum = Date.now(), activ = null, lucreaza = 0, lin
  * Poarta anunțurilor. `publica(text, extra, id)` le arată pe toate ecranele; `ocupat()` întoarce motivul sau null; `pornit()` spune dacă poarta e pornită din Setări;
  * `rar()` câte minute între două loturi „cand” (după inițiativă).
  */
-export function creeazaPoarta({ publica, ocupat = () => null, pornit = () => true, rar = () => 30, acum = () => Date.now() }) {
+export function creeazaPoarta({ publica, ocupat = () => null, pornit = () => true, rar = () => 30, acum = () => Date.now(), renuntat = () => false }) {
   let coada = [], ultimLot = 0, liberDe = 0;
   const trece = (text, extra = {}) => {
     const id = randomUUID(), g = gradul(extra);
+    // Felurile de anunț la care omul a renunțat nu mai trec; cele urgente trec oricum.
+    if (g !== 'urgent' && renuntat(felAnunt(extra))) return null;
     if (g === 'urgent' || !pornit() || (!ocupat() && g === 'azi' && acum() - liberDe >= PAUZA_MIN && !coada.length)) { publica(text, extra, id); return id; }
     coada.push({ id, text: String(text).slice(0, 2000), extra, grad: g, la: acum() }); if (coada.length > MAX) coada.splice(0, coada.length - MAX);
     return id;
@@ -61,5 +65,28 @@ export function creeazaPoarta({ publica, ocupat = () => null, pornit = () => tru
     liber() { liberDe = Math.min(liberDe, acum() - PAUZA_MIN); },
     stare: () => ({ asteapta: coada.length, motiv: ocupat(), cand: coada.filter((x) => x.grad === 'cand').length }),
     coada: () => coada.map(({ id, text, grad, la }) => ({ id, text, grad, la })),
+  };
+}
+
+/* ---------- Anunțurile respinse ---------- */
+// Un anunț nechemat poate fi respins din butonul de sub el. După trei respingeri ale aceluiași fel, Jarvis întreabă o singură dată dacă să renunțe la el.
+// Felul e panoul anunțului (vreme, generări, pregătit…) sau `extra.fel`; anunțurile fără fel și cele urgente nu se pot opri așa.
+export const felAnunt = (extra = {}) => { const f = String(extra?.fel ?? extra?.panou ?? '').trim(); return /^[a-z0-9-]{2,40}$/.test(f) ? f : null; };
+export const PRAG_RESPINS = 3;
+export function creeazaRespingeri(fisier) {
+  const citeste = () => { try { const o = JSON.parse(readFileSync(fisier, 'utf8')); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+  const scrie = (o) => { mkdirSync(dirname(fisier), { recursive: true }); writeFileSync(fisier + '.nou', JSON.stringify(o)); renameSync(fisier + '.nou', fisier); };
+  return {
+    /** Încă o respingere. Întoarce { numar, intreaba }: `intreaba` e true o singură dată, la a treia. */
+    respinge(fel) {
+      if (!felAnunt({ fel })) return { numar: 0, intreaba: false };
+      const o = citeste(), x = o[fel] ?? { numar: 0, intrebat: false, renuntat: false }; x.numar++; x.ultima = new Date().toISOString();
+      const intreaba = !x.intrebat && !x.renuntat && x.numar >= PRAG_RESPINS; if (intreaba) x.intrebat = true; o[fel] = x; scrie(o); return { numar: x.numar, intreaba };
+    },
+    renuntat: (fel) => !!fel && citeste()[fel]?.renuntat === true,
+    renunta(fel) { const o = citeste(); o[fel] = { ...(o[fel] ?? { numar: 0 }), intrebat: true, renuntat: true }; scrie(o); },
+    /** Pornește din nou un fel (sau toate, fără fel): numărătoarea o ia de la capăt. */
+    reporneste(fel = null) { const o = citeste(); for (const k of Object.keys(o)) if (!fel || k === fel) delete o[k]; scrie(o); },
+    oprite: () => Object.entries(citeste()).filter(([, x]) => x.renuntat).map(([k]) => k),
   };
 }

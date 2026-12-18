@@ -27,7 +27,7 @@ export const TEXTE_IDEI = {
     'ia.estimare': 'Estimare: {0}', 'ia.est.api': 'cam {0} $ din creditul API', 'ia.est.abonament': 'pe abonament (echivalent cam {0} $)', 'ia.est.rest': '~{0} tokeni, cam {1} min, cu {2}',
     'ia.unde.titlu': 'Unde am rămas', 'ia.pregatit.deschide': 'Vezi ce am pregătit', 'ia.pregatit.titlu': 'Pregătit de Jarvis', 'ia.pregatit.nota': 'Ciorne și liste făcute de Jarvis când a văzut un pas următor. Nimic nu a fost trimis. Le copiezi sau le ștergi.',
     'ia.pregatit.gol': 'Nimic pregătit încă.', 'ia.copiaza': 'Copiază', 'ia.copiat': 'Copiat.', 'ia.promisiuni.titlu': 'Promisiuni', 'ia.promisiuni.gol': 'Nicio promisiune ținută minte în afara clienților.', 'ia.promisiuni.termen': 'termen: {0}',
-    'ia.facut': 'Făcut', 'ia.coada': 'Anunțuri care așteaptă o pauză: {0}', 'ia.coada.acum': 'Spune-le acum', 'ia.predare.deschide': 'Vezi tot',
+    'ia.facut': 'Făcut', 'ia.coada': 'Anunțuri care așteaptă o pauză: {0}', 'ia.coada.acum': 'Spune-le acum', 'ia.predare.deschide': 'Vezi tot', 'ia.respinge': 'Nu mă interesează', 'ia.respins': 'Am notat.', 'ia.oprite': 'Anunțuri la care ai renunțat: {0}', 'ia.oprite.porneste': 'Pornește-le din nou', 'srv.ia.renunt.titlu': 'Renunț la anunțurile de felul acesta („{0}”)?', 'srv.ia.renunt.motiv': 'anunțuri respinse de trei ori',
     'ia.mut.eticheta': 'Răspuns mut: doar scris și un sunet scurt',
   },
   en: {
@@ -54,7 +54,7 @@ export const TEXTE_IDEI = {
     'ia.estimare': 'Estimate: {0}', 'ia.est.api': 'about {0} $ from the API credit', 'ia.est.abonament': 'on the subscription (worth about {0} $)', 'ia.est.rest': '~{0} tokens, about {1} min, with {2}',
     'ia.unde.titlu': 'Where you left off', 'ia.pregatit.deschide': 'See what I prepared', 'ia.pregatit.titlu': 'Prepared by Jarvis', 'ia.pregatit.nota': 'Drafts and checklists Jarvis made when it saw a likely next step. Nothing was sent. Copy them or remove them.',
     'ia.pregatit.gol': 'Nothing prepared yet.', 'ia.copiaza': 'Copy', 'ia.copiat': 'Copied.', 'ia.promisiuni.titlu': 'Promises', 'ia.promisiuni.gol': 'No promises kept outside the clients.', 'ia.promisiuni.termen': 'due: {0}',
-    'ia.facut': 'Done', 'ia.coada': 'Announcements waiting for a pause: {0}', 'ia.coada.acum': 'Tell them now', 'ia.predare.deschide': 'See all',
+    'ia.facut': 'Done', 'ia.coada': 'Announcements waiting for a pause: {0}', 'ia.coada.acum': 'Tell them now', 'ia.predare.deschide': 'See all', 'ia.respinge': 'Not interested', 'ia.respins': 'Noted.', 'ia.oprite': 'Announcements you turned off: {0}', 'ia.oprite.porneste': 'Turn them back on', 'srv.ia.renunt.titlu': 'Shall I stop this kind of announcement (“{0}”)?', 'srv.ia.renunt.motiv': 'announcements rejected three times',
     'ia.mut.eticheta': 'Silent reply: text and a short chime only',
   },
 };

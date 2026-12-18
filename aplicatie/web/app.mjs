@@ -284,7 +284,7 @@ async function spune(text, a, t) {
 
 /** Reface ecranul din ce știe calculatorul: ultimele schimburi și lucrările în curs. */
 let celMaiVechi = 0;
-function dinIstoric(x, inainteDe = null) { if (x.anunt) return anunt(x.id ?? 'nr-' + x.nr, { text: x.raspuns, la: x.la, raport: x.raport, panou: x.panou, pregatit: x.pregatit }, inainteDe); incheie(turaNoua(x.id ?? 'nr-' + x.nr, { text: x.cerere, original: x.original, la: x.la, deLa: x.deLa }, inainteDe), x.raspuns, x.eroare, x); }
+function dinIstoric(x, inainteDe = null) { if (x.anunt) return anunt(x.id ?? 'nr-' + x.nr, { text: x.raspuns, la: x.la, raport: x.raport, panou: x.panou, pregatit: x.pregatit, prioritate: x.prioritate, fel: x.fel, lot: x.lot }, inainteDe); incheie(turaNoua(x.id ?? 'nr-' + x.nr, { text: x.cerere, original: x.original, la: x.la, deLa: x.deLa }, inainteDe), x.raspuns, x.eroare, x); }
 function anunt(id, e, inainteDe = null) {
   const t = turaNoua(id, { text: '', la: e.la, anunt: true }, inainteDe); incheie(t, e.text);
   if (e.raport) { const b = h('button', 'legatura', T('raport.deschide')); b.type = 'button'; b.onclick = () => arataVederea('raport'); t.el.append(b); }
@@ -294,6 +294,7 @@ function anunt(id, e, inainteDe = null) {
   teren.laAnunt(e, t.el); // la fel cele din Teren (carduri, vreme)
   atelier.laAnunt(e, t.el); // la fel cele ale Atelierului
   { const b = mici.butonAnunt(e.panou) ?? idei.butonAnunt(e); if (b) t.el.append(b); } // clienții și bugetele (evidenta.mjs), ciornele și predarea (idei.mjs)
+  { const b = idei.butonRespinge(e); if (b) t.el.append(b); } // „Nu mă interesează”: după trei, o singură întrebare dacă să renunțe la felul acesta
 }
 function refa(s) {
   const ramase = [...turele.values()].filter((t) => t.netrimisa); turele.clear(); $('#ture').replaceChildren(); auzit = null; graf.sesiune(s);

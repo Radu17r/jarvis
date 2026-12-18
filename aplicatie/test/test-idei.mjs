@@ -286,5 +286,42 @@ test('fișierele noi sunt în pachet, servite de server și pe telefon', () => {
   for (const f of ['idei.mjs', 'texte-idei.mjs', 'setari-idei.mjs']) { assert.equal(constr.split(`'${f}'`).length, 3, f); assert.ok(srv.includes(`'${f}'`) && sw.includes(`'${f}'`), f); }
 });
 
+test('predarea de seară: „gata pe azi”, întrebarea pentru mâine, nota în cronologie și dimineața pe primul loc', async () => {
+  assert.deepEqual(P.prindeGataPeAzi('Jarvis, gata pe azi cu Site de prezentare'), { proiect: 'Site de prezentare', ramane: '' });
+  assert.deepEqual(P.prindeGataPeAzi('Am terminat pe azi; mâine: Culorile la clipul doi.'), { proiect: '', ramane: 'Culorile la clipul doi' });
+  assert.equal(P.prindeGataPeAzi('done for today').ramane, ''); assert.equal(P.prindeGataPeAzi('gata cu asta'), null); assert.equal(P.prindeGataPeAzi('e gata pe azi exportul?'), null);
+  assert.equal(P.prindePentruMaine('Mâine: să termin culoarea.'), 'să termin culoarea'); assert.equal(P.prindePentruMaine('mâine plouă'), null);
+  const acum = Date.parse('2026-12-18T21:30:00'), cron = () => ({ randuri: [{ la: '2026-12-18T15:00:00', titlu: 'Montaj varianta 2', sursa: 'conversatie' }, { la: '2026-12-10T15:00:00', titlu: 'Ceva vechi', sursa: 'conversatie' }] });
+  const n = P.notaPredare({ proiect: 'Site de prezentare', ramane: 'exportul final', cronologie: cron, acum });
+  assert.match(n.text, /Azi:\n• Montaj varianta 2/); assert.doesNotMatch(n.text, /Ceva vechi/); assert.match(n.text, /Rămâne pentru mâine: exportul final/); assert.deepEqual(n.deschise, ['exportul final']);
+  const u = P.undeAmRamas({ proiect: '', predare: { la: '2026-12-18T21:30:00', proiect: 'Site de prezentare', ramane: 'exportul final' }, acum: acum + 11 * 3_600_000 });
+  assert.match(u.scurt, /Următorul pas: Ai lăsat pentru azi \(Site de prezentare\): exportul final/);
+  assert.doesNotMatch(P.undeAmRamas({ predare: { la: '2026-12-01T21:30:00', proiect: '', ramane: 'vechi' }, acum }).text, /vechi/, 'după trei zile nota nu mai apare');
+  // pe server: întrebarea, apoi răspunsul „mâine: …” devine nota; o frază „mâine: …” fără întrebare nu e prinsă
+  assert.equal(I.eComandaIdei('mâine: ceva'), false);
+  assert.match(await I.raspunsIdei('gata pe azi'), /Ce rămâne pentru mâine/); assert.equal(I.eComandaIdei('mâine: ceva'), true);
+  assert.match(await I.raspunsIdei('Mâine: trimit varianta la client'), /Am notat pentru mâine: trimit varianta la client/);
+  assert.equal(I.ultimaPredareSeara().ramane, 'trimit varianta la client'); assert.equal(await I.raspunsIdei('mâine: altceva'), null, 'întrebarea s-a închis');
+  assert.match(I.textUnde('').text, /Ai lăsat pentru azi: trimit varianta la client/);
+  const { cronologie } = await import('../punte.mjs'); assert.ok(cronologie({ sursa: 'predare' }).length >= 2);
+});
+
+test('anunțurile respinse: la a treia oară o singură întrebare; după „da”, felul acela nu mai trece, cele urgente da', async () => {
+  const R = A.creeazaRespingeri(join(D, 'resp', 'r.json'));
+  assert.equal(A.felAnunt({ panou: 'vreme' }), 'vreme'); assert.equal(A.felAnunt({ fel: 'Ceva Rău!' }), null); assert.equal(A.felAnunt({}), null);
+  assert.deepEqual(R.respinge('vreme'), { numar: 1, intreaba: false }); R.respinge('vreme'); assert.deepEqual(R.respinge('vreme'), { numar: 3, intreaba: true }); assert.equal(R.respinge('vreme').intreaba, false, 'o singură dată');
+  assert.equal(R.renuntat('vreme'), false); R.renunta('vreme'); assert.equal(R.renuntat('vreme'), true); assert.deepEqual(R.oprite(), ['vreme']);
+  const pub = [], P2 = A.creeazaPoarta({ publica: (t, e) => pub.push(t), renuntat: (f) => R.renuntat(f) });
+  assert.equal(P2.trece('Vânt bun mâine', { panou: 'vreme' }), null); P2.trece('Export eșuat', { panou: 'vreme', urgent: true }); P2.trece('Altceva', { panou: 'generari' });
+  assert.deepEqual(pub, ['Export eșuat', 'Altceva']);
+  R.reporneste(); assert.equal(R.renuntat('vreme'), false); assert.deepEqual(R.oprite(), []);
+  // pe server: cardul vine o dată, „da” oprește felul
+  const carduri = []; I.pornesteIdei({ semnaleaza: () => {}, intreabaSiFa: (o) => { carduri.push(o); return 'id'; } });
+  for (let i = 0; i < 3; i++) await I._test?.cere?.('anunt-respins', { fel: 'generari' });
+  if (I._test?.cere) { assert.equal(carduri.length, 1); assert.match(carduri[0].titlu, /Renunț la anunțurile/); assert.equal(await carduri[0].fa(), 'Bine, nu le mai spun.'); assert.deepEqual((await I._test.cere('stare')).oprite, ['generari']); }
+  await assert.rejects(async () => I._test.cere('anunt-respins', { fel: '' }), /nu se poate opri/);
+  const src = citeste('web', 'idei.mjs'); assert.match(src, /e\.prioritate === 'urgent'/, 'butonul nu apare la cele urgente');
+});
+
 let rele = 0; for (const [n, f] of teste) { try { await f(); console.log('  ok   ', n); } catch (e) { rele++; console.log('  RĂU  ', n, '\n', e); } }
 rmSync(D, { recursive: true, force: true }); console.log(`\n${teste.length - rele} din ${teste.length} teste trecute.`); process.exit(rele ? 1 : 0);
