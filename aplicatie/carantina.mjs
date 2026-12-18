@@ -28,7 +28,8 @@ const AFARA = [
 export const sursaUnelteiJarvis = (nume) => sursaUneltei('mcp__jarvis__' + String(nume ?? ''));
 /** Textul unei unelte a lui Jarvis, învelit dacă aduce text străin (memorie, calendar, web). Altfel neschimbat. */
 export function pazesteRezultat(nume, r) {
-  const sursa = sursaUnelteiJarvis(nume); if (!sursa || typeof r !== 'string' || !r) return r;
+  // Ecranul și telefonul își marchează singure textul ca date (R9), pașii lor întorc JSON pe care îl citește și pagina: rămân cum sunt.
+  const sursa = sursaUnelteiJarvis(nume); if (!sursa || sursa === 'ecran' || sursa === 'telefon' || typeof r !== 'string' || !r) return r;
   return inveleste(r, sursa);
 }
 /** Un anunț din istoric pentru o cerere nouă: poate purta titluri din calendar sau rezumate din alte sesiuni, deci intră în carantină. */

@@ -172,7 +172,7 @@ function cardPoza(x) {
 function vedereTriere() {
   const P = tri.pagina, st = S.setari.triere, pl = tri.plan;
   return [h('div', { className: 'butoane' }, buton(t('at.f.inapoi'), () => { tri = { ...tri, id: null, pagina: null, plan: null }; deseneaza(); })),
-    nota(P.dosar), h('p', { className: 'stadiu', role: 'status', textContent: despreTotaluri(P.totaluri) }),
+    nota(P.dosar, 'nota tf-cale'), h('p', { className: 'stadiu', role: 'status', textContent: despreTotaluri(P.totaluri) }),
     P.ochi !== 'da' ? nota(t('at.f.faraochi')) : null,
     alegere(t('at.f.arata'), tri.filtru, ['toate', 'devazut', 'pastrate', 'respinse', 'serii', 'neclare'].map((v) => [v, t('at.f.filtru.' + v)]), (v) => incearca(() => deschideTriere(tri.id, v))),
     P.poze.length ? h('ul', { className: 'tf-grila' }, P.poze.map(cardPoza)) : nota(t('at.f.nimic')),
@@ -193,7 +193,7 @@ function filaTriere() {
   return [nota(t('at.f.nota')), !T.ffmpeg ? nota(t('at.t.faraffmpeg'), 'nota alarma') : null, nota(T.ochi ? t('at.f.cuochi') : t('at.f.faraochi')),
     R ? [h('p', { className: 'stadiu', textContent: t('at.f.lucru', R.facute, R.total || '…') }), h('progress', { max: R.total || 1, value: R.facute }), h('div', { className: 'butoane' }, buton(t('at.f.opreste'), () => incearca(() => cere('fo-opreste'))))]
       : [comutator(t('at.f.subdosare'), tri.recursiv, (v) => { tri.recursiv = v; }), h('div', { className: 'butoane' }, buton(t('at.f.alege'), () => incearca(() => cere('fo-alege', { recursiv: tri.recursiv }), t('at.f.pornit'))))],
-    T.sesiuni.length ? h('ul', { className: 'md-lista' }, T.sesiuni.map((x) => h('li', {}, h('b', { textContent: x.dosar }),
+    T.sesiuni.length ? h('ul', { className: 'md-lista' }, T.sesiuni.map((x) => h('li', {}, h('b', { textContent: x.dosar.split(/[\\/]/).filter(Boolean).pop() ?? x.dosar }), nota(x.dosar, 'nota tf-cale'),
       h('p', { className: 'stadiu', textContent: [cand(x.pornit), x.stare === 'lucru' ? t('at.f.lucru', x.facute, x.total) : despreTotaluri(x.totaluri), x.stare === 'oprit' ? t('at.f.oprit') : null, x.xmp.length ? t('at.f.xmpfacute', x.xmp.reduce((a, y) => a + y.scrise, 0)) : null].filter(Boolean).join(' · ') }),
       x.stare !== 'lucru' ? h('div', { className: 'butoane' }, buton(t('at.f.deschide'), () => incearca(() => deschideTriere(x.id, 'toate')))) : null))) : nota(t('at.f.gol')),
     nota(t('at.f.reguli'))];
